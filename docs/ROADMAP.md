@@ -1,0 +1,58 @@
+# FirstDay Bible roadmap
+
+FirstDay Bible is a free, offline Bible study and daily reading app for Android and iPhone, built in Flutter. It has no ads, no in-app purchases, no accounts and no tracking, and there is no server to run.
+
+Status: **planning.** There is no app code yet.
+
+## 1.0: reader, daily reading and study tools
+**Reader**
+- Bundled public-domain translations: Berean Standard Bible (BSB, the default), World English Bible (WEB), King James Version (KJV) and American Standard Version (ASV).
+- Split view to compare two translations, or a Bible and a commentary.
+- Search by words or by Strong's number.
+- Bookmarks, highlights, labels, notes and study pads (notes with linked verses).
+- Read aloud with the phone's text to speech, and practice memorizing verses.
+- Light, dark or the phone's setting, an accent color you choose, and adjustable text size.
+
+**Study**
+- Tap a word to see the Greek or Hebrew word, its Strong's number and a short definition. An interlinear view is also available.
+- Cross references.
+- Public-domain commentaries and dictionaries, such as Easton's, Smith's, ISBE and Nave's.
+
+**Daily reading**
+- Reading plans: Chronological and Canonical (365 days), New Testament (90 days), Old Testament (180 days), M'Cheyne, and the Gospels in 30 days.
+- Plans can follow the calendar date or pick up where you left off. You can preview a plan, set its start date, jump to any day or reset it.
+- Each day has a summary, a short quiz, a map of the places in the reading, and a timeline.
+- A schedule with catch-up, a streak, totals and a daily reminder.
+- Each passage is marked done when you read it in the app, or you can tick it if you read it in a paper Bible.
+- Share a verse or the day's reading as an image.
+
+**Backup and import**
+- Save a single backup file of your notes, highlights, bookmarks, plan progress and settings anywhere the phone's file picker can reach, including Google Drive and iCloud Drive.
+- Optional automatic backups to your own Google Drive. The app can only see the backup files it created.
+- Import shows what a backup holds, then merges it or replaces your current data. Backups work between Android and iPhone.
+
+## 1.1
+- **SWORD modules,** read by our own module reader: browse CrossWire's module repositories, see each module's licence, then install Bibles, commentaries and dictionaries.
+- **Church features for churches that use FirstDay Sites:** the church's reading plan and its sermons, with notes tied to them.
+
+## Later
+- Two-way sync through your own Google Drive.
+- Audio Bible (public-domain recordings), a tablet layout, and a "follow along" mode during services.
+
+## Deep links
+- Passage: `https://firstdaysites.com/bible/<BOOK>.<chapter>[.<verse>[-<verse>]]?t=<translation>`, using USFM book codes. Examples: `/bible/JHN.3.16-18?t=BSB` and `/bible/PSA.23`. A range can cross chapters, as in `ROM.8.28-ROM.9.5`.
+- Study pad: `/bible/pad/<id>`. Note: `/bible/note/<id>`.
+- Add `&church=<slug>` to apply a church's color and reading plan.
+- These links open the app when it's installed. Otherwise they open a web reader. In-app links use `firstdaybible://bible/JHN.3.16`.
+
+## Content and its licences
+| Content | Licence |
+|---|---|
+| BSB | Dedicated to the public domain (CC0) since April 30, 2023 ([berean.bible](https://berean.bible/terms.htm)). Kept verbatim. |
+| WEB | Public domain ([ebible.org](https://ebible.org/engwebp/copyright.htm)). "World English Bible" is a trademark, so the text is kept unchanged. |
+| KJV, ASV | Public domain in the United States. |
+| Greek and Hebrew data, lexicons | [STEPBible Data](https://github.com/STEPBible/STEPBible-Data), CC BY 4.0, credited to STEP Bible. |
+| Bible places for maps | [OpenBible.info Bible Geocoding Data](https://github.com/openbibleinfo/Bible-Geocoding-Data), CC BY 4.0 (parts derived from OpenStreetMap are ODbL). |
+| Commentaries and dictionaries | Public domain by age, such as Treasury of Scripture Knowledge, Easton's (1897), Smith's (1863), ISBE (1915) and Nave's (1896). |
+| Summaries, quizzes, timeline, plans | Written for this project. |
+| SWORD modules | Each module carries its own licence, which is shown before it is installed. Only modules whose licence allows it are offered. |
