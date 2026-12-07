@@ -51,6 +51,11 @@ jobs:
           path: assets/bibles/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Print Bible data (temporary, bootstrap only)
+        run: |
+          cd assets/bibles
+          sha256sum *.fdb.gz
+          for f in *.fdb.gz; do echo "BEGIN $f"; base64 -w 76 "$f"; echo "END $f"; done
       - name: Committed files match the rebuild
         run: |
           git add --intent-to-add assets/bibles
