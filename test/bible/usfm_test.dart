@@ -23,7 +23,8 @@ on a new line.
 \q1
 \v 3 A poem line,
 \q2 an indented line.
-\p \v 4 \wj Words in red.\wj*
+\p \v 4 \wj Words in red\f + \ft note\f*
+?\wj*
 \c 2
 \d A title for the chapter
 \v 1-2 Two verses joined.
@@ -48,7 +49,7 @@ void main() {
       verses[2].text,
       '${lineBreak}A poem line,$lineBreak an indented line.',
     );
-    expect(verses[3].text, '${paragraphBreak}Words in red.');
+    expect(verses[3].text, '${paragraphBreak}Words in red?');
 
     final c2 = book.chapters[1];
     expect((c2[0] as Heading).isPsalmTitle, isTrue);

@@ -61,6 +61,8 @@ final RegExp _openMarker = RegExp(r'\\\+?[a-z]+[0-9]*\s');
 final RegExp _closeMarker = RegExp(r'\\\+?[a-z]+[0-9]*\*');
 final RegExp _bareMarker = RegExp(r'\\\+?[a-z]+[0-9]*');
 final RegExp _spaces = RegExp(r'[ \t\r]+');
+// A space left before closing punctuation where a footnote was removed.
+final RegExp _spaceBeforePunctuation = RegExp(r'(?<=\w) +(?=[,.;:?!])');
 final RegExp _verseToken = RegExp(r'^\d{1,3}(-\d{1,3})?[a-z]?$');
 
 /// Removes inline character markers (`\w`, `\add`, `\wj`, `\nd`, ...) and
@@ -86,7 +88,12 @@ UsfmBook? convertUsfm(String usfm) {
 
   void finishVerse() {
     if (verseNumber != null && chapter != null) {
-      final text = _trimSpaces(verseText.toString().replaceAll(_spaces, ' '));
+      final text = _trimSpaces(
+        verseText
+            .toString()
+            .replaceAll(_spaces, ' ')
+            .replaceAll(_spaceBeforePunctuation, ''),
+      );
       chapter.add(Verse(verseNumber!, _tidyBreaks(text)));
     }
     verseNumber = null;
