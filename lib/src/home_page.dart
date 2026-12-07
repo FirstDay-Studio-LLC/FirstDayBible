@@ -3,6 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'reader/reader_controller.dart';
+import 'reader/reader_page.dart';
 
 /// The top-level destinations of the app.
 enum HomeSection {
@@ -20,7 +22,11 @@ enum HomeSection {
 
 /// The home screen: one page per [HomeSection] with a navigation bar.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.bibleLoader});
+
+  /// Loads Bible text. Tests pass a small fake; the app uses the bundled
+  /// files.
+  final BibleLoader? bibleLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -28,12 +34,26 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   HomeSection _section = HomeSection.read;
+  late final ReaderController _reader = ReaderController(
+    loader: widget.bibleLoader,
+  );
+
+  @override
+  void dispose() {
+    _reader.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_section.label)),
-      body: _ComingSoon(section: _section),
+      body: switch (_section) {
+        HomeSection.read => ReaderPage(controller: _reader),
+        _ => Scaffold(
+          appBar: AppBar(title: Text(_section.label)),
+          body: _ComingSoon(section: _section),
+        ),
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _section.index,
         onDestinationSelected: (index) =>
