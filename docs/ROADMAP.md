@@ -9,7 +9,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - [ ] Reader
 - [ ] Daily reading
 - [ ] Study tools
-- [ ] Backup and import
+- [ ] Backup and import (including restore from an AndBible backup)
 - [ ] Deep links
 - [ ] Release preparation for 1.0
 
@@ -39,8 +39,10 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - Save a single backup file of your notes, highlights, bookmarks, plan progress and settings anywhere the phone's file picker can reach, including Google Drive and iCloud Drive.
 - Optional automatic backups to your own Google Drive. The app can only see the backup files it created.
 - Import shows what a backup holds, then merges it or replaces your current data. Backups work between Android and iPhone.
+- **Restore from an AndBible backup:** bring your bookmarks, highlights, labels, notes, StudyPads and reading plan progress over from AndBible. You see a preview first, then choose to merge or replace. Anything that can't be brought over is listed in a report. (Importing AndBible's backed-up modules comes with SWORD support in 1.1.) This importer is written independently from real backup files; it uses no AndBible code.
 
 ## 1.1
+- **Modules from an AndBible documents backup,** installed when their licence allows it.
 - **SWORD modules,** read by our own module reader: browse CrossWire's module repositories, see each module's licence, then install Bibles, commentaries and dictionaries.
 - **Church features for churches that use FirstDay Sites:** the church's reading plan and its sermons, with notes tied to them.
 
