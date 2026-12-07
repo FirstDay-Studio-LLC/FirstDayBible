@@ -3,14 +3,17 @@
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/home_page.dart';
 import 'package:firstday_bible/src/reader/reader_page.dart';
+import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:firstday_bible/src/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'reader/fake_bible.dart';
 
-Widget testApp({ThemeMode themeMode = ThemeMode.system}) =>
-    FirstDayBibleApp(themeMode: themeMode, bibleLoader: FakeBibleLoader().call);
+Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
+  store: store ?? MemorySettingsStore(),
+  bibleLoader: FakeBibleLoader().call,
+);
 
 void main() {
   testWidgets('app starts on the Read section at Genesis 1', (tester) async {
@@ -30,7 +33,7 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    for (final section in HomeSection.values.skip(1)) {
+    for (final section in [HomeSection.today, HomeSection.study]) {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
@@ -96,7 +99,9 @@ void main() {
   });
 
   testWidgets('dark theme mode uses a dark colour scheme', (tester) async {
-    await tester.pumpWidget(testApp(themeMode: ThemeMode.dark));
+    await tester.pumpWidget(
+      testApp(store: MemorySettingsStore({SettingKeys.themeMode: 'dark'})),
+    );
 
     final context = tester.element(find.byType(HomePage));
     expect(Theme.of(context).colorScheme.brightness, Brightness.dark);

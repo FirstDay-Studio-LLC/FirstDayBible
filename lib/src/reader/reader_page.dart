@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/bundled_bibles.dart';
+import '../settings/app_settings.dart';
 import 'chapter_layout.dart';
 import 'passage_picker.dart';
 import 'reader_controller.dart';
@@ -10,9 +11,16 @@ import 'reader_controller.dart';
 /// The Read section: one chapter of one translation, with a book and
 /// chapter picker, a translation menu and previous/next chapter buttons.
 class ReaderPage extends StatelessWidget {
-  const ReaderPage({super.key, required this.controller});
+  const ReaderPage({
+    super.key,
+    required this.controller,
+    required this.settings,
+  });
 
   final ReaderController controller;
+
+  /// Supplies the Bible text size.
+  final AppSettings settings;
 
   Future<void> _pickPassage(BuildContext context) async {
     final choice = await PassagePicker.show(context, current: controller.book);
@@ -22,7 +30,7 @@ class ReaderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, settings]),
       builder: (context, _) {
         final title = '${controller.book.name} ${controller.chapter}';
         return Scaffold(
@@ -95,6 +103,7 @@ class ReaderPage extends StatelessWidget {
       ),
       blocks: layoutChapter(controller.items),
       footer: controller.translation.name,
+      textSize: settings.textSize,
       onPrevious: controller.hasPrevious ? controller.previous : null,
       onNext: controller.hasNext ? controller.next : null,
     );
@@ -107,6 +116,7 @@ class ChapterView extends StatelessWidget {
     super.key,
     required this.blocks,
     required this.footer,
+    this.textSize = defaultTextSize,
     this.onPrevious,
     this.onNext,
   });
@@ -116,15 +126,21 @@ class ChapterView extends StatelessWidget {
   /// Small text under the chapter, such as the translation's name.
   final String footer;
 
+  /// Size of the Bible text in logical pixels.
+  final double textSize;
+
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final body = theme.textTheme.bodyLarge!.copyWith(fontSize: 18, height: 1.6);
+    final body = theme.textTheme.bodyLarge!.copyWith(
+      fontSize: textSize,
+      height: 1.6,
+    );
     final numberStyle = body.copyWith(
-      fontSize: 12,
+      fontSize: (textSize * 2 / 3).roundToDouble(),
       fontWeight: FontWeight.bold,
       color: theme.colorScheme.primary,
     );
