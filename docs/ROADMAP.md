@@ -2,11 +2,11 @@
 
 FirstDay Bible is a free, offline Bible study and daily reading app for Android and iPhone, built in Flutter. It has no ads, no in-app purchases, no accounts and no tracking, and there is no server to run.
 
-Status: **in development.** The app foundation is in place (Flutter app for Android and iPhone, strict lints, tests, and CI builds). Work on the reader has started: the four bundled Bibles are built into the app; the reading screens are next.
+Status: **in development.** The app foundation is in place (Flutter app for Android and iPhone, strict lints, tests, and CI builds). Work on the reader has started: the four bundled Bibles are built into the app, and you can read any chapter, pick a book and chapter, and switch translation. Split view, search, bookmarks and notes are next.
 
 ## Progress
 - [x] Foundation: Flutter app for Android and iPhone (app id `app.firstdaystudio.bible`), strict analysis, unit and widget tests, CI on GitHub-hosted runners (analyze, test, Android debug build, iOS build without signing), pinned Flutter version.
-- [ ] Reader (in progress: BSB, WEB, KJV and ASV text bundled, book list and passage references done)
+- [ ] Reader (in progress: BSB, WEB, KJV and ASV text bundled; book list and passage references; reading screen with headings, paragraphs and poetry, book and chapter picker, translation switcher and previous/next chapter)
 - [ ] Daily reading
 - [ ] Study tools
 - [ ] Backup and import (including restore from an AndBible backup)

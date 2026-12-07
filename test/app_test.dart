@@ -2,23 +2,35 @@
 
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/home_page.dart';
+import 'package:firstday_bible/src/reader/reader_page.dart';
 import 'package:firstday_bible/src/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  testWidgets('app starts on the Read section', (tester) async {
-    await tester.pumpWidget(const FirstDayBibleApp());
+import 'reader/fake_bible.dart';
 
-    expect(find.text(appTitle), findsOneWidget);
-    expect(find.text('Read is coming soon.'), findsOneWidget);
+Widget testApp({ThemeMode themeMode = ThemeMode.system}) =>
+    FirstDayBibleApp(themeMode: themeMode, bibleLoader: FakeBibleLoader().call);
+
+void main() {
+  testWidgets('app starts on the Read section at Genesis 1', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderPage), findsOneWidget);
+    expect(find.text('Genesis 1'), findsOneWidget);
+    expect(find.text('First heading'), findsOneWidget);
+    expect(find.textContaining('BSB alpha one.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
-  testWidgets('navigation bar switches sections', (tester) async {
-    await tester.pumpWidget(const FirstDayBibleApp());
+  testWidgets('navigation bar switches sections and back to Read', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
 
-    for (final section in HomeSection.values) {
+    for (final section in HomeSection.values.skip(1)) {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
@@ -28,10 +40,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('${section.label} is coming soon.'), findsOneWidget);
     }
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 1'), findsOneWidget);
+  });
+
+  testWidgets('picker opens a book and chapter', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('passage-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a book'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('John'), 300);
+    await tester.tap(find.text('John'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('John 3'), findsOneWidget);
+    expect(find.textContaining('John three sixteen.'), findsOneWidget);
+  });
+
+  testWidgets('a one-chapter book opens straight away', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('passage-button')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Jude'), 300);
+    await tester.tap(find.text('Jude'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jude 1'), findsOneWidget);
+    expect(find.textContaining('Jude one.'), findsOneWidget);
+  });
+
+  testWidgets('next chapter and translation menu work', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(find.textContaining('Genesis two one.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('translation-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('KJV: King James Version'));
+    await tester.pumpAndSettle();
+    expect(find.text('KJV'), findsOneWidget);
+    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(find.text('King James Version'), findsOneWidget);
   });
 
   testWidgets('dark theme mode uses a dark colour scheme', (tester) async {
-    await tester.pumpWidget(const FirstDayBibleApp(themeMode: ThemeMode.dark));
+    await tester.pumpWidget(testApp(themeMode: ThemeMode.dark));
 
     final context = tester.element(find.byType(HomePage));
     expect(Theme.of(context).colorScheme.brightness, Brightness.dark);
