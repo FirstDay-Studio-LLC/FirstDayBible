@@ -1,0 +1,33 @@
+{
+  "comment": "Bundled Bible translations. Each zip is checked against its SHA-256 before use. ebible.org rebuilds these zips from time to time; when a checksum stops matching, review the new text and update the checksum on purpose.",
+  "bibles": [
+    {
+      "abbreviation": "BSB",
+      "name": "Berean Standard Bible",
+      "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
+      "sha256": "",
+      "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm"
+    },
+    {
+      "abbreviation": "WEB",
+      "name": "World English Bible",
+      "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
+      "sha256": "",
+      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm"
+    },
+    {
+      "abbreviation": "KJV",
+      "name": "King James Version",
+      "url": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
+      "sha256": "",
+      "licence": "Public domain in the United States. https://ebible.org/eng-kjv2006/"
+    },
+    {
+      "abbreviation": "ASV",
+      "name": "American Standard Version (1901)",
+      "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
+      "sha256": "",
+      "licence": "Public domain. https://ebible.org/eng-asv/"
+    }
+  ]
+}

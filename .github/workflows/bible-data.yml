@@ -1,0 +1,57 @@
+name: Bible data
+
+# Rebuilds the bundled Bibles from their pinned, checksummed sources and
+# checks that the committed files in assets/bibles match. GitHub-hosted
+# runner only.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_bibles.dart'
+      - 'tool/bible_sources.json'
+      - 'lib/src/bible/books.dart'
+      - 'lib/src/bible/bible_text.dart'
+      - 'lib/src/bible/usfm.dart'
+      - 'assets/bibles/**'
+      - '.github/workflows/bible-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bible-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-bibles:
+    name: Rebuild and check Bible data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build Bible data
+        run: dart run tool/build_bibles.dart --report
+      - name: Upload Bible data
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bibles
+          path: assets/bibles/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Committed files match the rebuild
+        run: |
+          git add --intent-to-add assets/bibles
+          git diff --exit-code --stat -- assets/bibles
