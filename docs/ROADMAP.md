@@ -2,11 +2,11 @@
 
 FirstDay Bible is a free, offline Bible study and daily reading app for Android and iPhone, built in Flutter. It has no ads, no in-app purchases, no accounts and no tracking, and there is no server to run.
 
-Status: **in development.** The app foundation is in place (Flutter app for Android and iPhone, strict lints, tests, and CI builds). The reader is next.
+Status: **in development.** The app foundation is in place (Flutter app for Android and iPhone, strict lints, tests, and CI builds). Work on the reader has started: the four bundled Bibles are built into the app; the reading screens are next.
 
 ## Progress
 - [x] Foundation: Flutter app for Android and iPhone (app id `app.firstdaystudio.bible`), strict analysis, unit and widget tests, CI on GitHub-hosted runners (analyze, test, Android debug build, iOS build without signing), pinned Flutter version.
-- [ ] Reader
+- [ ] Reader (in progress: BSB, WEB, KJV and ASV text bundled, book list and passage references done)
 - [ ] Daily reading
 - [ ] Study tools
 - [ ] Backup and import
@@ -64,4 +64,6 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 | Bible places for maps | [OpenBible.info Bible Geocoding Data](https://github.com/openbibleinfo/Bible-Geocoding-Data), CC BY 4.0 (parts derived from OpenStreetMap are ODbL). |
 | Commentaries and dictionaries | Public domain by age, such as Treasury of Scripture Knowledge, Easton's (1897), Smith's (1863), ISBE (1915) and Nave's (1896). |
 | Summaries, quizzes, timeline, plans | Written for this project. |
+
+The four bundled Bibles are built from the USFM files published at [ebible.org](https://ebible.org/) by `tool/build_bibles.dart`. Each download is checked against the SHA-256 pinned in `tool/bible_sources.json`, and CI rebuilds the files to check they match. Footnotes, cross references and markup are removed; the words of each translation are kept as published.
 | SWORD modules | Each module carries its own licence, which is shown before it is installed. Only modules whose licence allows it are offered. |
