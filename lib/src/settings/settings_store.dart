@@ -1,0 +1,103 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Keeps small values (settings and the last place read) on the phone.
+///
+/// Values are strings or whole numbers. Nothing leaves the device.
+abstract class SettingsStore {
+  /// Every saved value, read once when the app starts.
+  Map<String, Object> get values;
+
+  /// Saves [value] under [key]. Failures are ignored: a setting that can't be
+  /// saved only means it is forgotten on the next start.
+  Future<void> setString(String key, String value);
+
+  /// Saves [value] under [key].
+  Future<void> setInt(String key, int value);
+}
+
+/// A store that keeps values in memory only. Used by tests.
+class MemorySettingsStore implements SettingsStore {
+  MemorySettingsStore([Map<String, Object>? initial]) : values = {...?initial};
+
+  @override
+  final Map<String, Object> values;
+
+  @override
+  Future<void> setString(String key, String value) async => values[key] = value;
+
+  @override
+  Future<void> setInt(String key, int value) async => values[key] = value;
+}
+
+/// Saves values with the phone's own preference storage
+/// (SharedPreferences on Android, NSUserDefaults on iPhone).
+class DeviceSettingsStore implements SettingsStore {
+  DeviceSettingsStore._(this._prefs, this.values);
+
+  /// Opens the store and reads every saved value. If the phone's storage
+  /// can't be read, the app starts with default settings.
+  static Future<SettingsStore> open() async {
+    try {
+      final ready = await SharedPreferencesWithCache.create(
+        cacheOptions: const SharedPreferencesWithCacheOptions(
+          allowList: settingKeys,
+        ),
+      );
+      final values = <String, Object>{};
+      for (final key in ready.keys) {
+        final value = ready.get(key);
+        if (value is String || value is int) values[key] = value!;
+      }
+      return DeviceSettingsStore._(ready, values);
+    } on Object {
+      return MemorySettingsStore();
+    }
+  }
+
+  final SharedPreferencesWithCache _prefs;
+
+  @override
+  final Map<String, Object> values;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    values[key] = value;
+    try {
+      await _prefs.setString(key, value);
+    } on Object {
+      // Kept in memory for this session.
+    }
+  }
+
+  @override
+  Future<void> setInt(String key, int value) async {
+    values[key] = value;
+    try {
+      await _prefs.setInt(key, value);
+    } on Object {
+      // Kept in memory for this session.
+    }
+  }
+}
+
+/// Keys of every saved value. Only these are read back.
+const Set<String> settingKeys = {
+  SettingKeys.themeMode,
+  SettingKeys.accent,
+  SettingKeys.textSize,
+  SettingKeys.translation,
+  SettingKeys.book,
+  SettingKeys.chapter,
+};
+
+/// Names of the saved values.
+abstract final class SettingKeys {
+  static const String themeMode = 'theme_mode';
+  static const String accent = 'accent';
+  static const String textSize = 'text_size';
+  static const String translation = 'last_translation';
+  static const String book = 'last_book';
+  static const String chapter = 'last_chapter';
+}

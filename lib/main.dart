@@ -4,7 +4,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'src/app.dart';
+import 'src/settings/settings_store.dart';
 
-void main() {
-  runApp(const FirstDayBibleApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = await DeviceSettingsStore.open();
+  runApp(FirstDayBibleApp(store: store));
 }

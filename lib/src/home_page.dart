@@ -1,10 +1,16 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'bible/bundled_bibles.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
+import 'settings/app_settings.dart';
+import 'settings/settings_page.dart';
+import 'settings/settings_store.dart';
 
 /// The top-level destinations of the app.
 enum HomeSection {
@@ -22,7 +28,18 @@ enum HomeSection {
 
 /// The home screen: one page per [HomeSection] with a navigation bar.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.bibleLoader});
+  const HomePage({
+    super.key,
+    required this.store,
+    required this.settings,
+    this.bibleLoader,
+  });
+
+  /// Where the last place read is saved.
+  final SettingsStore store;
+
+  /// Appearance settings.
+  final AppSettings settings;
 
   /// Loads Bible text. Tests pass a small fake; the app uses the bundled
   /// files.
@@ -34,13 +51,43 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   HomeSection _section = HomeSection.read;
-  late final ReaderController _reader = ReaderController(
-    loader: widget.bibleLoader,
-  );
+  late final ReaderController _reader = _openReader();
+  ReadingPlace? _savedPlace;
+
+  /// Opens the reader where it was last left, and saves each new place.
+  ReaderController _openReader() {
+    final place = ReadingPlace.load(widget.store);
+    _savedPlace = place;
+    return ReaderController(
+      loader: widget.bibleLoader,
+      translation: place?.translation ?? defaultBible,
+      book: place?.book,
+      chapter: place?.chapter ?? 1,
+    )..addListener(_savePlace);
+  }
+
+  void _savePlace() {
+    final place = ReadingPlace(
+      _reader.translation,
+      _reader.book,
+      _reader.chapter,
+    );
+    final saved = _savedPlace;
+    if (saved != null &&
+        saved.translation == place.translation &&
+        saved.book == place.book &&
+        saved.chapter == place.chapter) {
+      return;
+    }
+    _savedPlace = place;
+    unawaited(place.save(widget.store));
+  }
 
   @override
   void dispose() {
-    _reader.dispose();
+    _reader
+      ..removeListener(_savePlace)
+      ..dispose();
     super.dispose();
   }
 
@@ -48,7 +95,11 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: switch (_section) {
-        HomeSection.read => ReaderPage(controller: _reader),
+        HomeSection.read => ReaderPage(
+          controller: _reader,
+          settings: widget.settings,
+        ),
+        HomeSection.more => _MorePage(settings: widget.settings),
         _ => Scaffold(
           appBar: AppBar(title: Text(_section.label)),
           body: _ComingSoon(section: _section),
@@ -96,6 +147,34 @@ class _ComingSoon extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The More section: settings, and later backup and about.
+class _MorePage extends StatelessWidget {
+  const _MorePage({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('More')),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Settings'),
+            subtitle: const Text('Theme, accent color and text size'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SettingsPage(settings: settings),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
