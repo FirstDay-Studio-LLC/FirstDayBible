@@ -20,6 +20,7 @@ class VerseActionsSheet extends StatelessWidget {
     required this.annotations,
     this.onReadAloud,
     this.onMemorize,
+    this.onShare,
   });
 
   final VerseRef ref;
@@ -31,6 +32,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens memorizing practice for [ref]; the item is hidden when null.
   final VoidCallback? onMemorize;
 
+  /// Opens the share-as-image screen for [ref]; hidden when null.
+  final VoidCallback? onShare;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
@@ -38,6 +42,7 @@ class VerseActionsSheet extends StatelessWidget {
     required Annotations annotations,
     VoidCallback? onReadAloud,
     VoidCallback? onMemorize,
+    VoidCallback? onShare,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -47,6 +52,7 @@ class VerseActionsSheet extends StatelessWidget {
       annotations: annotations,
       onReadAloud: onReadAloud,
       onMemorize: onMemorize,
+      onShare: onShare,
     ),
   );
 
@@ -68,7 +74,7 @@ class VerseActionsSheet extends StatelessWidget {
         final bookmarked = mark?.bookmarked ?? false;
         final note = mark?.note ?? '';
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -148,6 +154,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       memorize();
+                    },
+                  ),
+                if (onShare case final share?)
+                  ListTile(
+                    key: const ValueKey('share-verse'),
+                    leading: const Icon(Icons.share_outlined),
+                    title: const Text('Share as image'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      share();
                     },
                   ),
                 ListTile(
@@ -297,6 +313,7 @@ void showVerseActions(
   required Annotations annotations,
   VoidCallback? onReadAloud,
   VoidCallback? onMemorize,
+  VoidCallback? onShare,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
@@ -304,5 +321,6 @@ void showVerseActions(
     annotations: annotations,
     onReadAloud: onReadAloud,
     onMemorize: onMemorize,
+    onShare: onShare,
   ),
 );

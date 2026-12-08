@@ -14,6 +14,7 @@ import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
+import '../share/share_page.dart';
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
 import 'passage_picker.dart';
@@ -167,6 +168,18 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  void _shareVerse(BuildContext context, VerseRef ref) {
+    final bible = controller.text;
+    if (bible == null) return;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SharePreviewPage.verse(bible: bible, ref: ref),
+        ),
+      ),
+    );
+  }
+
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
   (int, int)? get _focus {
@@ -250,6 +263,10 @@ class ReaderPage extends StatelessWidget {
                   verseStart(number),
                 ),
               ),
+        onShare: () => _shareVerse(
+          context,
+          VerseRef(controller.book, controller.chapter, verseStart(number)),
+        ),
       ),
       onPrevious: controller.hasPrevious ? controller.previous : null,
       onNext: controller.hasNext ? controller.next : null,

@@ -5,6 +5,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/reference.dart';
+import '../share/share_content.dart';
+import '../share/share_page.dart';
 import 'bundled_plans.dart';
 import 'plan_progress.dart';
 import 'reading_plan.dart';
@@ -224,16 +226,40 @@ class _TodayCard extends StatelessWidget {
                 store: store,
                 onOpen: onOpen,
               ),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: TextButton.icon(
-                  key: ValueKey('day-done-${plan.id}'),
-                  icon: Icon(dayDone ? Icons.undo : Icons.done_all),
-                  label: Text(dayDone ? 'Mark day unread' : 'Mark day read'),
-                  onPressed: () => store.setDayDone(plan, shownDay, !dayDone),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: ValueKey('share-day-${plan.id}'),
+                    tooltip: "Share today's reading",
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SharePreviewPage(
+                          content: DayShare(
+                            planName: plan.name,
+                            day: shownDay + 1,
+                            days: plan.length,
+                            passages: [
+                              for (final p in plan.days[shownDay]) p.label,
+                            ],
+                            date: progress.mode == PlanMode.calendar
+                                ? formatDate(progress.dateOfDay(shownDay))
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    key: ValueKey('day-done-${plan.id}'),
+                    icon: Icon(dayDone ? Icons.undo : Icons.done_all),
+                    label: Text(dayDone ? 'Mark day unread' : 'Mark day read'),
+                    onPressed: () => store.setDayDone(plan, shownDay, !dayDone),
+                  ),
+                ],
               ),
             ),
           ],
