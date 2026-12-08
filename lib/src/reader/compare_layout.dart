@@ -36,14 +36,21 @@ String plainVerseText(String text) => text
     .replaceAll(RegExp(r' {2,}'), ' ')
     .trim();
 
-/// The first and last verse a [Verse] covers: `16` is (16, 16) and `1-2`
-/// is (1, 2).
-(int, int) _range(Verse v) {
-  final m = RegExp(r'^(\d+)(?:-(\d+))?').firstMatch(v.number)!;
+final RegExp _verseRange = RegExp(r'^(\d+)(?:-(\d+))?');
+
+/// The first and last verse a verse label covers: `16` is (16, 16), `1-2`
+/// is (1, 2) and `3a` is (3, 3). A label that doesn't start with a number
+/// is (0, 0).
+(int, int) verseRange(String number) {
+  final m = _verseRange.firstMatch(number);
+  if (m == null) return (0, 0);
   final first = int.parse(m[1]!);
   final last = m[2] == null ? first : int.parse(m[2]!);
   return (first, last < first ? first : last);
 }
+
+/// The first and last verse a [Verse] covers.
+(int, int) _range(Verse v) => verseRange(v.number);
 
 /// Lines up the verses of one chapter in two translations. Headings are
 /// left out: the split view shows verses only.

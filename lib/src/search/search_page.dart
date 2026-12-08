@@ -6,10 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
+import '../bible/reference.dart';
 import 'bible_search.dart';
 
 /// Search by words in one translation. Tapping a result calls [onOpen]
-/// with the verse's book and chapter and closes the page.
+/// with the verse and closes the page.
 class SearchPage extends StatefulWidget {
   const SearchPage({
     super.key,
@@ -24,7 +25,7 @@ class SearchPage extends StatefulWidget {
   /// The book searched when the scope is "This book".
   final BibleBook currentBook;
 
-  final void Function(BibleBook book, int chapter) onOpen;
+  final ValueChanged<Passage> onOpen;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -130,7 +131,7 @@ class _SearchPageState extends State<SearchPage> {
                 : _ResultList(
                     results: results,
                     onTap: (hit) {
-                      widget.onOpen(hit.ref.book, hit.ref.chapter);
+                      widget.onOpen(Passage.verses(hit.ref));
                       Navigator.of(context).pop();
                     },
                   ),

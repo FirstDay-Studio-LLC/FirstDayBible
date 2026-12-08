@@ -91,8 +91,8 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => MarksPage(
         annotations: widget.annotations,
         bible: _reader.text,
-        onOpen: (book, chapter) {
-          _reader.goTo(book, chapter);
+        onOpen: (passage) {
+          _reader.openPassage(passage);
           setState(() => _section = HomeSection.read);
         },
       ),
@@ -104,8 +104,8 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => StudyPadsPage(
         annotations: widget.annotations,
         bible: _reader.text,
-        onOpen: (book, chapter) {
-          _reader.goTo(book, chapter);
+        onOpen: (passage) {
+          _reader.openPassage(passage);
           setState(() => _section = HomeSection.read);
         },
       ),
