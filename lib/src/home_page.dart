@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
+import 'annotations/study_pads_page.dart';
 import 'app.dart';
 import 'bible/bundled_bibles.dart';
 import 'reader/reader_controller.dart';
@@ -98,6 +99,19 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Future<void> _openPads(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => StudyPadsPage(
+        annotations: widget.annotations,
+        bible: _reader.text,
+        onOpen: (book, chapter) {
+          _reader.goTo(book, chapter);
+          setState(() => _section = HomeSection.read);
+        },
+      ),
+    ),
+  );
+
   @override
   void dispose() {
     _reader
@@ -118,6 +132,7 @@ class _HomePageState extends State<HomePage> {
         HomeSection.more => _MorePage(
           settings: widget.settings,
           openMarks: _openMarks,
+          openPads: _openPads,
         ),
         _ => Scaffold(
           appBar: AppBar(title: Text(_section.label)),
@@ -173,10 +188,15 @@ class _ComingSoon extends StatelessWidget {
 
 /// The More section: settings, and later backup and about.
 class _MorePage extends StatelessWidget {
-  const _MorePage({required this.settings, required this.openMarks});
+  const _MorePage({
+    required this.settings,
+    required this.openMarks,
+    required this.openPads,
+  });
 
   final AppSettings settings;
   final Future<void> Function(BuildContext context) openMarks;
+  final Future<void> Function(BuildContext context) openPads;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +210,13 @@ class _MorePage extends StatelessWidget {
             title: const Text('Bookmarks and notes'),
             subtitle: const Text('Bookmarks, highlights, notes and labels'),
             onTap: () => openMarks(context),
+          ),
+          ListTile(
+            key: const ValueKey('pads-tile'),
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Study pads'),
+            subtitle: const Text('Your notes with the verses they are about'),
+            onTap: () => openPads(context),
           ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),
