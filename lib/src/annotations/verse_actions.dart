@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bible/reference.dart';
 import 'annotations.dart';
+import 'labels_page.dart';
 import 'verse_mark.dart';
 
-/// The sheet shown when a verse is tapped: bookmark, highlight color and
-/// note. Changes are saved as they are made.
+/// The sheet shown when a verse is tapped: bookmark, highlight color,
+/// note and labels. Changes are saved as they are made.
 class VerseActionsSheet extends StatelessWidget {
   const VerseActionsSheet({
     super.key,
@@ -112,6 +113,41 @@ class VerseActionsSheet extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                   onTap: () => _editNote(context, note),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                  child: Text('Labels', style: theme.textTheme.titleSmall),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final label in annotations.labels)
+                        FilterChip(
+                          key: ValueKey('label-chip-${label.id}'),
+                          label: Text(label.name),
+                          selected: mark?.labels.contains(label.id) ?? false,
+                          onSelected: (on) =>
+                              annotations.setLabel(ref, label.id, on: on),
+                        ),
+                      ActionChip(
+                        key: const ValueKey('label-new'),
+                        avatar: const Icon(Icons.add),
+                        label: const Text('New label'),
+                        onPressed: () async {
+                          final label = await createLabelWithDialog(
+                            context,
+                            annotations,
+                          );
+                          if (label != null) {
+                            annotations.setLabel(ref, label.id, on: true);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

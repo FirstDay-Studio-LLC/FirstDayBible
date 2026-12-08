@@ -6,6 +6,8 @@ import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../reader/compare_layout.dart' show plainVerseText;
 import 'annotations.dart';
+import 'label.dart';
+import 'labels_page.dart';
 import 'verse_mark.dart';
 
 /// Which marks [MarksPage] lists.
@@ -52,6 +54,18 @@ class MarksPage extends StatefulWidget {
 class _MarksPageState extends State<MarksPage> {
   MarksFilter _filter = MarksFilter.all;
 
+  /// When set, only verses with this label are listed.
+  String? _labelId;
+
+  bool _matches(VerseMark m) =>
+      _filter.matches(m) && (_labelId == null || m.labels.contains(_labelId));
+
+  Future<void> _manageLabels() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => LabelsPage(annotations: widget.annotations),
+    ),
+  );
+
   String? _verseText(VerseMark m) {
     final bible = widget.bible;
     if (bible == null) return null;
@@ -60,6 +74,12 @@ class _MarksPageState extends State<MarksPage> {
     }
     return null;
   }
+
+  String _labelNames(VerseMark m) =>
+      (m.labels.map(widget.annotations.label).nonNulls.toList()
+            ..sort(compareLabels))
+          .map((l) => l.name)
+          .join(', ');
 
   void _delete(VerseMark mark) {
     widget.annotations.remove(mark.ref);
@@ -79,11 +99,25 @@ class _MarksPageState extends State<MarksPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Bookmarks and notes')),
+      appBar: AppBar(
+        title: const Text('Bookmarks and notes'),
+        actions: [
+          IconButton(
+            key: const ValueKey('labels-manage'),
+            tooltip: 'Labels',
+            icon: const Icon(Icons.label_outline),
+            onPressed: _manageLabels,
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: widget.annotations,
         builder: (context, _) {
-          final marks = widget.annotations.all.where(_filter.matches).toList();
+          final labels = widget.annotations.labels;
+          if (_labelId != null && widget.annotations.label(_labelId!) == null) {
+            _labelId = null; // The label was deleted.
+          }
+          final marks = widget.annotations.all.where(_matches).toList();
           return Column(
             children: [
               SingleChildScrollView(
@@ -98,6 +132,18 @@ class _MarksPageState extends State<MarksPage> {
                           label: Text(f.label),
                           selected: f == _filter,
                           onSelected: (_) => setState(() => _filter = f),
+                        ),
+                      ),
+                    for (final l in labels)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          key: ValueKey('label-filter-${l.id}'),
+                          avatar: const Icon(Icons.label_outline),
+                          label: Text(l.name),
+                          selected: l.id == _labelId,
+                          onSelected: (on) =>
+                              setState(() => _labelId = on ? l.id : null),
                         ),
                       ),
                   ],
@@ -127,7 +173,9 @@ class _MarksPageState extends State<MarksPage> {
                                   ? Icons.bookmark
                                   : m.hasNote
                                   ? Icons.sticky_note_2_outlined
-                                  : Icons.circle,
+                                  : m.highlight != null
+                                  ? Icons.circle
+                                  : Icons.label_outline,
                               color: m.highlight?.color,
                             ),
                             title: Text(m.ref.label),
@@ -139,6 +187,13 @@ class _MarksPageState extends State<MarksPage> {
                                     text,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
+                                  ),
+                                if (m.labels.isNotEmpty)
+                                  Text(
+                                    _labelNames(m),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium,
                                   ),
                                 if (m.hasNote)
                                   Text(

@@ -118,4 +118,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2:1'), findsOneWidget);
   });
+
+  testWidgets('labels are made on a verse, filtered, renamed and deleted', (
+    tester,
+  ) async {
+    final store = await start(tester);
+    await tapVerse(tester, 'Gamma two.');
+    await tester.tap(find.byKey(const ValueKey('label-new')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('label-name-field')),
+      'Prayer',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final chip = tester.widget<FilterChip>(
+      find.widgetWithText(FilterChip, 'Prayer'),
+    );
+    expect(chip.selected, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 10));
+    final saved = readAnnotationsFile(store.text!);
+    expect(saved.labels.single.name, 'Prayer');
+    expect(saved.marks[gen12]!.labels, {saved.labels.single.id});
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('marks-tile')));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 1:2'), findsOneWidget);
+    expect(find.text('Prayer'), findsNWidgets(2)); // filter chip and row
+
+    await tester.tap(find.byKey(const ValueKey('labels-manage')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 verse'), findsOneWidget);
+    await tester.tap(find.text('Prayer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('label-name-field')),
+      'Praise',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Praise'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete label'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Praise'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // The verse had only the label, so it is gone from the list.
+    expect(find.text('Genesis 1:2'), findsNothing);
+  });
 }

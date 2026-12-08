@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bible/books.dart';
 import '../bible/reference.dart';
+import 'label.dart';
 
 /// Colors a verse can be highlighted with. Saved by [name], so the order
 /// can change but names must stay.
@@ -49,9 +50,13 @@ class VerseMark {
     this.bookmarked = false,
     this.highlight,
     String note = '',
+    Iterable<String> labels = const [],
     required this.created,
     DateTime? updated,
-  }) : note = note.length > maxNoteLength
+  }) : labels = Set.unmodifiable(
+         labels.where(isLabelId).take(maxLabelsPerVerse),
+       ),
+       note = note.length > maxNoteLength
            ? note.substring(0, maxNoteLength)
            : note,
        updated = updated ?? created;
@@ -67,6 +72,9 @@ class VerseMark {
   /// The reader's note, or empty for none.
   final String note;
 
+  /// Ids of the labels on this verse.
+  final Set<String> labels;
+
   /// When the mark was first made and last changed.
   final DateTime created;
   final DateTime updated;
@@ -75,7 +83,8 @@ class VerseMark {
   bool get hasNote => note.trim().isNotEmpty;
 
   /// Whether nothing is set, so the mark can be dropped.
-  bool get isEmpty => !bookmarked && highlight == null && !hasNote;
+  bool get isEmpty =>
+      !bookmarked && highlight == null && !hasNote && labels.isEmpty;
 
   /// A copy with some fields changed. Pass `clearHighlight: true` to remove
   /// the highlight.
@@ -84,12 +93,14 @@ class VerseMark {
     HighlightColor? highlight,
     bool clearHighlight = false,
     String? note,
+    Iterable<String>? labels,
     DateTime? updated,
   }) => VerseMark(
     ref: ref,
     bookmarked: bookmarked ?? this.bookmarked,
     highlight: clearHighlight ? null : highlight ?? this.highlight,
     note: note ?? this.note,
+    labels: labels ?? this.labels,
     created: created,
     updated: updated ?? this.updated,
   );
@@ -100,6 +111,7 @@ class VerseMark {
     if (bookmarked) 'bookmark': true,
     if (highlight != null) 'highlight': highlight!.name,
     if (note.isNotEmpty) 'note': note,
+    if (labels.isNotEmpty) 'labels': labels.toList()..sort(),
     'created': created.toUtc().toIso8601String(),
     'updated': updated.toUtc().toIso8601String(),
   };
@@ -114,11 +126,13 @@ class VerseMark {
     final note = json['note'];
     final bookmark = json['bookmark'];
     final highlight = json['highlight'];
+    final labels = json['labels'];
     return VerseMark(
       ref: ref,
       bookmarked: bookmark == true,
       highlight: highlight is String ? HighlightColor.byName(highlight) : null,
       note: note is String ? note : '',
+      labels: labels is List<Object?> ? labels.whereType<String>() : const [],
       created: created,
       updated: _date(json['updated']) ?? created,
     );

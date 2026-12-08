@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bible/books.dart';
 import '../bible/reference.dart';
+import 'label.dart';
 import 'verse_mark.dart';
 
 /// Largest annotations file read, in characters. A bigger file is treated
@@ -66,9 +67,10 @@ class FileAnnotationStore implements AnnotationStore {
 const String annotationsFormat = 'firstday-bible-annotations';
 
 /// Current version of the annotations file.
-const int annotationsVersion = 1;
+const int annotationsVersion = 2;
 
-/// The reader's bookmarks, highlights and notes, one [VerseMark] per verse.
+/// The reader's bookmarks, highlights, notes and labels, one [VerseMark]
+/// per verse.
 /// Loads them once, and saves after every change.
 class Annotations extends ChangeNotifier {
   Annotations(this._store, {DateTime Function()? clock})
@@ -77,6 +79,8 @@ class Annotations extends ChangeNotifier {
   final AnnotationStore _store;
   final DateTime Function() _clock;
   final Map<VerseRef, VerseMark> _marks = {};
+  final Map<String, Label> _labels = {};
+  int _idCounter = 0;
   Future<void> _saving = Future.value();
   bool _disposed = false;
 
@@ -95,7 +99,11 @@ class Annotations extends ChangeNotifier {
       final text = await _store.read();
       if (text != null) {
         // Changes made while loading win over the saved copy.
-        for (final e in decodeAnnotations(text).entries) {
+        final file = readAnnotationsFile(text);
+        for (final l in file.labels) {
+          _labels.putIfAbsent(l.id, () => l);
+        }
+        for (final e in file.marks.entries) {
           _marks.putIfAbsent(e.key, () => e.value);
         }
       }
@@ -120,6 +128,89 @@ class Annotations extends ChangeNotifier {
   List<VerseMark> get all =>
       _marks.values.toList()..sort((a, b) => a.ref.compareTo(b.ref));
 
+  /// Every label, sorted by name.
+  List<Label> get labels => _labels.values.toList()..sort(compareLabels);
+
+  /// The label with [id], or null.
+  Label? label(String id) => _labels[id];
+
+  /// How many verses carry the label [id].
+  int labelUseCount(String id) =>
+      _marks.values.where((m) => m.labels.contains(id)).length;
+
+  /// Makes a new label and returns it. Returns the existing label when one
+  /// has the same name (ignoring case), and null when [name] is empty or
+  /// there are already [maxLabelCount] labels.
+  Label? createLabel(String name) {
+    final clean = cleanLabelName(name);
+    if (clean.isEmpty) return null;
+    final existing = _labelNamed(clean);
+    if (existing != null) return existing;
+    if (_labels.length >= maxLabelCount) return null;
+    final label = Label(id: _newLabelId(), name: clean);
+    _labels[label.id] = label;
+    _changed();
+    return label;
+  }
+
+  /// Renames a label. Returns false when the name is empty or another
+  /// label already has it.
+  bool renameLabel(String id, String name) {
+    final label = _labels[id];
+    final clean = cleanLabelName(name);
+    if (label == null || clean.isEmpty) return false;
+    final other = _labelNamed(clean);
+    if (other != null && other.id != id) return false;
+    if (label.name == clean) return true;
+    _labels[id] = label.renamed(clean);
+    _changed();
+    return true;
+  }
+
+  /// Deletes a label and takes it off every verse. Verses left with
+  /// nothing on them are dropped.
+  void deleteLabel(String id) {
+    if (_labels.remove(id) == null) return;
+    for (final m in _marks.values.toList()) {
+      if (!m.labels.contains(id)) continue;
+      final updated = m.copyWith(labels: m.labels.where((l) => l != id));
+      if (updated.isEmpty) {
+        _marks.remove(m.ref);
+      } else {
+        _marks[m.ref] = updated;
+      }
+    }
+    _changed();
+  }
+
+  /// Puts a label on a verse, or takes it off.
+  void setLabel(VerseRef ref, String id, {required bool on}) {
+    if (!_labels.containsKey(id)) return;
+    _update(ref, (m) {
+      final labels = {...m.labels};
+      if (on && labels.length >= maxLabelsPerVerse) return m;
+      on ? labels.add(id) : labels.remove(id);
+      return m.copyWith(labels: labels);
+    });
+  }
+
+  Label? _labelNamed(String name) {
+    final lower = name.toLowerCase();
+    for (final l in _labels.values) {
+      if (l.name.toLowerCase() == lower) return l;
+    }
+    return null;
+  }
+
+  String _newLabelId() {
+    final time = _clock().microsecondsSinceEpoch.toRadixString(36);
+    String id;
+    do {
+      id = '$time${(_idCounter++).toRadixString(36)}';
+    } while (_labels.containsKey(id));
+    return id;
+  }
+
   /// Adds or removes a bookmark.
   void setBookmarked(VerseRef ref, {required bool bookmarked}) =>
       _update(ref, (m) => m.copyWith(bookmarked: bookmarked));
@@ -138,8 +229,10 @@ class Annotations extends ChangeNotifier {
 
   /// Puts back a mark that was removed, as it was.
   void restore(VerseMark mark) {
-    if (mark.isEmpty) return;
-    _marks[mark.ref] = mark;
+    // Labels deleted since the mark was removed don't come back.
+    final kept = mark.copyWith(labels: mark.labels.where(_labels.containsKey));
+    if (kept.isEmpty) return;
+    _marks[mark.ref] = kept;
     _changed();
   }
 
@@ -174,7 +267,7 @@ class Annotations extends ChangeNotifier {
   void _save() {
     _dirty = false;
     if (_loadError != null) return;
-    final text = encodeAnnotations(_marks.values);
+    final text = encodeAnnotations(_marks.values, labels: _labels.values);
     // Saves run one after another, newest last.
     _saving = _saving.then((_) => _store.write(text)).catchError((Object _) {});
   }
@@ -190,19 +283,35 @@ class Annotations extends ChangeNotifier {
   }
 }
 
-/// Writes marks as the annotations file.
-String encodeAnnotations(Iterable<VerseMark> marks) {
+/// What an annotations file holds.
+typedef AnnotationsFile = ({
+  Map<VerseRef, VerseMark> marks,
+  List<Label> labels,
+});
+
+/// Writes marks and labels as the annotations file.
+String encodeAnnotations(
+  Iterable<VerseMark> marks, {
+  Iterable<Label> labels = const [],
+}) {
   final sorted = marks.toList()..sort((a, b) => a.ref.compareTo(b.ref));
+  final sortedLabels = labels.toList()..sort((a, b) => a.id.compareTo(b.id));
   return const JsonEncoder.withIndent(' ').convert({
     'format': annotationsFormat,
     'version': annotationsVersion,
+    'labels': [for (final l in sortedLabels) l.toJson()],
     'marks': [for (final m in sorted) m.toJson()],
   });
 }
 
+/// Reads the marks of an annotations file. See [readAnnotationsFile].
+Map<VerseRef, VerseMark> decodeAnnotations(String text) =>
+    readAnnotationsFile(text).marks;
+
 /// Reads the annotations file. Throws [FormatException] if it isn't one,
-/// or is from a newer version of the app; skips damaged entries.
-Map<VerseRef, VerseMark> decodeAnnotations(String text) {
+/// or is from a newer version of the app; skips damaged entries. Label ids
+/// on verses that name no saved label are dropped.
+AnnotationsFile readAnnotationsFile(String text) {
   if (text.length > maxAnnotationsFileLength) {
     throw const FormatException('Annotations file is too large');
   }
@@ -218,10 +327,26 @@ Map<VerseRef, VerseMark> decodeAnnotations(String text) {
   if (marks is! List<Object?>) {
     throw const FormatException('Annotations file has no marks');
   }
+  final labels = <String, Label>{};
+  final savedLabels = json['labels'];
+  if (savedLabels is List<Object?>) {
+    final names = <String>{};
+    for (final entry in savedLabels) {
+      if (labels.length >= maxLabelCount) break;
+      final label = Label.fromJson(entry);
+      if (label == null || labels.containsKey(label.id)) continue;
+      if (!names.add(label.name.toLowerCase())) continue;
+      labels[label.id] = label;
+    }
+  }
   final result = <VerseRef, VerseMark>{};
   for (final entry in marks) {
-    final mark = VerseMark.fromJson(entry);
-    if (mark != null && !mark.isEmpty) result[mark.ref] = mark;
+    var mark = VerseMark.fromJson(entry);
+    if (mark == null) continue;
+    if (mark.labels.any((id) => !labels.containsKey(id))) {
+      mark = mark.copyWith(labels: mark.labels.where(labels.containsKey));
+    }
+    if (!mark.isEmpty) result[mark.ref] = mark;
   }
-  return result;
+  return (marks: result, labels: labels.values.toList());
 }
