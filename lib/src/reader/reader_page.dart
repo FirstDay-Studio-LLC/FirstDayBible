@@ -18,6 +18,10 @@ import '../share/share_page.dart';
 import '../study/cross_references.dart' show CrossReferenceLoader;
 import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
+import '../study/lexicon.dart' show LexiconLoader;
+import '../study/study_page.dart' show FindVerses;
+import '../study/tagged_text.dart' show TaggedTextLoader;
+import '../study/verse_words_page.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
@@ -40,6 +44,9 @@ class ReaderPage extends StatelessWidget {
     this.onOriginal,
     this.interlinearLoader,
     this.crossReferenceLoader,
+    this.kjvStrongsLoader,
+    this.lexiconLoader,
+    this.onFindVerses,
     this.drawer,
     this.onStudy,
   });
@@ -52,6 +59,16 @@ class ReaderPage extends StatelessWidget {
 
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
+
+  /// Loads the King James Version's Strong's numbers; null uses the
+  /// bundled file.
+  final TaggedTextLoader? kjvStrongsLoader;
+
+  /// Loads a lexicon; null uses the bundled files.
+  final LexiconLoader? lexiconLoader;
+
+  /// Lists the verses that use a word; null hides that button.
+  final FindVerses? onFindVerses;
 
   /// Loads the interlinears for a search by Strong's number; null uses the
   /// bundled files.
@@ -355,6 +372,19 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  void _openWords(BuildContext context, VerseRef ref) => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VerseWordsPage(
+          verse: ref,
+          loader: kjvStrongsLoader,
+          lexiconLoader: lexiconLoader,
+          onFindVerses: onFindVerses,
+        ),
+      ),
+    ),
+  );
+
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
   (int, int)? get _focus {
@@ -443,6 +473,10 @@ class ReaderPage extends StatelessWidget {
           VerseRef(controller.book, controller.chapter, verseStart(number)),
         ),
         onCrossReferences: () => _openCrossReferences(
+          context,
+          VerseRef(controller.book, controller.chapter, verseStart(number)),
+        ),
+        onWords: () => _openWords(
           context,
           VerseRef(controller.book, controller.chapter, verseStart(number)),
         ),

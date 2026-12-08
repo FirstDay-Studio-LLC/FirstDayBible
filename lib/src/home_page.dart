@@ -31,6 +31,7 @@ import 'study/interlinear.dart';
 import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
 import 'study/study_page.dart';
+import 'study/tagged_text.dart' show TaggedTextLoader;
 
 /// The home screen: the Bible reader, with a side menu that opens every
 /// other part of the app.
@@ -48,6 +49,7 @@ class HomePage extends StatefulWidget {
     this.lexiconLoader,
     this.interlinearLoader,
     this.crossReferenceLoader,
+    this.kjvStrongsLoader,
     this.dictionaryLoader,
     this.speaker,
   });
@@ -88,6 +90,10 @@ class HomePage extends StatefulWidget {
 
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
+
+  /// Loads the King James Version's Strong's numbers; null uses the
+  /// bundled file.
+  final TaggedTextLoader? kjvStrongsLoader;
 
   /// Loads the Bible dictionaries; null uses the bundled files.
   final DictionaryLoader? dictionaryLoader;
@@ -314,6 +320,9 @@ class _HomePageState extends State<HomePage> {
       onStudy: () => unawaited(_openStudy(context)),
       interlinearLoader: widget.interlinearLoader,
       crossReferenceLoader: widget.crossReferenceLoader,
+      kjvStrongsLoader: widget.kjvStrongsLoader,
+      lexiconLoader: widget.lexiconLoader,
+      onFindVerses: _findVerses,
       drawer: Builder(
         builder: (context) {
           // Closes the menu, then opens [open] from the home screen.
