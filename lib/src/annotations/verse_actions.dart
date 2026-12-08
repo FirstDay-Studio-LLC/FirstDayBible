@@ -1,0 +1,221 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'dart:async';
+
+import 'package:flutter/services.dart' show MaxLengthEnforcement;
+import 'package:material_ui/material_ui.dart';
+
+import '../bible/reference.dart';
+import 'annotations.dart';
+import 'verse_mark.dart';
+
+/// The sheet shown when a verse is tapped: bookmark, highlight color and
+/// note. Changes are saved as they are made.
+class VerseActionsSheet extends StatelessWidget {
+  const VerseActionsSheet({
+    super.key,
+    required this.ref,
+    required this.annotations,
+  });
+
+  final VerseRef ref;
+  final Annotations annotations;
+
+  /// Opens the sheet for [ref].
+  static Future<void> show(
+    BuildContext context, {
+    required VerseRef ref,
+    required Annotations annotations,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => VerseActionsSheet(ref: ref, annotations: annotations),
+  );
+
+  Future<void> _editNote(BuildContext context, String current) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => NoteDialog(title: ref.label, initial: current),
+    );
+    if (note != null) annotations.setNote(ref, note);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: annotations,
+      builder: (context, _) {
+        final mark = annotations[ref];
+        final bookmarked = mark?.bookmarked ?? false;
+        final note = mark?.note ?? '';
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(ref.label, style: theme.textTheme.titleLarge),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  key: const ValueKey('bookmark-toggle'),
+                  leading: Icon(
+                    bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                  ),
+                  title: Text(bookmarked ? 'Remove bookmark' : 'Bookmark'),
+                  onTap: () =>
+                      annotations.setBookmarked(ref, bookmarked: !bookmarked),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                  child: Text('Highlight', style: theme.textTheme.titleSmall),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final color in HighlightColor.values)
+                        _ColorButton(
+                          color: color,
+                          selected: mark?.highlight == color,
+                          onTap: () => annotations.setHighlight(
+                            ref,
+                            mark?.highlight == color ? null : color,
+                          ),
+                        ),
+                      IconButton(
+                        key: const ValueKey('highlight-none'),
+                        tooltip: 'No highlight',
+                        onPressed: mark?.highlight == null
+                            ? null
+                            : () => annotations.setHighlight(ref, null),
+                        icon: const Icon(Icons.format_color_reset_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('note-edit'),
+                  leading: const Icon(Icons.sticky_note_2_outlined),
+                  title: Text(note.isEmpty ? 'Add a note' : 'Note'),
+                  subtitle: note.isEmpty
+                      ? null
+                      : Text(
+                          note,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                  onTap: () => _editNote(context, note),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ColorButton extends StatelessWidget {
+  const _ColorButton({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final HighlightColor color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      key: ValueKey('highlight-${color.name}'),
+      tooltip: color.label,
+      isSelected: selected,
+      onPressed: onTap,
+      icon: Icon(Icons.circle, color: color.color, size: 32),
+      selectedIcon: Icon(Icons.check_circle, color: color.color, size: 32),
+    );
+  }
+}
+
+/// A dialog to write or change a note. Returns the new text, or null when
+/// cancelled.
+class NoteDialog extends StatefulWidget {
+  const NoteDialog({super.key, required this.title, required this.initial});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<NoteDialog> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const ValueKey('note-field'),
+        controller: _text,
+        autofocus: true,
+        minLines: 3,
+        maxLines: 10,
+        maxLength: maxNoteLength,
+        maxLengthEnforcement: MaxLengthEnforcement.enforced,
+        buildCounter: (
+          _, {
+          required currentLength,
+          required isFocused,
+          maxLength,
+        }) => null,
+        decoration: const InputDecoration(
+          hintText: 'Write a note',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        if (widget.initial.isNotEmpty)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text('Delete'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_text.text),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens [VerseActionsSheet] without waiting for it to close.
+void showVerseActions(
+  BuildContext context, {
+  required VerseRef ref,
+  required Annotations annotations,
+}) => unawaited(
+  VerseActionsSheet.show(context, ref: ref, annotations: annotations),
+);

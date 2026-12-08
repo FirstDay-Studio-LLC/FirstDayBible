@@ -1,7 +1,10 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'annotations/annotations.dart';
 import 'home_page.dart';
 import 'reader/reader_controller.dart';
 import 'settings/app_settings.dart';
@@ -14,11 +17,20 @@ const String appTitle = 'FirstDay Bible';
 /// Root widget. Follows the phone's light or dark setting until the reader
 /// picks one.
 class FirstDayBibleApp extends StatefulWidget {
-  const FirstDayBibleApp({super.key, this.store, this.bibleLoader});
+  const FirstDayBibleApp({
+    super.key,
+    this.store,
+    this.annotationStore,
+    this.bibleLoader,
+  });
 
   /// Where settings and the last place read are saved; null keeps them in
   /// memory only.
   final SettingsStore? store;
+
+  /// Where bookmarks, highlights and notes are saved; null keeps them in
+  /// memory only.
+  final AnnotationStore? annotationStore;
 
   /// Loads Bible text; null uses the bundled files.
   final BibleLoader? bibleLoader;
@@ -30,10 +42,20 @@ class FirstDayBibleApp extends StatefulWidget {
 class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   late final SettingsStore _store = widget.store ?? MemorySettingsStore();
   late final AppSettings _settings = AppSettings(_store);
+  late final Annotations _annotations = Annotations(
+    widget.annotationStore ?? MemoryAnnotationStore(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_annotations.load());
+  }
 
   @override
   void dispose() {
     _settings.dispose();
+    _annotations.dispose();
     super.dispose();
   }
 
@@ -56,6 +78,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
         home: HomePage(
           store: _store,
           settings: _settings,
+          annotations: _annotations,
           bibleLoader: widget.bibleLoader,
         ),
       ),

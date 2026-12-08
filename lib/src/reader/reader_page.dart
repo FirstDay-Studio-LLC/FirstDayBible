@@ -1,9 +1,15 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../annotations/annotations.dart';
+import '../annotations/verse_actions.dart';
+import '../annotations/verse_mark.dart';
 
 import '../bible/bible_text.dart';
 import '../bible/bundled_bibles.dart';
+import '../bible/reference.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import 'chapter_layout.dart';
@@ -18,9 +24,13 @@ class ReaderPage extends StatelessWidget {
     super.key,
     required this.controller,
     required this.settings,
+    required this.annotations,
   });
 
   final ReaderController controller;
+
+  /// Bookmarks, highlights and notes shown on the text.
+  final Annotations annotations;
 
   /// Supplies the Bible text size.
   final AppSettings settings;
@@ -47,7 +57,7 @@ class ReaderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, settings]),
+      listenable: Listenable.merge([controller, settings, annotations]),
       builder: (context, _) {
         final title = '${controller.book.name} ${controller.chapter}';
         return Scaffold(
@@ -175,6 +185,12 @@ class ReaderPage extends StatelessWidget {
       blocks: layoutChapter(controller.items),
       footer: controller.translation.name,
       textSize: settings.textSize,
+      marks: annotations.inChapter(controller.book, controller.chapter),
+      onVerseTap: (number) => showVerseActions(
+        context,
+        ref: VerseRef(controller.book, controller.chapter, verseStart(number)),
+        annotations: annotations,
+      ),
       onPrevious: controller.hasPrevious ? controller.previous : null,
       onNext: controller.hasNext ? controller.next : null,
     );
@@ -182,12 +198,16 @@ class ReaderPage extends StatelessWidget {
 }
 
 /// Shows a laid-out chapter, with previous and next buttons at the end.
-class ChapterView extends StatelessWidget {
+/// Highlights, bookmarks and notes from [marks] are drawn on their verses,
+/// and tapping a verse calls [onVerseTap] with its number.
+class ChapterView extends StatefulWidget {
   const ChapterView({
     super.key,
     required this.blocks,
     required this.footer,
     this.textSize = defaultTextSize,
+    this.marks = const {},
+    this.onVerseTap,
     this.onPrevious,
     this.onNext,
   });
@@ -200,30 +220,93 @@ class ChapterView extends StatelessWidget {
   /// Size of the Bible text in logical pixels.
   final double textSize;
 
+  /// Marks on this chapter's verses, by verse number.
+  final Map<int, VerseMark> marks;
+
+  /// Called with the verse number (such as `16`) when a verse is tapped.
+  final ValueChanged<String>? onVerseTap;
+
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  @override
+  State<ChapterView> createState() => _ChapterViewState();
+}
+
+class _ChapterViewState extends State<ChapterView> {
+  final Map<String, TapGestureRecognizer> _taps = {};
+
+  TapGestureRecognizer? _tapFor(String? verse) {
+    if (verse == null || widget.onVerseTap == null) return null;
+    return _taps[verse] ??= TapGestureRecognizer()
+      ..onTap = () => widget.onVerseTap?.call(verse);
+  }
+
+  @override
+  void dispose() {
+    for (final r in _taps.values) {
+      r.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final body = theme.textTheme.bodyLarge!.copyWith(
-      fontSize: textSize,
+      fontSize: widget.textSize,
       height: 1.6,
     );
     final numberStyle = body.copyWith(
-      fontSize: (textSize * 2 / 3).roundToDouble(),
+      fontSize: (widget.textSize * 2 / 3).roundToDouble(),
       fontWeight: FontWeight.bold,
       color: theme.colorScheme.primary,
     );
+    final blocks = widget.blocks;
+
+    VerseMark? markOf(String? verse) =>
+        verse == null ? null : widget.marks[verseStart(verse)];
+
+    InlineSpan numberSpan(String number) {
+      final mark = markOf(number);
+      final icons = [
+        if (mark?.bookmarked ?? false) (Icons.bookmark, 'bookmarked'),
+        if (mark?.hasNote ?? false) (Icons.sticky_note_2_outlined, 'note'),
+      ];
+      return TextSpan(
+        recognizer: _tapFor(number),
+        children: [
+          for (final (icon, label) in icons)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Icon(
+                  icon,
+                  size: numberStyle.fontSize,
+                  color: theme.colorScheme.primary,
+                  semanticLabel: label,
+                ),
+              ),
+            ),
+          TextSpan(
+            text: '$number ',
+            style: numberStyle,
+            semanticsLabel: 'verse $number ',
+          ),
+        ],
+      );
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       itemCount: blocks.length + 1,
       itemBuilder: (context, i) {
         if (i == blocks.length) {
           return ChapterEnd(
-            footer: footer,
-            onPrevious: onPrevious,
-            onNext: onNext,
+            footer: widget.footer,
+            onPrevious: widget.onPrevious,
+            onNext: widget.onNext,
           );
         }
         return switch (blocks[i]) {
@@ -246,12 +329,15 @@ class ChapterView extends StatelessWidget {
                 children: [
                   for (final piece in p.pieces)
                     switch (piece) {
-                      VerseNumberPiece(:final number) => TextSpan(
-                        text: '$number ',
-                        style: numberStyle,
-                        semanticsLabel: 'verse $number ',
+                      VerseNumberPiece(:final number) => numberSpan(number),
+                      TextPiece(:final text, :final verse) => TextSpan(
+                        text: text,
+                        recognizer: _tapFor(verse),
+                        style: switch (markOf(verse)?.highlight) {
+                          null => null,
+                          final c => TextStyle(backgroundColor: c.background),
+                        },
                       ),
-                      TextPiece(:final text) => TextSpan(text: text),
                     },
                 ],
               ),
