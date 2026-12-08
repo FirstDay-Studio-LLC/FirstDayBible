@@ -3,8 +3,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'chapter_guide.dart';
+import 'place_map.dart';
+import 'timeline_view.dart';
 
-/// Summaries and quizzes for the chapters of one reading.
+/// Summaries, quizzes, a map and a timeline for the chapters of one reading.
 class ChapterGuidePage extends StatefulWidget {
   const ChapterGuidePage({
     super.key,
@@ -43,6 +45,11 @@ class _ChapterGuidePageState extends State<ChapterGuidePage> {
     final textTheme = Theme.of(context).textTheme;
     final total = _questionCount;
     final answered = _chosen.length;
+    final places = [
+      for (final g in widget.guides)
+        for (final p in g.places) (guide: g, place: p),
+    ];
+    final events = [for (final g in widget.guides) ...g.events];
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(
@@ -99,6 +106,34 @@ class _ChapterGuidePageState extends State<ChapterGuidePage> {
                   onPressed: () => setState(_chosen.clear),
                 ),
               ),
+          ],
+          if (places.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 20, bottom: 8),
+              child: Text('Map', style: textTheme.titleMedium),
+            ),
+            PlaceMap(
+              key: const ValueKey('guide-map'),
+              places: [for (final p in places) p.place],
+            ),
+            for (final (i, p) in places.indexed)
+              ListTile(
+                key: ValueKey('place-$i'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.place_outlined),
+                title: Text(p.place.name),
+                subtitle: p.place.verse == null
+                    ? null
+                    : Text('${p.guide.label}:${p.place.verse}'),
+              ),
+          ],
+          if (events.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 20, bottom: 8),
+              child: Text('Timeline', style: textTheme.titleMedium),
+            ),
+            TimelineView(key: const ValueKey('guide-timeline'), events: events),
           ],
         ],
       ),
