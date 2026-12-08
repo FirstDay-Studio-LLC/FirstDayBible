@@ -84,4 +84,32 @@ void main() {
     expect(find.text('Bible dictionary'), findsOneWidget);
     expect(find.byKey(const ValueKey('dictionary-query')), findsOneWidget);
   });
+
+  testWidgets('searches every dictionary and names each one', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: DictionaryPage(loader: fakeTwoDictionaryLoader)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('also made up'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('dictionary-query')),
+      'bethel',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bethel'), findsNWidgets(2));
+    expect(find.text('Test Dictionary: Test place.'), findsOneWidget);
+    expect(find.text('Second Dictionary: Another test place.'), findsOneWidget);
+    await tester.tap(find.text('Second Dictionary: Another test place.'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Another test place'), findsOneWidget);
+  });
+
+  test('takes the best match of each dictionary in turn', () async {
+    final both = await fakeTwoDictionaryLoader();
+    final results = interleaveDictionaryResults(both, 'beth');
+    expect(
+      [for (final (d, e) in results) '${d.id}:${e.term}'],
+      ['test:Bethel', 'second:Bethel', 'second:Bethlehem'],
+    );
+  });
 }

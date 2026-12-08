@@ -12,7 +12,8 @@
 //                                                  # still checked
 //
 // The wording is kept as published. Only the markup changes: paragraphs
-// stay paragraphs, Bible references and links to other entries become
+// stay paragraphs, list items become paragraphs that start with a
+// bullet, Bible references and links to other entries become
 // links, and italics and page links become plain text.
 //
 // This tool must not import Flutter.
@@ -114,7 +115,9 @@ final RegExp _entry = RegExp(
   r'<term[^>]*>(.*?)</term>\s*<def[^>]*>(.*?)</def>',
   dotAll: true,
 );
-final RegExp _paragraph = RegExp(r'<p\b[^>]*>(.*?)</p>', dotAll: true);
+// Paragraphs, and list items (Smith's lists the different people of one
+// name as a list), in the order they appear.
+final RegExp _paragraph = RegExp(r'<(p|li)\b[^>]*>(.*?)</\1>', dotAll: true);
 final RegExp _scripRef = RegExp(
   r'<scripRef\b([^>]*)>(.*?)</scripRef>',
   dotAll: true,
@@ -149,7 +152,8 @@ ConvertedDictionary convertThmlDictionary(String xml) {
   for (final (term, def) in raw) {
     final paragraphs = <String>[];
     for (final p in _paragraph.allMatches(def)) {
-      final html = p.group(1)!;
+      final html = p.group(2)!;
+      final bullet = p.group(1) == 'li' ? '• ' : '';
       // A few entries hold plain-text tables drawn with bars; keep each
       // table row on its own line.
       final rows = html.replaceAll(_tag, '').trimLeft().startsWith('|')
@@ -157,7 +161,7 @@ ConvertedDictionary convertThmlDictionary(String xml) {
           : [html];
       for (final row in rows) {
         final text = _paragraphText(row, byLoose, result).trim();
-        if (text.isNotEmpty) paragraphs.add(text);
+        if (text.isNotEmpty) paragraphs.add('$bullet$text');
       }
     }
     if (paragraphs.isEmpty) {

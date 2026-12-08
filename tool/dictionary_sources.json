@@ -8,6 +8,14 @@
       "sha256": "10e3f432e38ee8197c30a613576dc363af3f29fa4aa90ebd0782533df906e5f1",
       "licence": "Public domain (M. G. Easton, 1897; the CCEL edition is marked Public Domain).",
       "credit": "Easton's Bible Dictionary by M. G. Easton (1897), public domain. Text from the Christian Classics Ethereal Library (ccel.org) edition."
+    },
+    {
+      "id": "smith",
+      "title": "Smith's Bible Dictionary",
+      "url": "https://raw.githubusercontent.com/neuu-org/bible-dictionary-dataset/b8e82aa7ca847f4d97fb432cd965e398a111333c/data/00_raw/ccel/xml/smith_bibledict.xml",
+      "sha256": "f0aa85b544f70384e24715dcb172ea0b687f8d5646994335e84c8dc44e5aca43",
+      "licence": "Public domain (William Smith, who died in 1893; this edition 1884; the CCEL edition is marked Public Domain).",
+      "credit": "Smith's Bible Dictionary by William Smith (1884 edition), public domain. Text from the Christian Classics Ethereal Library (ccel.org) edition."
     }
   ]
 }

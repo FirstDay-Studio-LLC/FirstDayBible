@@ -101,10 +101,7 @@ class _DictionaryPageState extends State<DictionaryPage> {
         ),
       );
     }
-    final results = [
-      for (final d in dictionaries)
-        for (final e in d.search(query)) (d, e),
-    ];
+    final results = interleaveDictionaryResults(dictionaries, query);
     if (results.isEmpty) {
       return const Center(child: Text('Nothing found.'));
     }
@@ -132,6 +129,27 @@ class _DictionaryPageState extends State<DictionaryPage> {
         );
       },
     );
+  }
+}
+
+/// Searches every dictionary and takes the best match of each in turn, so
+/// that a closely matching entry in the second dictionary is listed next to
+/// the one in the first, not after every result of the first.
+List<(BibleDictionary, DictionaryEntry)> interleaveDictionaryResults(
+  List<BibleDictionary> dictionaries,
+  String query,
+) {
+  final found = [for (final d in dictionaries) d.search(query)];
+  final results = <(BibleDictionary, DictionaryEntry)>[];
+  for (var rank = 0; ; rank++) {
+    var any = false;
+    for (var i = 0; i < dictionaries.length; i++) {
+      if (rank < found[i].length) {
+        results.add((dictionaries[i], found[i][rank]));
+        any = true;
+      }
+    }
+    if (!any) return results;
   }
 }
 

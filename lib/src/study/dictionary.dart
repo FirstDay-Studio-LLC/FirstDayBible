@@ -14,7 +14,7 @@ import 'dictionary_format.dart';
 export 'dictionary_format.dart';
 
 /// The dictionaries bundled with the app, in the order they are offered.
-const List<String> bundledDictionaryIds = ['easton'];
+const List<String> bundledDictionaryIds = ['easton', 'smith'];
 
 /// Where the build tool puts a dictionary in the app's assets.
 String dictionaryAsset(String id) => 'assets/dictionary/$id.fdd.gz';
