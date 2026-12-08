@@ -91,6 +91,8 @@ const Set<String> settingKeys = {
   SettingKeys.book,
   SettingKeys.chapter,
   SettingKeys.compareWith,
+  SettingKeys.readAloudSpeed,
+  SettingKeys.memoryVerses,
 };
 
 /// Names of the saved values.
@@ -103,4 +105,5 @@ abstract final class SettingKeys {
   static const String chapter = 'last_chapter';
   static const String compareWith = 'compare_translation';
   static const String readAloudSpeed = 'read_aloud_speed';
+  static const String memoryVerses = 'memory_verses';
 }

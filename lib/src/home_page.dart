@@ -9,6 +9,9 @@ import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
 import 'app.dart';
 import 'bible/bundled_bibles.dart';
+import 'bible/reference.dart';
+import 'memorize/memorize_page.dart';
+import 'memorize/memory_verses.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
@@ -37,6 +40,7 @@ class HomePage extends StatefulWidget {
     required this.store,
     required this.settings,
     required this.annotations,
+    required this.memory,
     this.bibleLoader,
     this.speaker,
   });
@@ -46,6 +50,9 @@ class HomePage extends StatefulWidget {
 
   /// Bookmarks, highlights and notes.
   final Annotations annotations;
+
+  /// Verses being learned by heart.
+  final MemoryVerses memory;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -122,6 +129,25 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Future<void> _openMemorize(BuildContext context, VerseRef ref) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MemorizePage(
+            ref: ref,
+            memory: widget.memory,
+            bible: _reader.text,
+          ),
+        ),
+      );
+
+  Future<void> _openMemoryVerses(BuildContext context) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              MemoryVersesPage(memory: widget.memory, bible: _reader.text),
+        ),
+      );
+
   @override
   void dispose() {
     _readAloud.dispose();
@@ -140,11 +166,16 @@ class _HomePageState extends State<HomePage> {
           settings: widget.settings,
           annotations: widget.annotations,
           readAloud: _readAloud,
+          onMemorize: (ref) {
+            widget.memory.add(ref);
+            unawaited(_openMemorize(context, ref));
+          },
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,
           openMarks: _openMarks,
           openPads: _openPads,
+          openMemory: _openMemoryVerses,
         ),
         _ => Scaffold(
           appBar: AppBar(title: Text(_section.label)),
@@ -204,11 +235,13 @@ class _MorePage extends StatelessWidget {
     required this.settings,
     required this.openMarks,
     required this.openPads,
+    required this.openMemory,
   });
 
   final AppSettings settings;
   final Future<void> Function(BuildContext context) openMarks;
   final Future<void> Function(BuildContext context) openPads;
+  final Future<void> Function(BuildContext context) openMemory;
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +262,13 @@ class _MorePage extends StatelessWidget {
             title: const Text('Study pads'),
             subtitle: const Text('Your notes with the verses they are about'),
             onTap: () => openPads(context),
+          ),
+          ListTile(
+            key: const ValueKey('memory-tile'),
+            leading: const Icon(Icons.psychology_outlined),
+            title: const Text('Memory verses'),
+            subtitle: const Text('Practice verses until you know them'),
+            onTap: () => openMemory(context),
           ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),

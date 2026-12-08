@@ -29,12 +29,16 @@ class ReaderPage extends StatelessWidget {
     required this.settings,
     required this.annotations,
     required this.readAloud,
+    this.onMemorize,
   });
 
   final ReaderController controller;
 
   /// Reads the chapter aloud and marks the verse being read.
   final ReadAloud readAloud;
+
+  /// Opens memorizing practice for a verse; null hides the choice.
+  final ValueChanged<VerseRef>? onMemorize;
 
   /// Bookmarks, highlights and notes shown on the text.
   final Annotations annotations;
@@ -237,6 +241,15 @@ class ReaderPage extends StatelessWidget {
         ref: VerseRef(controller.book, controller.chapter, verseStart(number)),
         annotations: annotations,
         onReadAloud: () => readAloud.start(fromVerse: verseStart(number)),
+        onMemorize: onMemorize == null
+            ? null
+            : () => onMemorize!(
+                VerseRef(
+                  controller.book,
+                  controller.chapter,
+                  verseStart(number),
+                ),
+              ),
       ),
       onPrevious: controller.hasPrevious ? controller.previous : null,
       onNext: controller.hasNext ? controller.next : null,
