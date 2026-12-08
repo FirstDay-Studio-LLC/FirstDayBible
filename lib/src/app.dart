@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
 import 'home_page.dart';
+import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_store.dart';
@@ -22,7 +23,11 @@ class FirstDayBibleApp extends StatefulWidget {
     this.store,
     this.annotationStore,
     this.bibleLoader,
+    this.speaker,
   });
+
+  /// Says verses out loud; null uses the phone's text to speech.
+  final Speaker? speaker;
 
   /// Where settings and the last place read are saved; null keeps them in
   /// memory only.
@@ -80,6 +85,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           settings: _settings,
           annotations: _annotations,
           bibleLoader: widget.bibleLoader,
+          speaker: widget.speaker,
         ),
       ),
     );
