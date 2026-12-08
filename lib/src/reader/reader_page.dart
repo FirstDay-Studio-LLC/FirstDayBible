@@ -1,5 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,7 +50,7 @@ class ReaderPage extends StatelessWidget {
         builder: (_) => SearchPage(
           bible: bible,
           currentBook: controller.book,
-          onOpen: controller.goTo,
+          onOpen: controller.openPassage,
         ),
       ),
     );
@@ -134,6 +136,12 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  /// The verses the reader was asked to show, or null.
+  (int, int)? get _focus {
+    final start = controller.focusStart;
+    return start == null ? null : (start, controller.focusEnd ?? start);
+  }
+
   Widget _body(BuildContext context) {
     if (controller.error != null || controller.compareError != null) {
       return Center(
@@ -173,6 +181,8 @@ class ReaderPage extends StatelessWidget {
         rows: pairVerses(controller.items, controller.compareItems),
         footer: '${controller.translation.name} · ${compareWith.name}',
         textSize: settings.textSize,
+        focus: _focus,
+        focusRequest: controller.focusRequest,
         onPrevious: controller.hasPrevious ? controller.previous : null,
         onNext: controller.hasNext ? controller.next : null,
       );
@@ -186,6 +196,8 @@ class ReaderPage extends StatelessWidget {
       footer: controller.translation.name,
       textSize: settings.textSize,
       marks: annotations.inChapter(controller.book, controller.chapter),
+      focus: _focus,
+      focusRequest: controller.focusRequest,
       onVerseTap: (number) => showVerseActions(
         context,
         ref: VerseRef(controller.book, controller.chapter, verseStart(number)),
@@ -207,12 +219,20 @@ class ChapterView extends StatefulWidget {
     required this.footer,
     this.textSize = defaultTextSize,
     this.marks = const {},
+    this.focus,
+    this.focusRequest = 0,
     this.onVerseTap,
     this.onPrevious,
     this.onNext,
   });
 
   final List<ChapterBlock> blocks;
+
+  /// First and last verse to scroll to and mark, or null.
+  final (int, int)? focus;
+
+  /// Changes each time the reader is asked to show [focus] again.
+  final int focusRequest;
 
   /// Small text under the chapter, such as the translation's name.
   final String footer;
@@ -233,8 +253,23 @@ class ChapterView extends StatefulWidget {
   State<ChapterView> createState() => _ChapterViewState();
 }
 
-class _ChapterViewState extends State<ChapterView> {
+class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
   final Map<String, TapGestureRecognizer> _taps = {};
+
+  @override
+  void initState() {
+    super.initState();
+    scrollToFocusAfterLayout();
+  }
+
+  @override
+  void didUpdateWidget(ChapterView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusRequest != oldWidget.focusRequest ||
+        widget.focus != oldWidget.focus) {
+      scrollToFocusAfterLayout();
+    }
+  }
 
   TapGestureRecognizer? _tapFor(String? verse) {
     if (verse == null || widget.onVerseTap == null) return null;
@@ -267,15 +302,25 @@ class _ChapterViewState extends State<ChapterView> {
     VerseMark? markOf(String? verse) =>
         verse == null ? null : widget.marks[verseStart(verse)];
 
+    final focus = widget.focus;
+    bool inFocus(String? verse) =>
+        verse != null && focus != null && overlapsFocus(verse, focus);
+    // The first verse number in the focus gets the anchor to scroll to.
+    var anchored = false;
+    final focusColor = theme.colorScheme.secondaryContainer;
+
     InlineSpan numberSpan(String number) {
       final mark = markOf(number);
       final icons = [
         if (mark?.bookmarked ?? false) (Icons.bookmark, 'bookmarked'),
         if (mark?.hasNote ?? false) (Icons.sticky_note_2_outlined, 'note'),
       ];
+      final anchor = !anchored && inFocus(number);
+      if (anchor) anchored = true;
       return TextSpan(
         recognizer: _tapFor(number),
         children: [
+          if (anchor) WidgetSpan(child: SizedBox.shrink(key: focusAnchor)),
           for (final (icon, label) in icons)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -298,60 +343,68 @@ class _ChapterViewState extends State<ChapterView> {
       );
     }
 
-    return ListView.builder(
+    Widget blockWidget(ChapterBlock block) => switch (block) {
+      final HeadingBlock h => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(
+          h.text,
+          style: h.isPsalmTitle
+              ? body.copyWith(fontStyle: FontStyle.italic)
+              : theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+        ),
+      ),
+      final ParagraphBlock p => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text.rich(
+          TextSpan(
+            style: body,
+            children: [
+              for (final piece in p.pieces)
+                switch (piece) {
+                  VerseNumberPiece(:final number) => numberSpan(number),
+                  TextPiece(:final text, :final verse) => TextSpan(
+                    text: text,
+                    recognizer: _tapFor(verse),
+                    style: switch (markOf(verse)?.highlight) {
+                      final c? => TextStyle(backgroundColor: c.background),
+                      null when inFocus(verse) => TextStyle(
+                        backgroundColor: focusColor,
+                      ),
+                      null => null,
+                    },
+                  ),
+                },
+            ],
+          ),
+        ),
+      ),
+    };
+
+    // A chapter is short enough (Psalm 119 is the longest) to build all at
+    // once, which lets the reader scroll straight to any verse.
+    return SingleChildScrollView(
+      key: const ValueKey('chapter-scroll'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      itemCount: blocks.length + 1,
-      itemBuilder: (context, i) {
-        if (i == blocks.length) {
-          return ChapterEnd(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final block in blocks) blockWidget(block),
+          ChapterEnd(
             footer: widget.footer,
             onPrevious: widget.onPrevious,
             onNext: widget.onNext,
-          );
-        }
-        return switch (blocks[i]) {
-          final HeadingBlock h => Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Text(
-              h.text,
-              style: h.isPsalmTitle
-                  ? body.copyWith(fontStyle: FontStyle.italic)
-                  : theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-            ),
           ),
-          final ParagraphBlock p => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text.rich(
-              TextSpan(
-                style: body,
-                children: [
-                  for (final piece in p.pieces)
-                    switch (piece) {
-                      VerseNumberPiece(:final number) => numberSpan(number),
-                      TextPiece(:final text, :final verse) => TextSpan(
-                        text: text,
-                        recognizer: _tapFor(verse),
-                        style: switch (markOf(verse)?.highlight) {
-                          null => null,
-                          final c => TextStyle(backgroundColor: c.background),
-                        },
-                      ),
-                    },
-                ],
-              ),
-            ),
-          ),
-        };
-      },
+        ],
+      ),
     );
   }
 }
 
 /// Two translations of a chapter side by side, verse by verse, with
 /// previous and next buttons at the end.
-class CompareView extends StatelessWidget {
+class CompareView extends StatefulWidget {
   const CompareView({
     super.key,
     required this.leftTitle,
@@ -359,6 +412,8 @@ class CompareView extends StatelessWidget {
     required this.rows,
     required this.footer,
     this.textSize = defaultTextSize,
+    this.focus,
+    this.focusRequest = 0,
     this.onPrevious,
     this.onNext,
   });
@@ -375,11 +430,47 @@ class CompareView extends StatelessWidget {
   /// Size of the Bible text in logical pixels.
   final double textSize;
 
+  /// First and last verse to scroll to and mark, or null.
+  final (int, int)? focus;
+
+  /// Changes each time the reader is asked to show [focus] again.
+  final int focusRequest;
+
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
   @override
+  State<CompareView> createState() => _CompareViewState();
+}
+
+class _CompareViewState extends State<CompareView> with _ScrollToFocus {
+  @override
+  void initState() {
+    super.initState();
+    scrollToFocusAfterLayout();
+  }
+
+  @override
+  void didUpdateWidget(CompareView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusRequest != oldWidget.focusRequest ||
+        widget.focus != oldWidget.focus) {
+      scrollToFocusAfterLayout();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final CompareView(
+      :leftTitle,
+      :rightTitle,
+      :rows,
+      :footer,
+      :textSize,
+      :focus,
+      :onPrevious,
+      :onNext,
+    ) = widget;
     final theme = Theme.of(context);
     final body = theme.textTheme.bodyLarge!.copyWith(
       fontSize: textSize,
@@ -422,12 +513,49 @@ class CompareView extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    var anchored = false;
+
+    Widget rowWidget(CompareRow row) {
+      final focused = focus != null && overlapsFocus(row.label, focus);
+      final anchor = focused && !anchored;
+      if (anchor) anchored = true;
+      return DecoratedBox(
+        key: anchor ? focusAnchor : null,
+        decoration: BoxDecoration(
+          color: focused ? theme.colorScheme.secondaryContainer : null,
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 32,
+                child: Text(
+                  row.label,
+                  style: numberStyle,
+                  semanticsLabel: 'verse ${row.label}',
+                ),
+              ),
+              Expanded(child: side(row.left, row)),
+              const SizedBox(width: 12),
+              Expanded(child: side(row.right, row)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      key: const ValueKey('compare-scroll'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-      itemCount: rows.length + 2,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
@@ -437,44 +565,35 @@ class CompareView extends StatelessWidget {
                 Expanded(child: Text(rightTitle, style: titleStyle)),
               ],
             ),
-          );
-        }
-        if (i == rows.length + 1) {
-          return ChapterEnd(
-            footer: footer,
-            onPrevious: onPrevious,
-            onNext: onNext,
-          );
-        }
-        final row = rows[i - 1];
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 32,
-                  child: Text(
-                    row.label,
-                    style: numberStyle,
-                    semanticsLabel: 'verse ${row.label}',
-                  ),
-                ),
-                Expanded(child: side(row.left, row)),
-                const SizedBox(width: 12),
-                Expanded(child: side(row.right, row)),
-              ],
-            ),
-          ),
-        );
-      },
+          for (final row in rows) rowWidget(row),
+          ChapterEnd(footer: footer, onPrevious: onPrevious, onNext: onNext),
+        ],
+      ),
     );
+  }
+}
+
+/// Whether the verse label [number] (such as `16` or `1-2`) covers any
+/// verse from the first to the last verse of [focus].
+bool overlapsFocus(String number, (int, int) focus) {
+  final (first, last) = verseRange(number);
+  return first > 0 && first <= focus.$2 && last >= focus.$1;
+}
+
+/// Scrolls a chapter so the widget with [focusAnchor] is near the top.
+mixin _ScrollToFocus<T extends StatefulWidget> on State<T> {
+  /// Put on the first verse of the focus.
+  final GlobalKey focusAnchor = GlobalKey(debugLabel: 'focus verse');
+
+  /// After the next frame is laid out, scrolls to [focusAnchor] if it was
+  /// built.
+  void scrollToFocusAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = focusAnchor.currentContext;
+      if (!mounted || target == null || !target.mounted) return;
+      unawaited(Scrollable.ensureVisible(target, alignment: 0.1));
+    });
   }
 }
 

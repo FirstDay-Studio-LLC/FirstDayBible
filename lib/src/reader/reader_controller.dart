@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
+import '../bible/reference.dart';
 
 /// Loads the text of a bundled translation.
 typedef BibleLoader = Future<BibleText> Function(BundledBible bible);
@@ -49,6 +50,9 @@ class ReaderController extends ChangeNotifier {
   BibleBook _book;
   int _chapter;
   BundledBible? _compareWith;
+  int? _focusStart;
+  int? _focusEnd;
+  int _focusRequest = 0;
 
   /// The translation being read.
   BundledBible get translation => _translation;
@@ -88,6 +92,18 @@ class ReaderController extends ChangeNotifier {
   List<ChapterItem> get compareItems =>
       compareText?.chapter(_book, _chapter) ?? const [];
 
+  /// First verse of the current chapter that the reader was asked to show,
+  /// such as a search result or a bookmark, or null when none was.
+  int? get focusStart => _focusStart;
+
+  /// Last verse of the current chapter that belongs with [focusStart]. A
+  /// passage that goes on into the next chapter ends at [maxVerseNumber].
+  int? get focusEnd => _focusEnd;
+
+  /// Counts the jumps to a verse, so the screen scrolls again when the
+  /// same verse is asked for twice.
+  int get focusRequest => _focusRequest;
+
   /// Whether there is a chapter before or after the current one.
   bool get hasPrevious => _book.index > 0 || _chapter > 1;
   bool get hasNext =>
@@ -114,12 +130,40 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Opens [chapter] of [book]. The chapter is kept inside the book.
+  /// Opens [chapter] of [book] at the top. The chapter is kept inside the
+  /// book.
   void goTo(BibleBook book, int chapter) {
     final c = chapter.clamp(1, book.chapterCount);
-    if (book == _book && c == _chapter) return;
+    if (book == _book && c == _chapter && _focusStart == null) return;
     _book = book;
     _chapter = c;
+    _focusStart = _focusEnd = null;
+    notifyListeners();
+  }
+
+  /// Opens [passage]: a whole chapter at the top, or the chapter of its
+  /// first verse, scrolled to that verse with the passage's verses marked.
+  void openPassage(Passage passage) {
+    final start = passage.start;
+    if (start == null) {
+      goTo(passage.book, passage.chapter);
+      return;
+    }
+    final end = passage.end;
+    final int last;
+    if (end == null || end.compareTo(start) <= 0) {
+      last = start.verse;
+    } else if (end.book.code == start.book.code &&
+        end.chapter == start.chapter) {
+      last = end.verse;
+    } else {
+      last = maxVerseNumber;
+    }
+    _book = start.book;
+    _chapter = start.chapter.clamp(1, start.book.chapterCount);
+    _focusStart = start.verse;
+    _focusEnd = last;
+    _focusRequest++;
     notifyListeners();
   }
 

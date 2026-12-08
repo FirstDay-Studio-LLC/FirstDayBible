@@ -51,6 +51,19 @@ final RegExp _leadingDigits = RegExp(r'^\d+');
 int verseStart(String number) =>
     int.tryParse(_leadingDigits.firstMatch(number)?[0] ?? '') ?? 0;
 
+final RegExp _verseRange = RegExp(r'^(\d+)(?:-(\d+))?');
+
+/// The first and last verse a verse label covers: `16` is (16, 16), `1-2`
+/// is (1, 2) and `3a` is (3, 3). A label that doesn't start with a number
+/// is (0, 0).
+(int, int) verseRange(String number) {
+  final m = _verseRange.firstMatch(number);
+  if (m == null) return (0, 0);
+  final first = int.parse(m[1]!);
+  final last = m[2] == null ? first : int.parse(m[2]!);
+  return (first, last < first ? first : last);
+}
+
 /// The text of one translation, held in memory.
 class BibleText {
   BibleText._(this.abbreviation, this.name, this.meta, this._chapters);

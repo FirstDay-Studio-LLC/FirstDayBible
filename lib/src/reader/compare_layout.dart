@@ -38,12 +38,7 @@ String plainVerseText(String text) => text
 
 /// The first and last verse a [Verse] covers: `16` is (16, 16) and `1-2`
 /// is (1, 2).
-(int, int) _range(Verse v) {
-  final m = RegExp(r'^(\d+)(?:-(\d+))?').firstMatch(v.number)!;
-  final first = int.parse(m[1]!);
-  final last = m[2] == null ? first : int.parse(m[2]!);
-  return (first, last < first ? first : last);
-}
+(int, int) _range(Verse v) => verseRange(v.number);
 
 /// Lines up the verses of one chapter in two translations. Headings are
 /// left out: the split view shows verses only.

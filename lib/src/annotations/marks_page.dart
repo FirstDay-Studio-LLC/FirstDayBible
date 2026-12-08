@@ -3,7 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/bible_text.dart';
-import '../bible/books.dart';
+import '../bible/reference.dart';
 import '../reader/compare_layout.dart' show plainVerseText;
 import 'annotations.dart';
 import 'label.dart';
@@ -42,7 +42,7 @@ class MarksPage extends StatefulWidget {
   final Annotations annotations;
 
   /// Opens a chapter in the reader.
-  final void Function(BibleBook book, int chapter) onOpen;
+  final ValueChanged<Passage> onOpen;
 
   /// Used to show each verse's text; null shows references only.
   final BibleText? bible;
@@ -213,7 +213,7 @@ class _MarksPageState extends State<MarksPage> {
                               onPressed: () => _delete(m),
                             ),
                             onTap: () {
-                              widget.onOpen(m.ref.book, m.ref.chapter);
+                              widget.onOpen(Passage.verses(m.ref));
                               Navigator.of(context).pop();
                             },
                           );

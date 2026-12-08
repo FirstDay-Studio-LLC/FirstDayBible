@@ -195,7 +195,7 @@ class StudyPadsPage extends StatelessWidget {
   final Annotations annotations;
 
   /// Opens a chapter in the reader.
-  final void Function(BibleBook book, int chapter) onOpen;
+  final ValueChanged<Passage> onOpen;
 
   /// Used to show verse text in a pad; null shows references only.
   final BibleText? bible;
@@ -300,7 +300,7 @@ class StudyPadPage extends StatelessWidget {
 
   final Annotations annotations;
   final String padId;
-  final void Function(BibleBook book, int chapter) onOpen;
+  final ValueChanged<Passage> onOpen;
   final BibleText? bible;
 
   Future<void> _rename(BuildContext context, StudyPad pad) async {
@@ -338,7 +338,7 @@ class StudyPadPage extends StatelessWidget {
   }
 
   void _openVerses(BuildContext context, PadVerses entry) {
-    onOpen(entry.start.book, entry.start.chapter);
+    onOpen(entry.passage);
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
