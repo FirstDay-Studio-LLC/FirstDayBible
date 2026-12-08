@@ -44,6 +44,17 @@ const int maxTimelineYear = 200;
 /// released.
 const bool showDraftGuides = bool.fromEnvironment('FIRSTDAY_DRAFT_GUIDES');
 
+/// Whether the study guide (summary, quiz, map and timeline) is offered at
+/// all.
+///
+/// Off in 1.0: summaries and quizzes were moved to a possible later
+/// release, so the Today tab shows no guide button and no guide packs are
+/// loaded. The code stays so the feature can come back. Turn it on with
+/// `--dart-define=FIRSTDAY_GUIDES=true`; draft builds
+/// (`FIRSTDAY_DRAFT_GUIDES=true`) turn it on too.
+const bool guidesEnabled =
+    bool.fromEnvironment('FIRSTDAY_GUIDES') || showDraftGuides;
+
 final RegExp _packId = RegExp(r'^[a-z0-9][a-z0-9-]{0,39}$');
 final RegExp _chapterKey = RegExp(r'^([0-9A-Z]{3})\.([0-9]{1,3})$');
 

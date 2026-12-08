@@ -71,6 +71,7 @@ void main() {
           progress: progress,
           loader: fakePlanLoader,
           guideLoader: () async => GuideLibrary([pack]),
+          showGuides: true,
           onOpen: (_) {},
         ),
       ),
@@ -108,6 +109,7 @@ void main() {
           guideLoader: () async => GuideLibrary([
             GuidePack.parse(fakeGuidePackJson(reviewed: false)),
           ], includeDrafts: false),
+          showGuides: true,
           onOpen: (_) {},
         ),
       ),
@@ -115,5 +117,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Genesis 1'), findsOneWidget);
     expect(find.byIcon(Icons.quiz_outlined), findsNothing);
+  });
+
+  testWidgets('Today hides guides when they are turned off', (tester) async {
+    final progress = PlanProgressStore(
+      MemorySettingsStore(),
+      clock: () => DateTime(2026, 12, 8, 9),
+    );
+    final plan = (await fakePlanLoader()).first;
+    progress.start(plan);
+    var loaded = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TodayPage(
+          progress: progress,
+          loader: fakePlanLoader,
+          guideLoader: () async {
+            loaded = true;
+            return GuideLibrary([pack]);
+          },
+          showGuides: false,
+          onOpen: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 1'), findsOneWidget);
+    expect(find.byIcon(Icons.quiz_outlined), findsNothing);
+    expect(loaded, isFalse);
+  });
+
+  test('guides are off in 1.0 builds', () {
+    expect(guidesEnabled, isFalse);
   });
 }
