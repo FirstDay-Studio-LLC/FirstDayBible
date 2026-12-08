@@ -1,0 +1,51 @@
+name: Cross reference data
+
+# Builds the cross references (OpenBible.info, CC BY 4.0) from their pinned,
+# checksummed source and runs the tests that need the real file. The built
+# file is not committed: release builds run the same tool first. A weekly
+# run warns when OpenBible.info changes the file and the checksum needs a
+# reviewed update. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * 1'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_cross_references.dart'
+      - 'tool/cross_reference_sources.json'
+      - 'lib/src/study/cross_reference_format.dart'
+      - 'lib/src/bible/books.dart'
+      - 'lib/src/bible/reference.dart'
+      - 'test/study/cross_reference_data_test.dart'
+      - '.github/workflows/cross-reference-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-reference-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-cross-references:
+    name: Build and test cross reference data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build cross reference data
+        run: dart run tool/build_cross_references.dart
+      - name: Test with the real data
+        run: flutter test test/study/cross_reference_data_test.dart

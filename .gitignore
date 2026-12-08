@@ -40,3 +40,6 @@ app.*.map.json
 /android/app/release
 .widget_preview/
 *.log
+
+# Built by tool/build_cross_references.dart (not committed)
+/assets/crossrefs/*.gz
