@@ -32,7 +32,7 @@ class ReaderPage extends StatelessWidget {
     required this.annotations,
     required this.readAloud,
     this.onMemorize,
-    this.onGreek,
+    this.onOriginal,
   });
 
   final ReaderController controller;
@@ -43,8 +43,9 @@ class ReaderPage extends StatelessWidget {
   /// Opens memorizing practice for a verse; null hides the choice.
   final ValueChanged<VerseRef>? onMemorize;
 
-  /// Opens a New Testament chapter in Greek; null hides the button.
-  final void Function(BibleBook book, int chapter)? onGreek;
+  /// Opens a chapter in Hebrew (Old Testament) or Greek (New Testament);
+  /// null hides the button.
+  final void Function(BibleBook book, int chapter)? onOriginal;
 
   /// Bookmarks, highlights and notes shown on the text.
   final Annotations annotations;
@@ -106,14 +107,15 @@ class ReaderPage extends StatelessWidget {
                     ? null
                     : readAloud.start,
               ),
-              if (onGreek != null &&
-                  controller.book.testament == Testament.newTestament)
+              if (onOriginal != null)
                 IconButton(
-                  key: const ValueKey('greek-button'),
-                  tooltip: 'Greek interlinear',
+                  key: const ValueKey('original-button'),
+                  tooltip: controller.book.testament == Testament.old
+                      ? 'Hebrew interlinear'
+                      : 'Greek interlinear',
                   icon: const Icon(Icons.translate),
                   onPressed: () =>
-                      onGreek!(controller.book, controller.chapter),
+                      onOriginal!(controller.book, controller.chapter),
                 ),
               IconButton(
                 key: const ValueKey('search-button'),

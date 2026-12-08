@@ -102,4 +102,59 @@ void main() {
     );
     expect(previous.onPressed, isNull);
   });
+
+  group('Hebrew', () {
+    Widget hebrewApp(String book, int chapter) => MaterialApp(
+      home: InterlinearPage(
+        book: bookByCode(book)!,
+        chapter: chapter,
+        loader: fakeInterlinearLoader,
+        lexiconLoader: fakeLexiconLoader,
+      ),
+    );
+
+    testWidgets('shows an Old Testament chapter in Hebrew, right to left', (
+      tester,
+    ) async {
+      await tester.pumpWidget(hebrewApp('GEN', 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Genesis 1 · Hebrew'), findsOneWidget);
+      expect(find.text('God-hebrew-test'), findsOneWidget);
+      // The tile shows the main word's number, not the prefix's.
+      expect(find.text('H7225G'), findsOneWidget);
+      expect(find.byKey(const ValueKey('interlinear-menu')), findsNothing);
+      expect(find.textContaining('TAHOT'), findsOneWidget);
+      final wrap = tester.widget<Wrap>(find.byType(Wrap).first);
+      expect(wrap.textDirection, TextDirection.rtl);
+      final previous = tester.widget<IconButton>(
+        find.byKey(const ValueKey('interlinear-previous')),
+      );
+      expect(previous.onPressed, isNull);
+    });
+
+    testWidgets('tapping a Hebrew word shows its grammar and entry', (
+      tester,
+    ) async {
+      await tester.pumpWidget(hebrewApp('GEN', 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('God-hebrew-test'));
+      await tester.pumpAndSettle();
+      expect(find.text('noun, masculine plural absolute'), findsOneWidget);
+      expect(find.byKey(const ValueKey('word-entry-H0430G')), findsOneWidget);
+    });
+
+    testWidgets('a psalm title is shown as the title', (tester) async {
+      await tester.pumpWidget(hebrewApp('PSA', 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Title'), findsOneWidget);
+      expect(find.text('psalm-test'), findsOneWidget);
+    });
+
+    test('Hebrew prefixes and suffixes are recognised', () {
+      expect(isHebrewAffix('H9003'), isTrue);
+      expect(isHebrewAffix('H0430G'), isFalse);
+      expect(isHebrewAffix('G9003'), isFalse);
+      expect(isHebrewAffix('H1'), isFalse);
+    });
+  });
 }

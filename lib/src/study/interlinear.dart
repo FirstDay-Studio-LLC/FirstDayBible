@@ -1,50 +1,58 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 //
-// Loading the bundled Greek New Testament interlinear. The file format is in
-// interlinear_format.dart, which has no Flutter imports so the build tool
-// can use it.
+// Loading the bundled interlinears: the Greek New Testament and the Hebrew
+// Old Testament. The file format is in interlinear_format.dart, which has no
+// Flutter imports so the build tool can use it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
+import '../bible/books.dart';
 import 'interlinear_format.dart';
 
 export 'interlinear_format.dart';
 
-/// Where the bundled interlinear is.
-const String interlinearAssetPath = 'assets/interlinear/greek-nt.fdi.gz';
+/// Where the bundled interlinear for a testament is.
+String interlinearAssetPath(Testament testament) => switch (testament) {
+  Testament.old => 'assets/interlinear/hebrew-ot.fdi.gz',
+  Testament.newTestament => 'assets/interlinear/greek-nt.fdi.gz',
+};
 
 /// Decodes a gzip-compressed `#FDINT1` file.
-GreekInterlinear decodeBundledInterlinear(List<int> gzipBytes) =>
-    GreekInterlinear.parse(utf8.decode(gzip.decode(gzipBytes)));
+Interlinear decodeBundledInterlinear(List<int> gzipBytes) =>
+    Interlinear.parse(utf8.decode(gzip.decode(gzipBytes)));
 
-Future<GreekInterlinear>? _bundled;
+final Map<Testament, Future<Interlinear>> _bundled = {};
 
-/// Loads the bundled interlinear once, reading it off the main isolate so
-/// the screen does not stutter.
-Future<GreekInterlinear> loadBundledInterlinear({AssetBundle? bundle}) {
-  if (bundle != null) return _load(bundle);
-  return _bundled ??= _loadOnce();
+/// Loads a testament's bundled interlinear once, reading it off the main
+/// isolate so the screen does not stutter.
+Future<Interlinear> loadBundledInterlinear(
+  Testament testament, {
+  AssetBundle? bundle,
+}) {
+  if (bundle != null) return _load(bundle, testament);
+  return _bundled.putIfAbsent(testament, () => _loadOnce(testament));
 }
 
-Future<GreekInterlinear> _loadOnce() async {
+Future<Interlinear> _loadOnce(Testament testament) async {
   try {
-    return await _load(rootBundle);
+    return await _load(rootBundle, testament);
   } catch (_) {
-    _bundled = null; // try again next time
+    unawaited(_bundled.remove(testament)); // try again next time
     rethrow;
   }
 }
 
-Future<GreekInterlinear> _load(AssetBundle bundle) async {
-  final data = await bundle.load(interlinearAssetPath);
+Future<Interlinear> _load(AssetBundle bundle, Testament testament) async {
+  final data = await bundle.load(interlinearAssetPath(testament));
   final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   return Isolate.run(() => decodeBundledInterlinear(bytes));
 }
 
-/// Loads the interlinear. Tests pass a small fake; the app uses the bundled
-/// file.
-typedef InterlinearLoader = Future<GreekInterlinear> Function();
+/// Loads a testament's interlinear. Tests pass a small fake; the app uses
+/// the bundled files.
+typedef InterlinearLoader = Future<Interlinear> Function(Testament testament);

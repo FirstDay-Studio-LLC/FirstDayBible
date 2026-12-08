@@ -88,7 +88,7 @@ class HomePage extends StatefulWidget {
   /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
 
-  /// Loads the Greek interlinear; null uses the bundled file.
+  /// Loads the Greek and Hebrew interlinears; null uses the bundled files.
   final InterlinearLoader? interlinearLoader;
 
   @override
@@ -156,17 +156,20 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Future<void> _openGreek(BuildContext context, BibleBook book, int chapter) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => InterlinearPage(
-            book: book,
-            chapter: chapter,
-            loader: widget.interlinearLoader,
-            lexiconLoader: widget.lexiconLoader,
-          ),
-        ),
-      );
+  Future<void> _openOriginal(
+    BuildContext context,
+    BibleBook book,
+    int chapter,
+  ) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => InterlinearPage(
+        book: book,
+        chapter: chapter,
+        loader: widget.interlinearLoader,
+        lexiconLoader: widget.lexiconLoader,
+      ),
+    ),
+  );
 
   Future<void> _openMemorize(BuildContext context, VerseRef ref) =>
       Navigator.of(context).push(
@@ -209,8 +212,8 @@ class _HomePageState extends State<HomePage> {
             widget.memory.add(ref);
             unawaited(_openMemorize(context, ref));
           },
-          onGreek: (book, chapter) =>
-              unawaited(_openGreek(context, book, chapter)),
+          onOriginal: (book, chapter) =>
+              unawaited(_openOriginal(context, book, chapter)),
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,

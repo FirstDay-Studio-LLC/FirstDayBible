@@ -9,22 +9,23 @@ import 'interlinear.dart';
 import 'lexicon.dart';
 import 'study_page.dart';
 
-/// Credit shown with the interlinear (CC BY 4.0 asks for it).
+/// Credit shown with the Greek interlinear (CC BY 4.0 asks for it).
 const String interlinearCredit =
     'Greek text, glosses and grammar: Translators Amalgamated Greek NT '
     '(TAGNT) by Tyndale House Cambridge and STEP Bible (www.stepbible.org), '
     'STEPBible Data, CC BY 4.0. Verse numbers follow TAGNT, which can '
     'differ from your translation by a verse in a few places.';
 
-/// The New Testament books, in order.
-final List<BibleBook> _ntBooks = [
-  for (final b in bibleBooks)
-    if (b.testament == Testament.newTestament) b,
-];
+/// Credit shown with the Hebrew interlinear (CC BY 4.0 asks for it).
+const String hebrewInterlinearCredit =
+    'Hebrew text, glosses and grammar: Translators Amalgamated Hebrew OT '
+    '(TAHOT) by Tyndale House Cambridge and STEP Bible (www.stepbible.org), '
+    'STEPBible Data, CC BY 4.0. Based on the Leningrad Codex, with the '
+    "scribes' corrected readings.";
 
-/// One New Testament chapter in Greek, word by word, with each word's
-/// transliteration, English meaning and Strong's number. Tap a word for its
-/// grammar and dictionary entry.
+/// One chapter in Greek (New Testament) or Hebrew (Old Testament), word by
+/// word, with each word's transliteration, English meaning and Strong's
+/// number. Tap a word for its grammar and dictionary entry.
 class InterlinearPage extends StatefulWidget {
   const InterlinearPage({
     super.key,
@@ -48,16 +49,26 @@ class InterlinearPage extends StatefulWidget {
 }
 
 class _InterlinearPageState extends State<InterlinearPage> {
-  late final Future<GreekInterlinear> _interlinear =
-      (widget.loader ?? loadBundledInterlinear)();
+  late final Testament _testament = widget.book.testament;
+  late final bool _hebrew = _testament == Testament.old;
+  late final List<BibleBook> _books = [
+    for (final b in bibleBooks)
+      if (b.testament == _testament) b,
+  ];
+  late final Future<Interlinear> _interlinear =
+      (widget.loader ?? loadBundledInterlinear)(_testament);
   Future<Lexicon>? _lexicon;
   late BibleBook _book = widget.book;
   late int _chapter = widget.chapter;
   bool _traditional = false;
   final ScrollController _scroll = ScrollController();
 
-  Future<Lexicon> get lexicon => _lexicon ??=
-      (widget.lexiconLoader ?? loadBundledLexicon)(LexiconLanguage.greek);
+  Future<Lexicon> get lexicon =>
+      _lexicon ??= (widget.lexiconLoader ?? loadBundledLexicon)(
+        _hebrew ? LexiconLanguage.hebrew : LexiconLanguage.greek,
+      );
+
+  String get _language => _hebrew ? 'Hebrew' : 'Greek';
 
   @override
   void dispose() {
@@ -65,10 +76,10 @@ class _InterlinearPageState extends State<InterlinearPage> {
     super.dispose();
   }
 
-  int get _index => _ntBooks.indexOf(_book);
+  int get _index => _books.indexOf(_book);
   bool get _hasPrevious => _index > 0 || _chapter > 1;
   bool get _hasNext =>
-      _index < _ntBooks.length - 1 || _chapter < _book.chapterCount;
+      _index < _books.length - 1 || _chapter < _book.chapterCount;
 
   void _move(int delta) {
     setState(() {
@@ -76,12 +87,12 @@ class _InterlinearPageState extends State<InterlinearPage> {
       var i = _index;
       if (c < 1) {
         i--;
-        c = _ntBooks[i].chapterCount;
-      } else if (c > _ntBooks[i].chapterCount) {
+        c = _books[i].chapterCount;
+      } else if (c > _books[i].chapterCount) {
         i++;
         c = 1;
       }
-      _book = _ntBooks[i];
+      _book = _books[i];
       _chapter = c;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -91,7 +102,7 @@ class _InterlinearPageState extends State<InterlinearPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('${_book.name} $_chapter · Greek'),
+        title: Text('${_book.name} $_chapter · $_language'),
         actions: [
           IconButton(
             key: const ValueKey('interlinear-previous'),
@@ -105,26 +116,27 @@ class _InterlinearPageState extends State<InterlinearPage> {
             icon: const Icon(Icons.chevron_right),
             onPressed: _hasNext ? () => _move(1) : null,
           ),
-          PopupMenuButton<int>(
-            key: const ValueKey('interlinear-menu'),
-            tooltip: 'Greek text',
-            onSelected: (_) => setState(() => _traditional = !_traditional),
-            itemBuilder: (context) => [
-              CheckedPopupMenuItem<int>(
-                value: 0,
-                checked: _traditional,
-                child: const Text("Add the KJV's extra Greek words"),
-              ),
-            ],
-          ),
+          if (!_hebrew)
+            PopupMenuButton<int>(
+              key: const ValueKey('interlinear-menu'),
+              tooltip: 'Greek text',
+              onSelected: (_) => setState(() => _traditional = !_traditional),
+              itemBuilder: (context) => [
+                CheckedPopupMenuItem<int>(
+                  value: 0,
+                  checked: _traditional,
+                  child: const Text("Add the KJV's extra Greek words"),
+                ),
+              ],
+            ),
         ],
       ),
-      body: FutureBuilder<GreekInterlinear>(
+      body: FutureBuilder<Interlinear>(
         future: _interlinear,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('The Greek text could not be read.'),
+            return Center(
+              child: Text('The $_language text could not be read.'),
             );
           }
           final interlinear = snapshot.data;
@@ -143,7 +155,7 @@ class _InterlinearPageState extends State<InterlinearPage> {
   Widget _chapterView(BuildContext context, List<InterlinearVerse> verses) {
     final theme = Theme.of(context);
     if (verses.isEmpty) {
-      return const Center(child: Text('No Greek text for this chapter.'));
+      return Center(child: Text('No $_language text for this chapter.'));
     }
     return ListView(
       key: const ValueKey('interlinear-list'),
@@ -158,14 +170,17 @@ class _InterlinearPageState extends State<InterlinearPage> {
             onWordTap: (w) => unawaited(_showWord(context, w)),
           ),
         const SizedBox(height: 16),
-        if (!_traditional)
+        if (!_traditional && !_hebrew)
           Text(
             'Showing the Nestle-Aland Greek text used by most modern '
             "translations. Use the menu to add the KJV's extra words.",
             style: theme.textTheme.bodySmall,
           ),
         const SizedBox(height: 8),
-        Text(interlinearCredit, style: theme.textTheme.bodySmall),
+        Text(
+          _hebrew ? hebrewInterlinearCredit : interlinearCredit,
+          style: theme.textTheme.bodySmall,
+        ),
       ],
     );
   }
@@ -208,7 +223,7 @@ class _VerseBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '$verse',
+            verse == 0 ? 'Title' : '$verse',
             style: theme.textTheme.titleSmall?.copyWith(
               color: theme.colorScheme.primary,
             ),
@@ -219,6 +234,9 @@ class _VerseBlock extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
           Wrap(
+            textDirection: words.any((w) => w.isHebrew)
+                ? TextDirection.rtl
+                : null,
             spacing: 4,
             runSpacing: 4,
             children: [
@@ -245,7 +263,7 @@ class _WordTile extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${word.greek}, ${word.transliteration}, ${word.english}'
+          '${word.original}, ${word.transliteration}, ${word.english}'
           '${traditional ? ", only in the KJV's Greek text" : ''}',
       excludeSemantics: true,
       child: InkWell(
@@ -262,14 +280,20 @@ class _WordTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(word.greek, style: theme.textTheme.titleMedium),
+              Text(
+                word.original,
+                style: word.isHebrew
+                    ? theme.textTheme.titleLarge
+                    : theme.textTheme.titleMedium,
+                textDirection: word.isHebrew ? TextDirection.rtl : null,
+              ),
               Text(
                 word.transliteration,
                 style: small?.copyWith(fontStyle: FontStyle.italic),
               ),
               Text(word.english, style: theme.textTheme.bodyMedium),
               Text(
-                word.strongs.join(' '),
+                _tileStrongs(word).join(' '),
                 style: small?.copyWith(color: theme.colorScheme.primary),
               ),
             ],
@@ -280,8 +304,26 @@ class _WordTile extends StatelessWidget {
   }
 }
 
-/// The details of one Greek word: its grammar and the dictionary entries
-/// for its Strong's numbers.
+/// The Strong's numbers to show on a word's tile: for a Hebrew word with
+/// prefixes or suffixes (STEPBible's H9001 and up), only its main word.
+List<String> _tileStrongs(InterlinearWord word) {
+  final main = [
+    for (final s in word.strongs)
+      if (!isHebrewAffix(s)) s,
+  ];
+  return main.isEmpty ? word.strongs : main;
+}
+
+/// True for STEPBible's numbers for Hebrew prefixes and suffixes (H9001 and
+/// up), such as H9003 "in".
+bool isHebrewAffix(String strong) {
+  if (strong.length < 5 || !strong.startsWith('H')) return false;
+  final n = int.tryParse(strong.substring(1, 5));
+  return n != null && n >= 9000;
+}
+
+/// The details of one word: its grammar and the dictionary entries for its
+/// Strong's numbers.
 class WordDetails extends StatelessWidget {
   const WordDetails({
     super.key,
@@ -307,7 +349,11 @@ class WordDetails extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            SelectableText(word.greek, style: theme.textTheme.headlineMedium),
+            SelectableText(
+              word.original,
+              style: theme.textTheme.headlineMedium,
+              textDirection: word.isHebrew ? TextDirection.rtl : null,
+            ),
             Text(
               word.transliteration,
               style: theme.textTheme.titleMedium?.copyWith(
