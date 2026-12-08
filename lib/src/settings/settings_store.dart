@@ -102,4 +102,5 @@ abstract final class SettingKeys {
   static const String book = 'last_book';
   static const String chapter = 'last_chapter';
   static const String compareWith = 'compare_translation';
+  static const String readAloudSpeed = 'read_aloud_speed';
 }

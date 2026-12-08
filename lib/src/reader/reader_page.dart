@@ -17,6 +17,7 @@ import '../settings/app_settings.dart';
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
 import 'passage_picker.dart';
+import 'read_aloud.dart';
 import 'reader_controller.dart';
 
 /// The Read section: one chapter of one translation, with a book and
@@ -27,9 +28,13 @@ class ReaderPage extends StatelessWidget {
     required this.controller,
     required this.settings,
     required this.annotations,
+    required this.readAloud,
   });
 
   final ReaderController controller;
+
+  /// Reads the chapter aloud and marks the verse being read.
+  final ReadAloud readAloud;
 
   /// Bookmarks, highlights and notes shown on the text.
   final Annotations annotations;
@@ -59,7 +64,12 @@ class ReaderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, settings, annotations]),
+      listenable: Listenable.merge([
+        controller,
+        settings,
+        annotations,
+        readAloud,
+      ]),
       builder: (context, _) {
         final title = '${controller.book.name} ${controller.chapter}';
         return Scaffold(
@@ -72,6 +82,20 @@ class ReaderPage extends StatelessWidget {
               label: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             actions: [
+              IconButton(
+                key: const ValueKey('read-aloud-button'),
+                tooltip: readAloud.isActive ? 'Stop reading' : 'Read aloud',
+                icon: Icon(
+                  readAloud.isActive
+                      ? Icons.volume_off_outlined
+                      : Icons.volume_up_outlined,
+                ),
+                onPressed: readAloud.isActive
+                    ? readAloud.stop
+                    : controller.items.isEmpty
+                    ? null
+                    : readAloud.start,
+              ),
               IconButton(
                 key: const ValueKey('search-button'),
                 tooltip: 'Search',
@@ -131,13 +155,23 @@ class ReaderPage extends StatelessWidget {
             ],
           ),
           body: _body(context),
+          bottomNavigationBar: readAloud.isActive
+              ? ReadAloudBar(readAloud: readAloud, settings: settings)
+              : null,
         );
       },
     );
   }
 
-  /// The verses the reader was asked to show, or null.
+  /// The verse being read aloud, or else the verses the reader was asked
+  /// to show, or null.
   (int, int)? get _focus {
+    final reading = readAloud.verse;
+    if (reading != null &&
+        readAloud.book == controller.book &&
+        readAloud.chapter == controller.chapter) {
+      return (reading, reading);
+    }
     final start = controller.focusStart;
     return start == null ? null : (start, controller.focusEnd ?? start);
   }
@@ -202,9 +236,82 @@ class ReaderPage extends StatelessWidget {
         context,
         ref: VerseRef(controller.book, controller.chapter, verseStart(number)),
         annotations: annotations,
+        onReadAloud: () => readAloud.start(fromVerse: verseStart(number)),
       ),
       onPrevious: controller.hasPrevious ? controller.previous : null,
       onNext: controller.hasNext ? controller.next : null,
+    );
+  }
+}
+
+/// Controls shown while a chapter is read aloud: what is being read,
+/// pause or go on, speed, and stop.
+class ReadAloudBar extends StatelessWidget {
+  const ReadAloudBar({
+    super.key,
+    required this.readAloud,
+    required this.settings,
+  });
+
+  final ReadAloud readAloud;
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final book = readAloud.book;
+    final verse = readAloud.verse;
+    final where = book == null
+        ? ''
+        : '${book.name} ${readAloud.chapter}${verse == null ? '' : ':$verse'}';
+    final playing = readAloud.state == ReadAloudState.playing;
+    return Material(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  playing ? 'Reading $where' : 'Paused at $where',
+                  key: const ValueKey('read-aloud-status'),
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              PopupMenuButton<ReadAloudSpeed>(
+                key: const ValueKey('read-aloud-speed'),
+                tooltip: 'Reading speed',
+                initialValue: settings.readAloudSpeed,
+                onSelected: (speed) => settings.readAloudSpeed = speed,
+                itemBuilder: (context) => [
+                  for (final speed in ReadAloudSpeed.values)
+                    CheckedPopupMenuItem(
+                      value: speed,
+                      checked: speed == settings.readAloudSpeed,
+                      child: Text(speed.label),
+                    ),
+                ],
+                icon: const Icon(Icons.speed),
+              ),
+              IconButton(
+                key: const ValueKey('read-aloud-pause'),
+                tooltip: playing ? 'Pause' : 'Go on reading',
+                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                onPressed: playing ? readAloud.pause : readAloud.resume,
+              ),
+              IconButton(
+                key: const ValueKey('read-aloud-stop'),
+                tooltip: 'Stop reading',
+                icon: const Icon(Icons.stop),
+                onPressed: readAloud.stop,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

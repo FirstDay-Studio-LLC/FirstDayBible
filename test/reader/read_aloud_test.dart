@@ -1,0 +1,308 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'dart:async';
+
+import 'package:firstday_bible/src/app.dart';
+import 'package:firstday_bible/src/bible/bible_text.dart';
+import 'package:firstday_bible/src/bible/books.dart';
+import 'package:firstday_bible/src/bible/bundled_bibles.dart';
+import 'package:firstday_bible/src/reader/read_aloud.dart';
+import 'package:firstday_bible/src/reader/reader_controller.dart';
+import 'package:firstday_bible/src/settings/app_settings.dart';
+import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_bible.dart';
+
+/// Records what it is asked to say. Each line finishes only when the test
+/// calls [finish], like a real engine that takes time to speak.
+class FakeSpeaker implements Speaker {
+  final List<String> said = [];
+  final List<double> rates = [];
+  int stops = 0;
+  Object? failWith;
+  Completer<void>? _current;
+
+  @override
+  Future<void> speak(String text, {required double rate}) {
+    if (failWith case final error?) return Future.error(error);
+    said.add(text);
+    rates.add(rate);
+    return (_current = Completer<void>()).future;
+  }
+
+  /// Finishes the line being said.
+  Future<void> finish() async {
+    _current?.complete();
+    _current = null;
+    await pumpEventQueue();
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    final c = _current;
+    _current = null;
+    c?.complete();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final gen = bookByCode('GEN')!;
+  final jhn = bookByCode('JHN')!;
+  final jud = bookByCode('JUD')!;
+
+  Future<ReaderController> loadedReader({
+    BibleBook? book,
+    int chapter = 1,
+  }) async {
+    final c = ReaderController(
+      loader: FakeBibleLoader().call,
+      book: book,
+      chapter: chapter,
+    );
+    await pumpEventQueue();
+    return c;
+  }
+
+  test('speakableText turns breaks and indents into single spaces', () {
+    expect(
+      speakableText('Beta two.${paragraphBreak}Gamma two.'),
+      'Beta two. Gamma two.',
+    );
+    expect(
+      speakableText(' Line one$lineBreak  Line two  '),
+      'Line one Line two',
+    );
+  });
+
+  test('spokenLines keeps verses and psalm titles, not headings', () {
+    final lines = spokenLines(const [
+      Heading('Section heading'),
+      Heading('A psalm of David.', isPsalmTitle: true),
+      Verse('1', 'First.'),
+      Verse('2-3', 'Joined.'),
+      Verse('4', '   '),
+    ]);
+    expect(
+      [for (final l in lines) (l.verse, l.text)],
+      [(0, 'A psalm of David.'), (1, 'First.'), (2, 'Joined.')],
+    );
+  });
+
+  test('reads the chapter verse by verse at the chosen speed', () async {
+    final reader = await loadedReader();
+    final speaker = FakeSpeaker();
+    var speed = ReadAloudSpeed.slow;
+    final aloud = ReadAloud(
+      reader: reader,
+      speaker: speaker,
+      speed: () => speed,
+    )..start();
+    await pumpEventQueue();
+
+    expect(aloud.state, ReadAloudState.playing);
+    expect((aloud.book, aloud.chapter, aloud.verse), (gen, 1, 1));
+    expect(speaker.said, ['BSB alpha one.']);
+    expect(speaker.rates, [ReadAloudSpeed.slow.rate]);
+
+    speed = ReadAloudSpeed.fast;
+    await speaker.finish();
+    expect(aloud.verse, 2);
+    expect(speaker.said.last, 'Beta two. Gamma two.');
+    expect(speaker.rates.last, ReadAloudSpeed.fast.rate);
+    aloud.dispose();
+  });
+
+  test('goes on into the next chapter', () async {
+    final reader = await loadedReader(book: gen, chapter: 2);
+    final speaker = FakeSpeaker();
+    final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+    await pumpEventQueue();
+    expect(speaker.said, ['Genesis two one.']);
+
+    // The fake Bible has no Genesis 3, so reading stops when the next
+    // chapter is empty.
+    await speaker.finish();
+    expect((reader.book, reader.chapter), (gen, 3));
+    expect(aloud.state, ReadAloudState.stopped);
+
+    reader.goTo(jhn, 1);
+    aloud.start();
+    await pumpEventQueue();
+    await speaker.finish();
+    expect((reader.book, reader.chapter), (jhn, 2));
+    expect((aloud.book, aloud.chapter, aloud.verse), (jhn, 2, 1));
+    expect(speaker.said.last, 'John two one.');
+    aloud.dispose();
+  });
+
+  test('stops at the end of the Bible', () async {
+    final reader = await loadedReader(book: bookByCode('REV'));
+    final speaker = FakeSpeaker();
+    final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+    await pumpEventQueue();
+    // No Revelation text in the fake Bible: nothing to read.
+    expect(aloud.state, ReadAloudState.stopped);
+    expect(speaker.said, isEmpty);
+
+    reader.goTo(jud, 1);
+    aloud.start();
+    await pumpEventQueue();
+    expect(speaker.said, ['Jude one.']);
+    await speaker.finish();
+    // Jude 1 is followed by Revelation 1, which the fake Bible lacks.
+    expect(aloud.state, ReadAloudState.stopped);
+    aloud.dispose();
+  });
+
+  test('starts from a chosen verse', () async {
+    final reader = await loadedReader(book: jhn, chapter: 3);
+    final speaker = FakeSpeaker();
+    final aloud = ReadAloud(reader: reader, speaker: speaker)
+      ..start(fromVerse: 16);
+    await pumpEventQueue();
+    expect(aloud.verse, 16);
+    expect(speaker.said, ['John three sixteen.']);
+
+    reader.goTo(gen, 1);
+    aloud.start(fromVerse: 2);
+    await pumpEventQueue();
+    expect(aloud.verse, 2);
+    aloud.dispose();
+  });
+
+  test('pause and resume repeat the current verse', () async {
+    final reader = await loadedReader();
+    final speaker = FakeSpeaker();
+    final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+    await pumpEventQueue();
+
+    aloud.pause();
+    await pumpEventQueue();
+    expect(aloud.state, ReadAloudState.paused);
+    expect(aloud.verse, 1);
+    expect(speaker.stops, 1);
+    expect(speaker.said, ['BSB alpha one.']);
+
+    aloud.resume();
+    await pumpEventQueue();
+    expect(aloud.state, ReadAloudState.playing);
+    expect(speaker.said, ['BSB alpha one.', 'BSB alpha one.']);
+    await speaker.finish();
+    expect(aloud.verse, 2);
+    aloud.dispose();
+  });
+
+  test(
+    'stops when the reader moves elsewhere or changes translation',
+    () async {
+      final reader = await loadedReader();
+      final speaker = FakeSpeaker();
+      final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+      await pumpEventQueue();
+
+      reader.goTo(jhn, 1);
+      expect(aloud.state, ReadAloudState.stopped);
+      expect(aloud.verse, isNull);
+
+      aloud.start();
+      await pumpEventQueue();
+      reader.setTranslation(BundledBible.kjv);
+      expect(aloud.state, ReadAloudState.stopped);
+      aloud.dispose();
+    },
+  );
+
+  test('stops quietly when text to speech fails', () async {
+    final reader = await loadedReader();
+    final speaker = FakeSpeaker()..failWith = StateError('no engine');
+    final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+    await pumpEventQueue();
+    expect(aloud.state, ReadAloudState.stopped);
+    aloud.dispose();
+  });
+
+  test('reading speed is saved, and unknown values fall back', () {
+    final store = MemorySettingsStore();
+    AppSettings(store).readAloudSpeed = ReadAloudSpeed.fast;
+    expect(store.values[SettingKeys.readAloudSpeed], 'fast');
+    expect(AppSettings(store).readAloudSpeed, ReadAloudSpeed.fast);
+    expect(
+      AppSettings(MemorySettingsStore({SettingKeys.readAloudSpeed: 'warp'}))
+          .readAloudSpeed,
+      ReadAloudSpeed.normal,
+    );
+  });
+
+  group('in the app', () {
+    Future<FakeSpeaker> pumpApp(WidgetTester tester) async {
+      final speaker = FakeSpeaker();
+      await tester.pumpWidget(
+        FirstDayBibleApp(
+          store: MemorySettingsStore(),
+          bibleLoader: FakeBibleLoader().call,
+          speaker: speaker,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return speaker;
+    }
+
+    testWidgets('read aloud button reads and shows the controls', (
+      tester,
+    ) async {
+      final speaker = await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('read-aloud-button')));
+      await tester.pumpAndSettle();
+
+      expect(speaker.said, ['BSB alpha one.']);
+      expect(find.text('Reading Genesis 1:1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('read-aloud-pause')));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused at Genesis 1:1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('read-aloud-speed')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<ReadAloudSpeed>, 'Slower'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('read-aloud-pause')));
+      await tester.pumpAndSettle();
+      expect(speaker.rates.last, ReadAloudSpeed.slower.rate);
+
+      await tester.tap(find.byKey(const ValueKey('read-aloud-stop')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('read-aloud-status')), findsNothing);
+    });
+
+    testWidgets('verse sheet reads aloud from the tapped verse', (
+      tester,
+    ) async {
+      final speaker = await pumpApp(tester);
+      // Tap on the verse's words inside the paragraph.
+      final rich = find.textContaining('Gamma two.', findRichText: true).first;
+      final paragraph = tester.renderObject<RenderParagraph>(rich);
+      final offset = paragraph.text.toPlainText().indexOf('Gamma two.') + 1;
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: offset, extentOffset: offset + 1),
+      );
+      final origin = paragraph.localToGlobal(Offset.zero);
+      await tester.tapAt(origin + boxes.first.toRect().center);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('read-aloud-from-here')));
+      await tester.pumpAndSettle();
+
+      expect(speaker.said, ['Beta two. Gamma two.']);
+      expect(find.text('Reading Genesis 1:2'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('read-aloud-stop')));
+      await tester.pumpAndSettle();
+    });
+  });
+}

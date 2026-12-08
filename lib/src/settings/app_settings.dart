@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
+import '../reader/read_aloud.dart';
 import '../theme.dart';
 import 'settings_store.dart';
 
@@ -46,12 +47,18 @@ class AppSettings extends ChangeNotifier {
         AccentChoice.values,
         AccentChoice.blue,
       ),
-      _textSize = _readTextSize(_store.values[SettingKeys.textSize]);
+      _textSize = _readTextSize(_store.values[SettingKeys.textSize]),
+      _readAloudSpeed = _readEnum(
+        _store.values[SettingKeys.readAloudSpeed],
+        ReadAloudSpeed.values,
+        ReadAloudSpeed.normal,
+      );
 
   final SettingsStore _store;
   ThemeMode _themeMode;
   AccentChoice _accent;
   double _textSize;
+  ReadAloudSpeed _readAloudSpeed;
 
   /// Light, dark or the phone's setting.
   ThemeMode get themeMode => _themeMode;
@@ -61,6 +68,16 @@ class AppSettings extends ChangeNotifier {
 
   /// Size of the Bible text, from [minTextSize] to [maxTextSize].
   double get textSize => _textSize;
+
+  /// How fast verses are read aloud.
+  ReadAloudSpeed get readAloudSpeed => _readAloudSpeed;
+
+  set readAloudSpeed(ReadAloudSpeed value) {
+    if (value == _readAloudSpeed) return;
+    _readAloudSpeed = value;
+    notifyListeners();
+    unawaited(_store.setString(SettingKeys.readAloudSpeed, value.name));
+  }
 
   set themeMode(ThemeMode value) {
     if (value == _themeMode) return;

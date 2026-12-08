@@ -9,6 +9,7 @@ import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
 import 'app.dart';
 import 'bible/bundled_bibles.dart';
+import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
 import 'settings/app_settings.dart';
@@ -37,7 +38,11 @@ class HomePage extends StatefulWidget {
     required this.settings,
     required this.annotations,
     this.bibleLoader,
+    this.speaker,
   });
+
+  /// Says verses out loud; null uses the phone's text to speech.
+  final Speaker? speaker;
 
   /// Bookmarks, highlights and notes.
   final Annotations annotations;
@@ -60,6 +65,11 @@ class _HomePageState extends State<HomePage> {
   HomeSection _section = HomeSection.read;
   late final ReaderController _reader = _openReader();
   ReadingPlace? _savedPlace;
+  late final ReadAloud _readAloud = ReadAloud(
+    reader: _reader,
+    speaker: widget.speaker ?? DeviceSpeaker(),
+    speed: () => widget.settings.readAloudSpeed,
+  );
 
   /// Opens the reader where it was last left, and saves each new place.
   ReaderController _openReader() {
@@ -114,6 +124,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _readAloud.dispose();
     _reader
       ..removeListener(_savePlace)
       ..dispose();
@@ -128,6 +139,7 @@ class _HomePageState extends State<HomePage> {
           controller: _reader,
           settings: widget.settings,
           annotations: widget.annotations,
+          readAloud: _readAloud,
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,

@@ -18,21 +18,30 @@ class VerseActionsSheet extends StatelessWidget {
     super.key,
     required this.ref,
     required this.annotations,
+    this.onReadAloud,
   });
 
   final VerseRef ref;
   final Annotations annotations;
+
+  /// Starts reading aloud from [ref]; the item is hidden when null.
+  final VoidCallback? onReadAloud;
 
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
     required VerseRef ref,
     required Annotations annotations,
+    VoidCallback? onReadAloud,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => VerseActionsSheet(ref: ref, annotations: annotations),
+    builder: (_) => VerseActionsSheet(
+      ref: ref,
+      annotations: annotations,
+      onReadAloud: onReadAloud,
+    ),
   );
 
   Future<void> _editNote(BuildContext context, String current) async {
@@ -115,6 +124,16 @@ class VerseActionsSheet extends StatelessWidget {
                         ),
                   onTap: () => _editNote(context, note),
                 ),
+                if (onReadAloud case final readAloud?)
+                  ListTile(
+                    key: const ValueKey('read-aloud-from-here'),
+                    leading: const Icon(Icons.volume_up_outlined),
+                    title: const Text('Read aloud from here'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      readAloud();
+                    },
+                  ),
                 ListTile(
                   key: const ValueKey('pad-add-verse'),
                   leading: const Icon(Icons.post_add),
@@ -260,6 +279,12 @@ void showVerseActions(
   BuildContext context, {
   required VerseRef ref,
   required Annotations annotations,
+  VoidCallback? onReadAloud,
 }) => unawaited(
-  VerseActionsSheet.show(context, ref: ref, annotations: annotations),
+  VerseActionsSheet.show(
+    context,
+    ref: ref,
+    annotations: annotations,
+    onReadAloud: onReadAloud,
+  ),
 );
