@@ -5,6 +5,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/reference.dart';
+import '../guides/bundled_guides.dart';
+import '../guides/chapter_guide.dart';
+import '../guides/guide_page.dart';
 import '../share/share_content.dart';
 import '../share/share_page.dart';
 import 'bundled_plans.dart';
@@ -43,6 +46,7 @@ class TodayPage extends StatefulWidget {
     required this.progress,
     required this.onOpen,
     this.loader,
+    this.guideLoader,
   });
 
   /// The plans being followed and how far the reader has got.
@@ -54,6 +58,10 @@ class TodayPage extends StatefulWidget {
   /// Defaults to [loadBundledPlans].
   final PlanLoader? loader;
 
+  /// Summaries and quizzes for the readings. Defaults to
+  /// [loadBundledGuides].
+  final GuideLoader? guideLoader;
+
   @override
   State<TodayPage> createState() => _TodayPageState();
 }
@@ -61,6 +69,22 @@ class TodayPage extends StatefulWidget {
 class _TodayPageState extends State<TodayPage> {
   late final Future<List<ReadingPlan>> _plans =
       (widget.loader ?? loadBundledPlans)();
+  GuideLibrary _guides = GuideLibrary.empty();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadGuides());
+  }
+
+  Future<void> _loadGuides() async {
+    try {
+      final guides = await (widget.guideLoader ?? loadBundledGuides)();
+      if (mounted && !guides.isEmpty) setState(() => _guides = guides);
+    } on Object {
+      // Guides are extra; the Today tab works without them.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +152,7 @@ class _TodayPageState extends State<TodayPage> {
               progress: p,
               store: progress,
               onOpen: widget.onOpen,
+              guides: _guides,
             ),
         ],
         if (others.isNotEmpty) ...[
@@ -171,12 +196,14 @@ class _TodayCard extends StatelessWidget {
     required this.progress,
     required this.store,
     required this.onOpen,
+    required this.guides,
   });
 
   final ReadingPlan plan;
   final PlanProgress progress;
   final PlanProgressStore store;
   final void Function(Passage passage) onOpen;
+  final GuideLibrary guides;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +252,7 @@ class _TodayCard extends StatelessWidget {
                 done: progress.isPassageDone(shownDay, i),
                 store: store,
                 onOpen: onOpen,
+                guides: guides.forPassage(plan.days[shownDay][i]),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -278,6 +306,7 @@ class _PassageRow extends StatelessWidget {
     required this.done,
     required this.store,
     required this.onOpen,
+    this.guides = const [],
   });
 
   final ReadingPlan plan;
@@ -286,6 +315,9 @@ class _PassageRow extends StatelessWidget {
   final bool done;
   final PlanProgressStore store;
   final void Function(Passage passage) onOpen;
+
+  /// Summaries and quizzes for this passage; none hides the guide button.
+  final List<ChapterGuide> guides;
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +339,27 @@ class _PassageRow extends StatelessWidget {
             ? const TextStyle(decoration: TextDecoration.lineThrough)
             : null,
       ),
-      trailing: const Icon(Icons.menu_book_outlined),
+      trailing: guides.isEmpty
+          ? const Icon(Icons.menu_book_outlined)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: ValueKey('guide-${plan.id}-$day-$index'),
+                  tooltip: 'Summary and quiz',
+                  icon: const Icon(Icons.quiz_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChapterGuidePage(
+                        title: passage.label,
+                        guides: guides,
+                      ),
+                    ),
+                  ),
+                ),
+                const Icon(Icons.menu_book_outlined),
+              ],
+            ),
       onTap: () {
         store.setPassageDone(plan, day, index, true);
         onOpen(passage);
