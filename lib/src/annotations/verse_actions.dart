@@ -19,6 +19,7 @@ class VerseActionsSheet extends StatelessWidget {
     required this.ref,
     required this.annotations,
     this.onReadAloud,
+    this.onMemorize,
   });
 
   final VerseRef ref;
@@ -27,12 +28,16 @@ class VerseActionsSheet extends StatelessWidget {
   /// Starts reading aloud from [ref]; the item is hidden when null.
   final VoidCallback? onReadAloud;
 
+  /// Opens memorizing practice for [ref]; the item is hidden when null.
+  final VoidCallback? onMemorize;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
     required VerseRef ref,
     required Annotations annotations,
     VoidCallback? onReadAloud,
+    VoidCallback? onMemorize,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -41,6 +46,7 @@ class VerseActionsSheet extends StatelessWidget {
       ref: ref,
       annotations: annotations,
       onReadAloud: onReadAloud,
+      onMemorize: onMemorize,
     ),
   );
 
@@ -132,6 +138,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       readAloud();
+                    },
+                  ),
+                if (onMemorize case final memorize?)
+                  ListTile(
+                    key: const ValueKey('memorize-verse'),
+                    leading: const Icon(Icons.psychology_outlined),
+                    title: const Text('Memorize this verse'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      memorize();
                     },
                   ),
                 ListTile(
@@ -280,11 +296,13 @@ void showVerseActions(
   required VerseRef ref,
   required Annotations annotations,
   VoidCallback? onReadAloud,
+  VoidCallback? onMemorize,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
     ref: ref,
     annotations: annotations,
     onReadAloud: onReadAloud,
+    onMemorize: onMemorize,
   ),
 );

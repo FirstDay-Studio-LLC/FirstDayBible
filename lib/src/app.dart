@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
 import 'home_page.dart';
+import 'memorize/memory_verses.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'settings/app_settings.dart';
@@ -47,6 +48,7 @@ class FirstDayBibleApp extends StatefulWidget {
 class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   late final SettingsStore _store = widget.store ?? MemorySettingsStore();
   late final AppSettings _settings = AppSettings(_store);
+  late final MemoryVerses _memory = MemoryVerses(_store);
   late final Annotations _annotations = Annotations(
     widget.annotationStore ?? MemoryAnnotationStore(),
   );
@@ -61,6 +63,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   void dispose() {
     _settings.dispose();
     _annotations.dispose();
+    _memory.dispose();
     super.dispose();
   }
 
@@ -84,6 +87,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           store: _store,
           settings: _settings,
           annotations: _annotations,
+          memory: _memory,
           bibleLoader: widget.bibleLoader,
           speaker: widget.speaker,
         ),
