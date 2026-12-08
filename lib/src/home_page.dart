@@ -18,6 +18,7 @@ import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
 import 'reminder/daily_reminder.dart';
+import 'search/search_page.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
@@ -167,9 +168,35 @@ class _HomePageState extends State<HomePage> {
         chapter: chapter,
         loader: widget.interlinearLoader,
         lexiconLoader: widget.lexiconLoader,
+        onFindVerses: _findVerses,
       ),
     ),
   );
+
+  /// Lists the verses that use a Greek or Hebrew word. Opening one goes
+  /// back to the reader, closing the study pages on the way.
+  void _findVerses(BuildContext context, String strong) {
+    final bible = _reader.text;
+    if (bible == null) return;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SearchPage(
+            bible: bible,
+            currentBook: _reader.book,
+            initialQuery: strong,
+            interlinearLoader: widget.interlinearLoader,
+            popOnOpen: false,
+            onOpen: (passage) {
+              _reader.openPassage(passage);
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              setState(() => _section = HomeSection.read);
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _openMemorize(BuildContext context, VerseRef ref) =>
       Navigator.of(context).push(
@@ -214,6 +241,7 @@ class _HomePageState extends State<HomePage> {
           },
           onOriginal: (book, chapter) =>
               unawaited(_openOriginal(context, book, chapter)),
+          interlinearLoader: widget.interlinearLoader,
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,
@@ -230,7 +258,10 @@ class _HomePageState extends State<HomePage> {
             setState(() => _section = HomeSection.read);
           },
         ),
-        HomeSection.study => StudyPage(loader: widget.lexiconLoader),
+        HomeSection.study => StudyPage(
+          loader: widget.lexiconLoader,
+          onFindVerses: _findVerses,
+        ),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _section.index,

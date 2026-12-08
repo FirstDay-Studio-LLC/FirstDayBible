@@ -33,7 +33,11 @@ class InterlinearPage extends StatefulWidget {
     required this.chapter,
     this.loader,
     this.lexiconLoader,
+    this.onFindVerses,
   });
+
+  /// Lists the verses that use a word; null hides the button.
+  final FindVerses? onFindVerses;
 
   final BibleBook book;
   final int chapter;
@@ -196,6 +200,7 @@ class _InterlinearPageState extends State<InterlinearPage> {
           word: word,
           lexicon: snapshot.data,
           lexiconFailed: snapshot.hasError,
+          onFindVerses: widget.onFindVerses,
         ),
       ),
     );
@@ -330,9 +335,13 @@ class WordDetails extends StatelessWidget {
     required this.word,
     required this.lexicon,
     this.lexiconFailed = false,
+    this.onFindVerses,
   });
 
   final InterlinearWord word;
+
+  /// Lists the verses that use a word; null hides the choice.
+  final FindVerses? onFindVerses;
 
   /// The Greek lexicon, or null while it loads.
   final Lexicon? lexicon;
@@ -402,8 +411,14 @@ class WordDetails extends StatelessWidget {
           title: Text('${entry.lemma}  ·  ${entry.gloss}'),
           subtitle: Text("Strong's ${entry.key}"),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () =>
-              unawaited(openLexiconEntry(context, entry, lexicons: [lexicon])),
+          onTap: () => unawaited(
+            openLexiconEntry(
+              context,
+              entry,
+              lexicons: [lexicon],
+              onFindVerses: onFindVerses,
+            ),
+          ),
         ),
     ];
   }
