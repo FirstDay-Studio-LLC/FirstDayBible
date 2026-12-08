@@ -1,7 +1,7 @@
 name: iOS TestFlight
 
 # Archives FirstDay Bible for iOS, signs it for the App Store and uploads it to App Store Connect (TestFlight),
-# on a GitHub-hosted Mac (tool/ios/testflight.sh). Started by hand: Actions > iOS TestFlight > Run workflow.
+# on the owner's Mac mini (org runner label firstday-mac; tool/ios/testflight.sh). Started by hand: Actions > iOS TestFlight > Run workflow.
 # The version defaults to 1.0, the App Store version, so the build can be attached to it in App Store Connect.
 # Pull requests that change this pipeline only archive the Release build unsigned (no secrets used, nothing uploaded).
 # Needs these repository secrets (the same ones FirstDaySites and FirstDayDisplayPro use):
@@ -55,8 +55,12 @@ jobs:
     name: Archive, sign and upload
     needs: check-secrets
     # pull requests archive unsigned even if the secrets check fails; signing waits for it to pass
-    if: always() && (github.event_name == 'pull_request' || needs.check-secrets.result == 'success')
-    runs-on: macos-latest
+    # Runs on the owner's Mac mini, so never for a pull request from a fork.
+    if: >-
+      always() &&
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+       github.event_name != 'pull_request' && needs.check-secrets.result == 'success')
+    runs-on: [self-hosted, macOS, firstday-mac]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +72,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - name: Get packages
         run: flutter pub get --enforce-lockfile
+      - name: Node.js for the App Store Connect client (tool/ios/asc.mjs)
+        run: command -v node >/dev/null || brew install node
       - name: Release archive without signing (pull requests)
         if: github.event_name == 'pull_request'
         env:

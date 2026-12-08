@@ -1,6 +1,6 @@
 #!/bin/bash
 # Archives FirstDay Bible for iOS, signs it for the App Store and uploads it to App Store Connect (TestFlight).
-# Run by the "iOS TestFlight" workflow (.github/workflows/ios-testflight.yml) on a GitHub-hosted Mac:
+# Run by the "iOS TestFlight" workflow (.github/workflows/ios-testflight.yml) on the owner's Mac mini (org runner label firstday-mac):
 #   bash tool/ios/testflight.sh <outDir>
 # Adapted from FirstDaySites' .github/scripts/ios-testflight.sh (same team, same secret names, same API client).
 # Needs (GitHub Actions secrets as environment variables, never on the command line or in the log):
