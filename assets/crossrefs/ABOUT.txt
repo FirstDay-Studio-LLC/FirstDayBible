@@ -1,0 +1,5 @@
+Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/),
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+The data file openbible.fdx.gz is built by tool/build_cross_references.dart
+from the download pinned in tool/cross_reference_sources.json; it is not
+kept in the repository.

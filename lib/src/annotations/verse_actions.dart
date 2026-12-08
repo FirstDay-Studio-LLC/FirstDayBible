@@ -21,6 +21,7 @@ class VerseActionsSheet extends StatelessWidget {
     this.onReadAloud,
     this.onMemorize,
     this.onShare,
+    this.onCrossReferences,
   });
 
   final VerseRef ref;
@@ -35,6 +36,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the share-as-image screen for [ref]; hidden when null.
   final VoidCallback? onShare;
 
+  /// Opens the cross references for [ref]; hidden when null.
+  final VoidCallback? onCrossReferences;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
@@ -43,6 +47,7 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onReadAloud,
     VoidCallback? onMemorize,
     VoidCallback? onShare,
+    VoidCallback? onCrossReferences,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -53,6 +58,7 @@ class VerseActionsSheet extends StatelessWidget {
       onReadAloud: onReadAloud,
       onMemorize: onMemorize,
       onShare: onShare,
+      onCrossReferences: onCrossReferences,
     ),
   );
 
@@ -154,6 +160,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       memorize();
+                    },
+                  ),
+                if (onCrossReferences case final crossReferences?)
+                  ListTile(
+                    key: const ValueKey('cross-references'),
+                    leading: const Icon(Icons.call_split),
+                    title: const Text('Cross references'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      crossReferences();
                     },
                   ),
                 if (onShare case final share?)
@@ -314,6 +330,7 @@ void showVerseActions(
   VoidCallback? onReadAloud,
   VoidCallback? onMemorize,
   VoidCallback? onShare,
+  VoidCallback? onCrossReferences,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
@@ -322,5 +339,6 @@ void showVerseActions(
     onReadAloud: onReadAloud,
     onMemorize: onMemorize,
     onShare: onShare,
+    onCrossReferences: onCrossReferences,
   ),
 );
