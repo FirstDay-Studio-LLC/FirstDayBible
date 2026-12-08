@@ -59,7 +59,7 @@ class FirstDayBibleApp extends StatefulWidget {
   /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
 
-  /// Loads the Greek interlinear; null uses the bundled file.
+  /// Loads the Greek and Hebrew interlinears; null uses the bundled files.
   final InterlinearLoader? interlinearLoader;
 
   @override

@@ -1,8 +1,9 @@
 name: Interlinear data
 
-# Rebuilds the bundled Greek New Testament interlinear (STEPBible Data TAGNT,
-# CC BY 4.0) from its pinned, checksummed sources and checks that the committed
-# file in assets/interlinear matches. GitHub-hosted runner only.
+# Rebuilds the bundled Greek New Testament and Hebrew Old Testament
+# interlinears (STEPBible Data TAGNT and TAHOT, CC BY 4.0) from their pinned,
+# checksummed sources and checks that the committed files in assets/interlinear
+# match. GitHub-hosted runner only.
 on:
   workflow_dispatch:
   pull_request:
@@ -10,6 +11,7 @@ on:
     paths:
       - 'tool/build_interlinear.dart'
       - 'tool/interlinear_sources.json'
+      - 'tool/hebrew_interlinear_sources.json'
       - 'lib/src/study/interlinear_format.dart'
       - 'assets/interlinear/**'
       - '.github/workflows/interlinear-data.yml'
@@ -39,8 +41,10 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - name: Get packages
         run: flutter pub get --enforce-lockfile
-      - name: Build interlinear data
+      - name: Build Greek interlinear data
         run: dart run tool/build_interlinear.dart
+      - name: Build Hebrew interlinear data
+        run: dart run tool/build_interlinear.dart --hebrew
       - name: Committed files match the rebuild
         run: |
           git add --intent-to-add assets/interlinear

@@ -150,12 +150,14 @@ void main() {
     expect(store.values[SettingKeys.compareWith], '');
   });
 
-  testWidgets('the Greek button shows only in the New Testament', (
-    tester,
-  ) async {
+  testWidgets('the interlinear button opens Hebrew or Greek', (tester) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('greek-button')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('original-button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· Hebrew'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
@@ -168,7 +170,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('John 3'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('greek-button')));
+    await tester.tap(find.byKey(const ValueKey('original-button')));
     await tester.pumpAndSettle();
     expect(find.text('John 3 · Greek'), findsOneWidget);
     expect(find.text('God-test'), findsOneWidget);

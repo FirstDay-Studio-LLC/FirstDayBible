@@ -1,26 +1,30 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 //
-// The Greek New Testament interlinear: each verse's Greek words with a
-// transliteration, an English gloss, Strong's numbers and grammar, from
-// STEPBible's Translators Amalgamated Greek NT (TAGNT, CC BY 4.0).
+// The interlinears: each verse's Greek (New Testament) or Hebrew and
+// Aramaic (Old Testament) words with a transliteration, an English gloss,
+// Strong's numbers and grammar, from STEPBible's Translators Amalgamated
+// Greek NT (TAGNT) and Hebrew OT (TAHOT), both CC BY 4.0.
 //
 // This file has no Flutter imports, so tool/build_interlinear.dart can use
 // it to write the bundled file and check that the app can read it back.
 //
 // File format (`#FDINT1`, UTF-8 text, gzip-compressed in the app):
 //
-//   #FDINT1<TAB>greek-nt
+//   #FDINT1<TAB><greek-nt or hebrew-ot>
 //   #<key><TAB><value>          metadata (source, sha256, licence, credit)
 //   @<BOOK><TAB><chapter>       a chapter, by USFM book code
-//   =<verse>                    a verse of that chapter
-//   <word line>                 one Greek word of that verse
+//   =<verse>                    a verse of that chapter (0 is a psalm's
+//                               title, which the Hebrew numbers as verse 1)
+//   <word line>                 one word of that verse
 //
 // A word line has six tab-separated fields: where the word is found (`N`
 // for the Nestle-Aland text that most modern translations use, `K` for
-// words found only in the text behind the KJV), the Greek word, its
-// transliteration, an English gloss, its Strong's numbers and its grammar
-// codes. A word that joins two words (such as κἀγώ, "and I") has several
-// Strong's numbers and grammar codes, separated by `+`.
+// words found only in the text behind the KJV, `M` for the Hebrew
+// Masoretic text), the word, its transliteration, an English gloss, its
+// Strong's numbers and its grammar codes. A word that joins two words (such
+// as κἀγώ, "and I", or a Hebrew word with a prefix like בְּ, "in") has
+// several Strong's numbers and grammar codes, separated by `+`. Hebrew
+// grammar codes start with `H` (Hebrew) or `A` (Aramaic).
 
 /// Where a word is found.
 enum WordSource {
@@ -29,7 +33,11 @@ enum WordSource {
 
   /// Only in the Greek text behind the KJV (Scrivener's 1894 Textus
   /// Receptus), not in Nestle-Aland.
-  traditional('K');
+  traditional('K'),
+
+  /// The Hebrew and Aramaic Masoretic text of the Old Testament (Leningrad
+  /// Codex, with the scribes' marginal readings).
+  masoretic('M');
 
   const WordSource(this.code);
 
@@ -37,11 +45,11 @@ enum WordSource {
   final String code;
 }
 
-/// One Greek word in a verse.
+/// One Greek, Hebrew or Aramaic word in a verse.
 class InterlinearWord {
   const InterlinearWord({
     required this.source,
-    required this.greek,
+    required this.original,
     required this.transliteration,
     required this.english,
     required this.strongs,
@@ -50,23 +58,33 @@ class InterlinearWord {
 
   final WordSource source;
 
-  /// The Greek word as printed, with any punctuation after it.
-  final String greek;
+  /// The word as printed, with any punctuation after it.
+  final String original;
   final String transliteration;
 
   /// A short English gloss. Words in angle brackets (`<the>`) are usually
   /// left untranslated.
   final String english;
 
-  /// Strong's numbers, such as `G2316`. Usually one; a joined word has two
-  /// or more.
+  /// Strong's numbers, such as `G2316` or `H0430G`. Usually one; a joined
+  /// word has two or more.
   final List<String> strongs;
 
-  /// Grammar codes, such as `N-NSM` or `V-AAI-3S`, one per Strong's number.
+  /// Grammar codes, such as `N-NSM`, `V-AAI-3S` or `HNcmpa`, one per
+  /// Strong's number.
   final List<String> grammar;
 
   /// The grammar in words, such as "noun, nominative singular masculine".
-  String get grammarText => grammar.map(describeGreekGrammar).join(' + ');
+  String get grammarText => grammar
+      .map(
+        source == WordSource.masoretic
+            ? describeHebrewGrammar
+            : describeGreekGrammar,
+      )
+      .join(' + ');
+
+  /// True for an Old Testament word, which reads right to left.
+  bool get isHebrew => source == WordSource.masoretic;
 }
 
 /// One verse of the interlinear.
@@ -76,20 +94,21 @@ class InterlinearVerse {
   final int verse;
   final List<InterlinearWord> words;
 
-  /// The words to show: every Nestle-Aland word, plus the words found only
-  /// in the KJV's Greek text when [traditional] is true.
+  /// The words to show: every Nestle-Aland or Hebrew word, plus the words
+  /// found only in the KJV's Greek text when [traditional] is true.
   List<InterlinearWord> wordsFor({required bool traditional}) => [
     for (final w in words)
-      if (traditional || w.source == WordSource.nestleAland) w,
+      if (traditional || w.source != WordSource.traditional) w,
   ];
 }
 
-/// The whole Greek New Testament interlinear.
-class GreekInterlinear {
-  GreekInterlinear._(this.meta, this._chapters);
+/// A whole interlinear: the Greek New Testament or the Hebrew Old
+/// Testament.
+class Interlinear {
+  Interlinear._(this.meta, this._chapters);
 
   /// Reads a `#FDINT1` file. Throws [FormatException] if it is not one.
-  factory GreekInterlinear.parse(String text) {
+  factory Interlinear.parse(String text) {
     final lines = text.split('\n');
     if (lines.isEmpty || !lines.first.startsWith('#FDINT1\t')) {
       throw const FormatException('Not a FirstDay interlinear file');
@@ -115,7 +134,7 @@ class GreekInterlinear {
           words = null;
         case '=':
           final verse = int.tryParse(line.substring(1));
-          if (verses == null || verse == null || verse < 1) {
+          if (verses == null || verse == null || verse < 0) {
             throw FormatException('Bad verse line ${i + 1}');
           }
           words = [];
@@ -128,12 +147,13 @@ class GreekInterlinear {
           final source = switch (f[0]) {
             'N' => WordSource.nestleAland,
             'K' => WordSource.traditional,
+            'M' => WordSource.masoretic,
             _ => throw FormatException('Bad word source line ${i + 1}'),
           };
           words.add(
             InterlinearWord(
               source: source,
-              greek: f[1],
+              original: f[1],
               transliteration: f[2],
               english: f[3],
               strongs: f[4].split('+'),
@@ -142,7 +162,7 @@ class GreekInterlinear {
           );
       }
     }
-    return GreekInterlinear._(meta, chapters);
+    return Interlinear._(meta, chapters);
   }
 
   /// Metadata from the file's `#` lines (source, sha256, licence, credit).
@@ -153,7 +173,7 @@ class GreekInterlinear {
   int get chapterCount => _chapters.length;
 
   /// The verses of a chapter, by USFM book code; empty if the book is not
-  /// in the New Testament.
+  /// in this interlinear.
   List<InterlinearVerse> chapter(String bookCode, int chapter) =>
       _chapters[_key(bookCode, chapter)] ?? const [];
 
@@ -191,9 +211,10 @@ const Map<String, String> tagntBooks = {
   'Rev': 'REV',
 };
 
-/// One word line of TAGNT, read by [parseTagntWord].
-class TagntWord {
-  const TagntWord({
+/// One word line of TAGNT or TAHOT, read by [parseTagntWord] or
+/// [parseTahotWord].
+class ParsedWord {
+  const ParsedWord({
     required this.book,
     required this.chapter,
     required this.verse,
@@ -204,7 +225,8 @@ class TagntWord {
   final String book;
   final int chapter;
 
-  /// The verse number in TAGNT's own (NRSV) numbering.
+  /// The verse number: TAGNT's own (NRSV) numbering, or TAHOT's English
+  /// numbering.
   final int verse;
   final InterlinearWord word;
 }
@@ -220,7 +242,7 @@ final RegExp _strongAndGrammar = RegExp(r'^(G\d{4,5}[A-Za-z]?)=([A-Z0-9-]+)$');
 /// that are not word lines, and for words found in neither the
 /// Nestle-Aland text nor the KJV's Greek text (TAGNT type "O" only).
 /// Throws [FormatException] for a word line it cannot read.
-TagntWord? parseTagntWord(String line) {
+ParsedWord? parseTagntWord(String line) {
   final f = line.split('\t');
   final ref = _tagntRef.firstMatch(f.first.trim());
   if (ref == null) return null;
@@ -250,13 +272,13 @@ TagntWord? parseTagntWord(String line) {
     grammar.add(sg.group(2)!);
   }
   String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return TagntWord(
+  return ParsedWord(
     book: book,
     chapter: int.parse(ref.group(2)!),
     verse: int.parse(ref.group(3)!),
     word: InterlinearWord(
       source: source,
-      greek: clean(gt.group(1)!),
+      original: clean(gt.group(1)!),
       transliteration: clean(gt.group(2)!),
       english: clean(f[2]),
       strongs: strongs,
@@ -268,7 +290,7 @@ TagntWord? parseTagntWord(String line) {
 /// Writes one word as a `#FDINT1` word line.
 String interlinearWordLine(InterlinearWord w) => [
   w.source.code,
-  w.greek,
+  w.original,
   w.transliteration,
   w.english,
   w.strongs.join('+'),
@@ -392,3 +414,325 @@ String _ordinal(String digit) => switch (digit) {
   '2' => 'nd',
   _ => 'rd',
 };
+
+/// STEPBible book abbreviations (as used in TAHOT) to USFM codes.
+const Map<String, String> tahotBooks = {
+  'Gen': 'GEN',
+  'Exo': 'EXO',
+  'Lev': 'LEV',
+  'Num': 'NUM',
+  'Deu': 'DEU',
+  'Jos': 'JOS',
+  'Jdg': 'JDG',
+  'Rut': 'RUT',
+  '1Sa': '1SA',
+  '2Sa': '2SA',
+  '1Ki': '1KI',
+  '2Ki': '2KI',
+  '1Ch': '1CH',
+  '2Ch': '2CH',
+  'Ezr': 'EZR',
+  'Neh': 'NEH',
+  'Est': 'EST',
+  'Job': 'JOB',
+  'Psa': 'PSA',
+  'Pro': 'PRO',
+  'Ecc': 'ECC',
+  'Sng': 'SNG',
+  'Isa': 'ISA',
+  'Jer': 'JER',
+  'Lam': 'LAM',
+  'Ezk': 'EZK',
+  'Dan': 'DAN',
+  'Hos': 'HOS',
+  'Jol': 'JOL',
+  'Amo': 'AMO',
+  'Oba': 'OBA',
+  'Jon': 'JON',
+  'Mic': 'MIC',
+  'Nam': 'NAM',
+  'Hab': 'HAB',
+  'Zep': 'ZEP',
+  'Hag': 'HAG',
+  'Zec': 'ZEC',
+  'Mal': 'MAL',
+};
+
+final RegExp _tahotRef = RegExp(
+  r'^([1-3]?[A-Z][a-z]{1,2})\.(\d+)\.(\d+)'
+  r'(?:\([\d.]+\))?#\d+=([A-Za-z()+]+)$',
+);
+final RegExp _hebrewStrong = RegExp(r'^H\d{4}[A-Za-z]?$');
+
+/// Reads one word line of STEPBible's TAHOT file. Verse numbers are the
+/// English ones (TAHOT gives the Hebrew numbering in brackets; a psalm's
+/// title is verse 0). Returns null for lines that are not word lines, for
+/// empty placeholders, and for words not in the Leningrad Codex (TAHOT
+/// types X, from Greek sources, and V, other manuscripts). For a scribal
+/// correction the corrected reading (Qere) is kept.
+/// Throws [FormatException] for a word line it cannot read.
+ParsedWord? parseTahotWord(String line) {
+  final f = line.split('\t');
+  final ref = _tahotRef.firstMatch(f.first.trim());
+  if (ref == null) return null;
+  final book = tahotBooks[ref.group(1)];
+  if (book == null) throw FormatException('Unknown book in ${f.first}');
+  if (f.length < 6) throw FormatException('Short line ${f.first}');
+  // L = Leningrad Codex, R = restored from a Leningrad parallel, Q = the
+  // scribes' correction; letters in brackets are minor variants.
+  final type = ref.group(4)![0];
+  if (!const {'L', 'R', 'Q'}.contains(type)) return null;
+  String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  // `/` divides a word's parts; `//` divides two words read as one.
+  String words(String s) => clean(s.replaceAll('//', ' '));
+  final hebrew = words(f[1].replaceAll(RegExp(r'(?<!/)/(?!/)|\\'), ''));
+  if (hebrew.isEmpty) return null;
+  // Punctuation (sof pasuq, maqqef, paragraph marks) follows a backslash;
+  // `{}` marks the main word and `+` a name joined to the next word.
+  final strongParts = f[4]
+      .replaceAll(RegExp(r'\\[^/]*'), '')
+      .replaceAll(RegExp('[{}+]'), '')
+      .split('/')
+      .map((s) => s.trim())
+      .toList();
+  final grammarField = f[5].trim();
+  if (grammarField.isEmpty || !'HA'.contains(grammarField[0])) {
+    throw FormatException('Bad grammar in ${f.first}');
+  }
+  final language = grammarField[0];
+  final grammarParts = grammarField.substring(1).split('/');
+  if (grammarParts.length != strongParts.length) {
+    throw FormatException('Grammar does not match words in ${f.first}');
+  }
+  // A part with no grammar is a divider (`//`) or a maqqef (H9014).
+  final strongs = <String>[];
+  final grammar = <String>[];
+  for (var i = 0; i < strongParts.length; i++) {
+    final g = grammarParts[i].trim();
+    if (g.isEmpty) continue;
+    if (!_hebrewStrong.hasMatch(strongParts[i]) || g.contains(' ')) {
+      throw FormatException('Bad Strong\'s in ${f.first}');
+    }
+    strongs.add(strongParts[i]);
+    grammar.add('$language$g');
+  }
+  if (strongs.isEmpty) throw FormatException('No words in ${f.first}');
+  return ParsedWord(
+    book: book,
+    chapter: int.parse(ref.group(2)!),
+    verse: int.parse(ref.group(3)!),
+    word: InterlinearWord(
+      source: WordSource.masoretic,
+      original: hebrew,
+      transliteration: words(f[2].replaceAll(RegExp(r'(?<!/)/(?!/)'), '')),
+      english: words(f[3].replaceAll(RegExp(r'(?<!/)/(?!/)'), ' ')),
+      strongs: strongs,
+      grammar: grammar,
+    ),
+  );
+}
+
+const Map<String, String> _hebrewGender = {
+  'm': 'masculine',
+  'f': 'feminine',
+  'b': 'common',
+  'c': 'common',
+};
+const Map<String, String> _hebrewNumber = {
+  's': 'singular',
+  'p': 'plural',
+  'd': 'dual',
+};
+const Map<String, String> _hebrewState = {
+  'a': 'absolute',
+  'c': 'construct',
+  'd': 'determined',
+};
+const Map<String, String> _hebrewStem = {
+  'q': 'qal',
+  'N': 'niphal',
+  'p': 'piel',
+  'P': 'pual',
+  'h': 'hiphil',
+  'H': 'hophal',
+  't': 'hithpael',
+  'o': 'polel',
+  'O': 'polal',
+  'r': 'hithpolel',
+  'm': 'poel',
+  'M': 'poal',
+  'k': 'palel',
+  'K': 'pulal',
+  'Q': 'qal passive',
+  'l': 'pilpel',
+  'L': 'polpal',
+  'f': 'hithpalpel',
+  'D': 'nithpael',
+  'j': 'pealal',
+  'i': 'pilel',
+  'u': 'hothpaal',
+  'c': 'tiphil',
+  'v': 'hishtaphel',
+  'w': 'nithpalel',
+  'y': 'nithpoel',
+  'z': 'hithpoel',
+};
+const Map<String, String> _aramaicStem = {
+  'q': 'peal',
+  'Q': 'peil',
+  'u': 'hithpeel',
+  'N': 'niphal',
+  'p': 'pael',
+  'P': 'ithpaal',
+  'M': 'hithpaal',
+  'a': 'aphel',
+  'h': 'haphel',
+  's': 'saphel',
+  'e': 'shaphel',
+  'H': 'hophal',
+  'i': 'ithpeel',
+  't': 'hishtaphel',
+  'v': 'ishtaphel',
+  'w': 'hithaphel',
+  'o': 'polel',
+  'z': 'ithpoel',
+  'r': 'hithpolel',
+  'f': 'hithpalpel',
+  'b': 'hephal',
+  'c': 'tiphel',
+  'm': 'poel',
+  'l': 'palpel',
+  'L': 'ithpalpel',
+  'O': 'ithpolel',
+  'G': 'ittaphal',
+};
+const Map<String, String> _hebrewVerbForm = {
+  'p': 'perfect',
+  'q': 'sequential perfect',
+  'i': 'imperfect',
+  'w': 'sequential imperfect',
+  'h': 'cohortative',
+  'j': 'jussive',
+  'v': 'imperative',
+  'r': 'active participle',
+  's': 'passive participle',
+  'a': 'infinitive absolute',
+  'c': 'infinitive construct',
+};
+const Map<String, String> _adjectiveType = {
+  'a': 'adjective',
+  'c': 'number',
+  'g': 'gentilic adjective',
+  'o': 'ordinal number',
+};
+const Map<String, String> _pronounType = {
+  'd': 'demonstrative pronoun',
+  'f': 'indefinite pronoun',
+  'i': 'interrogative pronoun',
+  'p': 'personal pronoun',
+  'r': 'relative pronoun',
+};
+const Map<String, String> _suffixType = {
+  'd': 'directional ending',
+  'h': 'added ending (he)',
+  'n': 'added ending (nun)',
+  'p': 'pronoun suffix',
+};
+const Map<String, String> _particleType = {
+  'a': 'particle of affirmation',
+  'd': 'definite article',
+  'e': 'particle of exhortation',
+  'i': 'interrogative particle',
+  'j': 'interjection',
+  'm': 'demonstrative particle',
+  'n': 'negative particle',
+  'o': 'direct object marker',
+  'r': 'relative particle',
+};
+const Map<String, String> _properNounType = {
+  'm': 'name of a man',
+  'f': 'name of a woman',
+  'l': 'name of a place',
+  't': 'title',
+};
+
+/// Describes a Hebrew or Aramaic grammar code from TAHOT in words, such as
+/// `HVqp3ms` → "verb, qal perfect, 3rd person masculine singular". The
+/// first letter is the language (`H` Hebrew, `A` Aramaic). Parts it does
+/// not know are left out; an unknown code is returned as is.
+String describeHebrewGrammar(String code) {
+  if (code.length < 2 || !'HA'.contains(code[0])) return code;
+  final aramaic = code[0] == 'A';
+  final c = code.substring(1);
+  String at(int i) => i < c.length ? c[i] : '';
+  String? join(List<String?> parts) {
+    final kept = parts.whereType<String>().where((p) => p.isNotEmpty);
+    return kept.isEmpty ? null : kept.join(' ');
+  }
+
+  String? personGenderNumber(int from) {
+    final person = at(from);
+    return join([
+      if ('123'.contains(person) && person.isNotEmpty)
+        '$person${_ordinal(person)} person',
+      _hebrewGender[at(from + 1)],
+      _hebrewNumber[at(from + 2)],
+    ]);
+  }
+
+  String? genderNumberState(int from) => join([
+    _hebrewGender[at(from)],
+    _hebrewNumber[at(from + 1)],
+    _hebrewState[at(from + 2)],
+  ]);
+
+  String? kind;
+  final details = <String?>[];
+  switch (at(0)) {
+    case 'A':
+      kind = _adjectiveType[at(1)] ?? 'adjective';
+      details.add(genderNumberState(2));
+    case 'C':
+      kind = 'conjunction';
+    case 'c':
+      kind = 'conjunction (joined to the verb)';
+    case 'D':
+      kind = 'adverb';
+    case 'N':
+      if (at(1) == 'p') {
+        kind = 'proper noun';
+        details.add(_properNounType[at(2)]);
+      } else {
+        kind = at(1) == 'g' ? 'gentilic noun' : 'noun';
+        details.add(genderNumberState(2));
+      }
+    case 'P':
+      kind = _pronounType[at(1)] ?? 'pronoun';
+      details.add(personGenderNumber(2));
+    case 'R':
+      kind = at(1) == 'd' ? 'preposition with the article' : 'preposition';
+    case 'S':
+      kind = _suffixType[at(1)] ?? 'suffix';
+      if (at(1) == 'p') details.add(personGenderNumber(2));
+    case 'T':
+      kind = _particleType[at(1)] ?? 'particle';
+    case 'V':
+      kind = 'verb';
+      final form = at(2);
+      details.add(
+        join([
+          (aramaic ? _aramaicStem : _hebrewStem)[at(1)],
+          _hebrewVerbForm[form],
+        ]),
+      );
+      if (form == 'r' || form == 's') {
+        details.add(genderNumberState(3));
+      } else if (form != 'a' && form != 'c') {
+        details.add(personGenderNumber(3));
+      }
+  }
+  if (kind == null) return code;
+  final described = details.whereType<String>().join(', ');
+  final text = described.isEmpty ? kind : '$kind, $described';
+  return aramaic ? '$text (Aramaic)' : text;
+}
