@@ -54,6 +54,8 @@ jobs:
   testflight:
     name: Archive, sign and upload
     needs: check-secrets
+    # pull requests archive unsigned even if the secrets check fails; signing waits for it to pass
+    if: always() && (github.event_name == 'pull_request' || needs.check-secrets.result == 'success')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
