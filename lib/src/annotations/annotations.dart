@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../bible/books.dart';
 import '../bible/reference.dart';
 import 'label.dart';
+import 'study_pad.dart';
 import 'verse_mark.dart';
 
 /// Largest annotations file read, in characters. A bigger file is treated
@@ -67,10 +68,10 @@ class FileAnnotationStore implements AnnotationStore {
 const String annotationsFormat = 'firstday-bible-annotations';
 
 /// Current version of the annotations file.
-const int annotationsVersion = 2;
+const int annotationsVersion = 3;
 
 /// The reader's bookmarks, highlights, notes and labels, one [VerseMark]
-/// per verse.
+/// per verse, and their study pads.
 /// Loads them once, and saves after every change.
 class Annotations extends ChangeNotifier {
   Annotations(this._store, {DateTime Function()? clock})
@@ -80,6 +81,7 @@ class Annotations extends ChangeNotifier {
   final DateTime Function() _clock;
   final Map<VerseRef, VerseMark> _marks = {};
   final Map<String, Label> _labels = {};
+  final Map<String, StudyPad> _pads = {};
   int _idCounter = 0;
   Future<void> _saving = Future.value();
   bool _disposed = false;
@@ -102,6 +104,9 @@ class Annotations extends ChangeNotifier {
         final file = readAnnotationsFile(text);
         for (final l in file.labels) {
           _labels.putIfAbsent(l.id, () => l);
+        }
+        for (final p in file.pads) {
+          _pads.putIfAbsent(p.id, () => p);
         }
         for (final e in file.marks.entries) {
           _marks.putIfAbsent(e.key, () => e.value);
@@ -202,13 +207,119 @@ class Annotations extends ChangeNotifier {
     return null;
   }
 
-  String _newLabelId() {
+  String _newLabelId() => _newId(_labels.containsKey);
+
+  String _newId(bool Function(String id) taken) {
     final time = _clock().microsecondsSinceEpoch.toRadixString(36);
     String id;
     do {
       id = '$time${(_idCounter++).toRadixString(36)}';
-    } while (_labels.containsKey(id));
+    } while (taken(id));
     return id;
+  }
+
+  /// Every study pad, most recently changed first.
+  List<StudyPad> get pads => _pads.values.toList()..sort(comparePads);
+
+  /// The study pad with [id], or null.
+  StudyPad? pad(String id) => _pads[id];
+
+  /// Makes a new, empty study pad and returns it. Returns null when
+  /// [title] is empty or there are already [maxPadCount] pads.
+  StudyPad? createPad(String title) {
+    final clean = cleanPadTitle(title);
+    if (clean.isEmpty || _pads.length >= maxPadCount) return null;
+    final pad = StudyPad(
+      id: _newId(_pads.containsKey),
+      title: clean,
+      created: _clock(),
+    );
+    _pads[pad.id] = pad;
+    _changed();
+    return pad;
+  }
+
+  /// Renames a study pad. Returns false when the title is empty.
+  bool renamePad(String id, String title) {
+    final clean = cleanPadTitle(title);
+    if (clean.isEmpty || !_pads.containsKey(id)) return false;
+    _updatePad(id, (p) => p.title == clean ? null : p.copyWith(title: clean));
+    return true;
+  }
+
+  /// Deletes a study pad and returns it, so it can be put back with
+  /// [restorePad].
+  StudyPad? deletePad(String id) {
+    final pad = _pads.remove(id);
+    if (pad != null) _changed();
+    return pad;
+  }
+
+  /// Puts back a deleted study pad, as it was.
+  void restorePad(StudyPad pad) {
+    if (_pads.containsKey(pad.id) || _pads.length >= maxPadCount) return;
+    _pads[pad.id] = pad;
+    _changed();
+  }
+
+  /// Adds verses to the end of a study pad. Returns false when the pad is
+  /// missing or full.
+  bool addVersesToPad(String padId, VerseRef start, [VerseRef? end]) =>
+      _addEntry(padId, (id) => PadVerses(id, start, end));
+
+  /// Adds the reader's own text to the end of a study pad. Returns false
+  /// when the text is empty, or the pad is missing or full.
+  bool addTextToPad(String padId, String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return false;
+    return _addEntry(padId, (id) => PadText(id, clean));
+  }
+
+  /// Changes the text of an entry. Empty text removes the entry.
+  void setPadText(String padId, String entryId, String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return removePadEntry(padId, entryId);
+    _updatePad(padId, (p) {
+      final i = p.entries.indexWhere((e) => e.id == entryId);
+      if (i < 0 || p.entries[i] is! PadText) return null;
+      if ((p.entries[i] as PadText).text == clean) return null;
+      return p.copyWith(entries: [...p.entries]..[i] = PadText(entryId, clean));
+    });
+  }
+
+  /// Removes an entry from a study pad.
+  void removePadEntry(String padId, String entryId) => _updatePad(padId, (p) {
+    if (!p.entries.any((e) => e.id == entryId)) return null;
+    return p.copyWith(entries: p.entries.where((e) => e.id != entryId));
+  });
+
+  /// Moves the entry at [from] so it ends up at [to], both counted in the
+  /// list as it is before the move.
+  void movePadEntry(String padId, int from, int to) => _updatePad(padId, (p) {
+    final n = p.entries.length;
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to) return null;
+    final entries = [...p.entries];
+    entries.insert(to, entries.removeAt(from));
+    return p.copyWith(entries: entries);
+  });
+
+  bool _addEntry(String padId, PadEntry Function(String id) make) {
+    final pad = _pads[padId];
+    if (pad == null || pad.isFull) return false;
+    final ids = {for (final e in pad.entries) e.id};
+    final entry = make(_newId(ids.contains));
+    _updatePad(padId, (p) => p.copyWith(entries: [...p.entries, entry]));
+    return true;
+  }
+
+  /// Changes a pad; [change] returns null when nothing changed.
+  void _updatePad(String id, StudyPad? Function(StudyPad) change) {
+    final pad = _pads[id];
+    if (pad == null) return;
+    final updated = change(pad);
+    if (updated == null) return;
+    _pads[id] = updated.copyWith(updated: _clock());
+    _changed();
   }
 
   /// Adds or removes a bookmark.
@@ -267,7 +378,11 @@ class Annotations extends ChangeNotifier {
   void _save() {
     _dirty = false;
     if (_loadError != null) return;
-    final text = encodeAnnotations(_marks.values, labels: _labels.values);
+    final text = encodeAnnotations(
+      _marks.values,
+      labels: _labels.values,
+      pads: _pads.values,
+    );
     // Saves run one after another, newest last.
     _saving = _saving.then((_) => _store.write(text)).catchError((Object _) {});
   }
@@ -287,20 +402,24 @@ class Annotations extends ChangeNotifier {
 typedef AnnotationsFile = ({
   Map<VerseRef, VerseMark> marks,
   List<Label> labels,
+  List<StudyPad> pads,
 });
 
-/// Writes marks and labels as the annotations file.
+/// Writes marks, labels and study pads as the annotations file.
 String encodeAnnotations(
   Iterable<VerseMark> marks, {
   Iterable<Label> labels = const [],
+  Iterable<StudyPad> pads = const [],
 }) {
   final sorted = marks.toList()..sort((a, b) => a.ref.compareTo(b.ref));
   final sortedLabels = labels.toList()..sort((a, b) => a.id.compareTo(b.id));
+  final sortedPads = pads.toList()..sort((a, b) => a.id.compareTo(b.id));
   return const JsonEncoder.withIndent(' ').convert({
     'format': annotationsFormat,
     'version': annotationsVersion,
     'labels': [for (final l in sortedLabels) l.toJson()],
     'marks': [for (final m in sorted) m.toJson()],
+    'pads': [for (final p in sortedPads) p.toJson()],
   });
 }
 
@@ -339,6 +458,15 @@ AnnotationsFile readAnnotationsFile(String text) {
       labels[label.id] = label;
     }
   }
+  final pads = <String, StudyPad>{};
+  final savedPads = json['pads'];
+  if (savedPads is List<Object?>) {
+    for (final entry in savedPads) {
+      if (pads.length >= maxPadCount) break;
+      final pad = StudyPad.fromJson(entry);
+      if (pad != null) pads.putIfAbsent(pad.id, () => pad);
+    }
+  }
   final result = <VerseRef, VerseMark>{};
   for (final entry in marks) {
     var mark = VerseMark.fromJson(entry);
@@ -348,5 +476,9 @@ AnnotationsFile readAnnotationsFile(String text) {
     }
     if (!mark.isEmpty) result[mark.ref] = mark;
   }
-  return (marks: result, labels: labels.values.toList());
+  return (
+    marks: result,
+    labels: labels.values.toList(),
+    pads: pads.values.toList(),
+  );
 }

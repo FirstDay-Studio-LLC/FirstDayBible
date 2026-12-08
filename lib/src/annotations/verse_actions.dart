@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bible/reference.dart';
 import 'annotations.dart';
 import 'labels_page.dart';
+import 'study_pads_page.dart';
 import 'verse_mark.dart';
 
 /// The sheet shown when a verse is tapped: bookmark, highlight color,
@@ -113,6 +114,13 @@ class VerseActionsSheet extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                   onTap: () => _editNote(context, note),
+                ),
+                ListTile(
+                  key: const ValueKey('pad-add-verse'),
+                  leading: const Icon(Icons.post_add),
+                  title: const Text('Add to study pad'),
+                  onTap: () =>
+                      addVerseToPadWithDialog(context, annotations, ref),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
