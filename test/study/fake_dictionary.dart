@@ -19,3 +19,17 @@ const String fakeDictionary =
 Future<List<BibleDictionary>> fakeDictionaryLoader() async => [
   BibleDictionary.parse(fakeDictionary),
 ];
+
+/// A second made-up dictionary, for tests that need more than one.
+const String fakeSecondDictionary =
+    '#FDDICT1\tsecond\n'
+    '#title\tSecond Dictionary\n'
+    '#credit\tSecond Dictionary, also made up.\n'
+    'Bethel\tAnother test place.\n'
+    'Bethlehem\tTest town.\n';
+
+/// A [DictionaryLoader] that returns both fake dictionaries.
+Future<List<BibleDictionary>> fakeTwoDictionaryLoader() async => [
+  BibleDictionary.parse(fakeDictionary),
+  BibleDictionary.parse(fakeSecondDictionary),
+];
