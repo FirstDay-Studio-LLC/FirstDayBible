@@ -93,6 +93,7 @@ const Set<String> settingKeys = {
   SettingKeys.compareWith,
   SettingKeys.readAloudSpeed,
   SettingKeys.memoryVerses,
+  SettingKeys.planProgress,
 };
 
 /// Names of the saved values.
@@ -106,4 +107,5 @@ abstract final class SettingKeys {
   static const String compareWith = 'compare_translation';
   static const String readAloudSpeed = 'read_aloud_speed';
   static const String memoryVerses = 'memory_verses';
+  static const String planProgress = 'plan_progress';
 }
