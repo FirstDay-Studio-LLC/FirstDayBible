@@ -5,14 +5,14 @@
       "abbreviation": "BSB",
       "name": "Berean Standard Bible",
       "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
-      "sha256": "75ca91d5a5c69ca4cbdeabdb03ea1a458db20cf3966abe15d86df086acf7fbc4",
+      "sha256": "6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564",
       "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm"
     },
     {
       "abbreviation": "WEB",
       "name": "World English Bible",
       "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
-      "sha256": "a78b49d0faf717d128ff95ed89c237722197eaf70ba4f0c169d708795a43964d",
+      "sha256": "97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a",
       "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm"
     },
     {
@@ -26,7 +26,7 @@
       "abbreviation": "ASV",
       "name": "American Standard Version (1901)",
       "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
-      "sha256": "00b7b6c76cb1eb67b22ca51bd5ac13c2df526c13e1c38e78b862a7a2367f7071",
+      "sha256": "61922caa2ecb1c052314dfcc2ec57e49fe95dc9e5564e92c17d4ac2ac2a10f63",
       "licence": "Public domain. https://ebible.org/eng-asv/"
     }
   ]
