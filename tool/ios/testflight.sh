@@ -28,6 +28,8 @@ ARCHIVE="$WORK/Runner.xcarchive"
 APPPATH="$ARCHIVE/Products/Applications/Runner.app"
 trap 'rm -rf "$WORK"' EXIT
 
+# FLUTTER_BUILD_NAME is also passed to xcodebuild: Flutter turns "1.0" into "1.0.0", and the build must match the
+# store version exactly.
 # Flutter writes ios/Flutter/Generated.xcconfig (version, build number, release mode) and runs pod install.
 configure() {
   (cd "$ROOT" && flutter build ios --config-only --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD") \
@@ -45,7 +47,7 @@ if [ "${UNSIGNED:-0}" = 1 ]; then
   configure
   xcodebuild archive -workspace "$ROOT/ios/Runner.xcworkspace" -scheme Runner -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" FLUTTER_BUILD_NAME="$BUILD_NAME" \
     > "$OUTDIR/archive.log" 2>&1 || { grep -E "error:|\*\* ARCHIVE" "$OUTDIR/archive.log" | head -40 >&2; exit 1; }
   check_app
   echo "archived $NAME $BUILD_NAME ($BUILD) for iOS, unsigned (Release build check only; nothing uploaded)"
@@ -114,7 +116,7 @@ LINE='PRODUCT_BUNDLE_IDENTIFIER = app.firstdaystudio.bible;'
 perl -0pi -e "s/(\\t+)\Q$LINE\E/\$1$LINE\n\$1CODE_SIGN_STYLE = Manual;\n\$1DEVELOPMENT_TEAM = $TEAM;\n\$1PROVISIONING_PROFILE_SPECIFIER = \"$PUUID\";\n\$1\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";/g" "$PBX"
 xcodebuild archive -workspace "$ROOT/ios/Runner.xcworkspace" -scheme Runner -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
-  OTHER_CODE_SIGN_FLAGS="--keychain $KC" > "$OUTDIR/archive.log" 2>&1 \
+  OTHER_CODE_SIGN_FLAGS="--keychain $KC" FLUTTER_BUILD_NAME="$BUILD_NAME" > "$OUTDIR/archive.log" 2>&1 \
   || { grep -E "error:|\*\* ARCHIVE" "$OUTDIR/archive.log" | head -40 >&2; exit 1; }
 codesign --verify --deep --strict "$APPPATH"
 grep -q "Authority=Apple Distribution: .*($TEAM)" <<<"$(codesign -dvv "$APPPATH" 2>&1)" || { echo "not signed for distribution" >&2; exit 1; }
