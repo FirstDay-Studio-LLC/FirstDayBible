@@ -14,10 +14,13 @@ const String lexiconCredit =
 /// The Study section: look up a Greek or Hebrew word by Strong's number or
 /// by its English meaning.
 class StudyPage extends StatefulWidget {
-  const StudyPage({super.key, this.loader});
+  const StudyPage({super.key, this.loader, this.onFindVerses});
 
   /// Loads a lexicon; null uses the bundled files.
   final LexiconLoader? loader;
+
+  /// Lists the verses that use a word; null hides the button.
+  final FindVerses? onFindVerses;
 
   @override
   State<StudyPage> createState() => _StudyPageState();
@@ -112,13 +115,23 @@ class _StudyPageState extends State<StudyPage> {
           key: ValueKey('lexicon-${entry.key}'),
           title: Text('${entry.lemma}  ·  ${entry.transliteration}'),
           subtitle: Text('${entry.gloss}  ·  ${entry.key}'),
-          onTap: () =>
-              unawaited(openLexiconEntry(context, entry, lexicons: lexicons)),
+          onTap: () => unawaited(
+            openLexiconEntry(
+              context,
+              entry,
+              lexicons: lexicons,
+              onFindVerses: widget.onFindVerses,
+            ),
+          ),
         );
       },
     );
   }
 }
+
+/// Opens the list of verses that use the word with a Strong's number (such
+/// as `G0026` or `H0430G`).
+typedef FindVerses = void Function(BuildContext context, String strong);
 
 /// Finds entries for [query]: a Strong's number is looked up in its
 /// lexicon; anything else is searched by meaning in both lexicons.
@@ -140,9 +153,14 @@ Future<void> openLexiconEntry(
   BuildContext context,
   LexiconEntry entry, {
   required List<Lexicon> lexicons,
+  FindVerses? onFindVerses,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => LexiconEntryPage(entry: entry, lexicons: lexicons),
+    builder: (_) => LexiconEntryPage(
+      entry: entry,
+      lexicons: lexicons,
+      onFindVerses: onFindVerses,
+    ),
   ),
 );
 
@@ -155,9 +173,13 @@ class LexiconEntryPage extends StatelessWidget {
     super.key,
     required this.entry,
     required this.lexicons,
+    this.onFindVerses,
   });
 
   final LexiconEntry entry;
+
+  /// Lists the verses that use this word; null hides the button.
+  final FindVerses? onFindVerses;
 
   /// Used to open the numbers mentioned in the definition.
   final List<Lexicon> lexicons;
@@ -203,6 +225,18 @@ class LexiconEntryPage extends StatelessWidget {
             ["Strong's ${entry.key}", if (kind.isNotEmpty) kind].join('  ·  '),
             style: theme.textTheme.bodyMedium,
           ),
+          if (onFindVerses case final find?) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('find-verses'),
+                icon: const Icon(Icons.manage_search),
+                label: const Text('Find verses with this word'),
+                onPressed: () => find(context, entry.key),
+              ),
+            ),
+          ],
           const Divider(height: 32),
           SelectableText(entry.definition, style: theme.textTheme.bodyLarge),
           if (related.isNotEmpty) ...[
@@ -218,7 +252,12 @@ class LexiconEntryPage extends StatelessWidget {
                     key: ValueKey('related-${other.key}'),
                     label: Text('${other.key} ${other.gloss}'),
                     onPressed: () => unawaited(
-                      openLexiconEntry(context, other, lexicons: lexicons),
+                      openLexiconEntry(
+                        context,
+                        other,
+                        lexicons: lexicons,
+                        onFindVerses: onFindVerses,
+                      ),
                     ),
                   ),
               ],

@@ -196,4 +196,36 @@ void main() {
     expect(dark.colorScheme.brightness, Brightness.dark);
     expect(light.colorScheme.primary, isNot(dark.colorScheme.primary));
   });
+
+  testWidgets('a dictionary word lists its verses and opens one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(HomeSection.study.label),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('lexicon-query')),
+      'G2316',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lexicon-G2316')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('find-verses')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('strong-results')), findsOneWidget);
+    expect(find.text('John 3:16'), findsOneWidget);
+
+    await tester.tap(find.text('John 3:16'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderPage), findsOneWidget);
+    expect(find.text('John 3'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+  });
 }

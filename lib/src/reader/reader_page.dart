@@ -16,6 +16,7 @@ import '../bible/reference.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import '../share/share_page.dart';
+import '../study/interlinear.dart' show InterlinearLoader;
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
 import 'passage_picker.dart';
@@ -33,7 +34,12 @@ class ReaderPage extends StatelessWidget {
     required this.readAloud,
     this.onMemorize,
     this.onOriginal,
+    this.interlinearLoader,
   });
+
+  /// Loads the interlinears for a search by Strong's number; null uses the
+  /// bundled files.
+  final InterlinearLoader? interlinearLoader;
 
   final ReaderController controller;
 
@@ -67,6 +73,7 @@ class ReaderPage extends StatelessWidget {
           bible: bible,
           currentBook: controller.book,
           onOpen: controller.openPassage,
+          interlinearLoader: interlinearLoader,
         ),
       ),
     );

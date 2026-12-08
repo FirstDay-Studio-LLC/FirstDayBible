@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../reader/fake_bible.dart';
+import '../study/fake_interlinear.dart';
+import '../study/fake_lexicon.dart';
 
 void main() {
   Future<void> openSearch(WidgetTester tester) async {
@@ -13,6 +15,8 @@ void main() {
       FirstDayBibleApp(
         store: MemorySettingsStore(),
         bibleLoader: FakeBibleLoader().call,
+        interlinearLoader: fakeInterlinearLoader,
+        lexiconLoader: fakeLexiconLoader,
       ),
     );
     await tester.pumpAndSettle();
@@ -56,5 +60,54 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('search-go')));
     await tester.pumpAndSettle();
     expect(find.text('No verses found.'), findsOneWidget);
+  });
+
+  testWidgets("a Strong's number finds the verses that use the word", (
+    tester,
+  ) async {
+    await openSearch(tester);
+    expect(find.textContaining("Strong's number"), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('search-field')), 'g2316');
+    await tester.tap(find.byKey(const ValueKey('search-go')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        "Strong's G2316: used 1 times in 1 verse of the Greek New Testament.",
+      ),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        "Strong's G2316: used once in 1 verse of the Greek New "
+        'Testament.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('John 3:16'), findsOneWidget);
+    expect(find.text('θεὸς (theos) God-test'), findsOneWidget);
+    expect(find.text('John three sixteen.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('scope-oldTestament')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('is not used here'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('scope-wholeBible')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('John 3:16'));
+    await tester.pumpAndSettle();
+    expect(find.text('John 3'), findsOneWidget);
+    expect(find.textContaining('John three sixteen.'), findsOneWidget);
+  });
+
+  testWidgets('a Hebrew number searches the Old Testament', (tester) async {
+    await openSearch(tester);
+    await tester.enterText(find.byKey(const ValueKey('search-field')), 'H430');
+    await tester.tap(find.byKey(const ValueKey('search-go')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hebrew Old Testament'), findsOneWidget);
+    expect(find.text('Genesis 1:1'), findsOneWidget);
+    expect(find.textContaining('alpha one.'), findsOneWidget);
   });
 }
