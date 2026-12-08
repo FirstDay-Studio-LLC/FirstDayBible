@@ -316,7 +316,8 @@ class _PassageRow extends StatelessWidget {
   final PlanProgressStore store;
   final void Function(Passage passage) onOpen;
 
-  /// Summaries and quizzes for this passage; none hides the guide button.
+  /// Study guides (summary, quiz, map, timeline) for this passage; none
+  /// hides the guide button.
   final List<ChapterGuide> guides;
 
   @override
@@ -346,7 +347,7 @@ class _PassageRow extends StatelessWidget {
               children: [
                 IconButton(
                   key: ValueKey('guide-${plan.id}-$day-$index'),
-                  tooltip: 'Summary and quiz',
+                  tooltip: 'Study guide',
                   icon: const Icon(Icons.quiz_outlined),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(

@@ -38,3 +38,30 @@ String fakeGuidePackJson({bool reviewed = true, String id = 'test-guides'}) =>
         },
       },
     });
+
+/// A made-up pack with map places and timeline events. Names, places and
+/// years are test values, not content.
+String fakeMapGuidePackJson() => jsonEncode({
+  'format': 'fdguide1',
+  'id': 'test-maps',
+  'title': 'Test maps',
+  'reviewed': true,
+  'chapters': {
+    'GEN.12': {
+      'places': [
+        {'name': 'Place A', 'lat': 31.5, 'lon': 35.0, 'verse': 6},
+        {'name': 'Place B', 'lat': 32.0, 'lon': 35.5},
+      ],
+      'events': [
+        {'title': 'Event late', 'year': 30, 'circa': false},
+        {'title': 'Event early', 'year': -1500, 'text': 'Test note.'},
+      ],
+    },
+    'GEN.13': {
+      'events': [
+        {'title': 'Event early', 'year': -1500},
+        {'title': 'Event middle', 'year': -500},
+      ],
+    },
+  },
+});

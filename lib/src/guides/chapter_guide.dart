@@ -23,6 +23,19 @@ const int maxQuizLineLength = 400;
 /// Most questions for one chapter.
 const int maxQuizQuestions = 20;
 
+/// Most map places for one chapter.
+const int maxGuidePlaces = 60;
+
+/// Most timeline events for one chapter.
+const int maxGuideEvents = 20;
+
+/// Longest place name or event title, in characters.
+const int maxGuideNameLength = 120;
+
+/// Earliest and latest timeline years accepted (negative years are BC).
+const int minTimelineYear = -4100;
+const int maxTimelineYear = 200;
+
 /// Whether guide packs that have not been reviewed may be shown.
 ///
 /// Summaries and quizzes are written for the app and must be reviewed by a
@@ -72,19 +85,91 @@ class QuizQuestion {
   final String? explanation;
 }
 
-/// A summary and quiz for one chapter.
+/// A place named in a chapter, for the map.
+class GuidePlace {
+  GuidePlace({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    this.verse,
+  }) {
+    if (!latitude.isFinite || latitude < -90 || latitude > 90) {
+      throw ArgumentError.value(latitude, 'latitude');
+    }
+    if (!longitude.isFinite || longitude < -180 || longitude > 180) {
+      throw ArgumentError.value(longitude, 'longitude');
+    }
+  }
+
+  final String name;
+
+  /// Degrees north (negative is south).
+  final double latitude;
+
+  /// Degrees east (negative is west).
+  final double longitude;
+
+  /// The first verse of the chapter that names the place, if known.
+  final int? verse;
+}
+
+/// An event in a chapter, for the timeline.
+class GuideEvent {
+  GuideEvent({
+    required this.title,
+    required this.year,
+    this.circa = true,
+    this.text,
+  }) {
+    if (year == 0 || year < minTimelineYear || year > maxTimelineYear) {
+      throw ArgumentError.value(year, 'year');
+    }
+  }
+
+  final String title;
+
+  /// The year, negative for BC (there is no year 0).
+  final int year;
+
+  /// Whether [year] is approximate, as most dates before the kings are.
+  final bool circa;
+
+  /// A short explanation, such as which dating it follows.
+  final String? text;
+
+  /// Such as `c. 1446 BC` or `AD 30`.
+  String get yearLabel => formatTimelineYear(year, circa: circa);
+}
+
+/// Formats a timeline year: `c. 1446 BC`, `AD 30`.
+String formatTimelineYear(int year, {bool circa = false}) {
+  final label = year < 0 ? '${-year} BC' : 'AD $year';
+  return circa ? 'c. $label' : label;
+}
+
+/// A summary, quiz, map places and timeline events for one chapter.
 class ChapterGuide {
   ChapterGuide({
     required this.book,
     required this.chapter,
     this.summary,
     List<QuizQuestion> quiz = const [],
-  }) : quiz = List.unmodifiable(quiz);
+    List<GuidePlace> places = const [],
+    List<GuideEvent> events = const [],
+  }) : quiz = List.unmodifiable(quiz),
+       places = List.unmodifiable(places),
+       events = List.unmodifiable(events);
 
   final BibleBook book;
   final int chapter;
   final String? summary;
   final List<QuizQuestion> quiz;
+
+  /// Places named in the chapter, shown on a map.
+  final List<GuidePlace> places;
+
+  /// Events in the chapter, shown on a timeline.
+  final List<GuideEvent> events;
 
   /// Key such as `GEN.1`.
   String get key => '${book.code}.$chapter';
@@ -109,13 +194,21 @@ class ChapterGuide {
 ///       "quiz": [
 ///         {"q": "...", "choices": ["...", "..."], "answer": 0,
 ///          "explain": "..."}
+///       ],
+///       "places": [
+///         {"name": "Bethlehem", "lat": 31.705, "lon": 35.2, "verse": 1}
+///       ],
+///       "events": [
+///         {"title": "...", "year": -5, "circa": true, "text": "..."}
 ///       ]
 ///     }
 ///   }
 /// }
 /// ```
 ///
-/// `reviewed` must be true for a pack to be shown in released builds.
+/// Every part of a chapter is optional, but a chapter needs at least one.
+/// Years are negative for BC. `reviewed` must be true for a pack to be shown
+/// in released builds.
 class GuidePack {
   GuidePack({
     required this.id,
@@ -203,7 +296,21 @@ class GuidePack {
     final quiz = [
       for (final (i, q) in rawQuiz.indexed) _parseQuestion('$key quiz $i', q),
     ];
-    if (summary == null && quiz.isEmpty) {
+    final rawPlaces = value['places'] ?? const <Object?>[];
+    if (rawPlaces is! List<Object?> || rawPlaces.length > maxGuidePlaces) {
+      throw GuidePackFormatException('$key: bad places');
+    }
+    final places = [
+      for (final (i, p) in rawPlaces.indexed) _parsePlace('$key place $i', p),
+    ];
+    final rawEvents = value['events'] ?? const <Object?>[];
+    if (rawEvents is! List<Object?> || rawEvents.length > maxGuideEvents) {
+      throw GuidePackFormatException('$key: bad events');
+    }
+    final events = [
+      for (final (i, e) in rawEvents.indexed) _parseEvent('$key event $i', e),
+    ];
+    if (summary == null && quiz.isEmpty && places.isEmpty && events.isEmpty) {
       throw GuidePackFormatException('$key: empty');
     }
     return ChapterGuide(
@@ -211,6 +318,56 @@ class GuidePack {
       chapter: chapter,
       summary: summary,
       quiz: quiz,
+      places: places,
+      events: events,
+    );
+  }
+
+  static GuidePlace _parsePlace(String where, Object? value) {
+    if (value is! Map<String, Object?>) {
+      throw GuidePackFormatException('$where: not an object');
+    }
+    final name = _text(value['name'], maxGuideNameLength, where);
+    final lat = value['lat'];
+    final lon = value['lon'];
+    if (lat is! num || !lat.isFinite || lat < -90 || lat > 90) {
+      throw GuidePackFormatException('$where: bad lat');
+    }
+    if (lon is! num || !lon.isFinite || lon < -180 || lon > 180) {
+      throw GuidePackFormatException('$where: bad lon');
+    }
+    final verse = value['verse'];
+    if (verse != null && (verse is! int || verse < 1 || verse > 200)) {
+      throw GuidePackFormatException('$where: bad verse');
+    }
+    return GuidePlace(
+      name: name,
+      latitude: lat.toDouble(),
+      longitude: lon.toDouble(),
+      verse: verse as int?,
+    );
+  }
+
+  static GuideEvent _parseEvent(String where, Object? value) {
+    if (value is! Map<String, Object?>) {
+      throw GuidePackFormatException('$where: not an object');
+    }
+    final title = _text(value['title'], maxGuideNameLength, where);
+    final year = value['year'];
+    if (year is! int ||
+        year == 0 ||
+        year < minTimelineYear ||
+        year > maxTimelineYear) {
+      throw GuidePackFormatException('$where: bad year');
+    }
+    final circa = value['circa'] ?? true;
+    if (circa is! bool) throw GuidePackFormatException('$where: bad circa');
+    final rawText = value['text'];
+    return GuideEvent(
+      title: title,
+      year: year,
+      circa: circa,
+      text: rawText == null ? null : _text(rawText, maxGuideTextLength, where),
     );
   }
 
