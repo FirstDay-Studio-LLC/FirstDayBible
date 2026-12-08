@@ -95,6 +95,9 @@ const Set<String> settingKeys = {
   SettingKeys.memoryVerses,
   SettingKeys.planProgress,
   SettingKeys.dailyReminder,
+  SettingKeys.recentBibles,
+  SettingKeys.history,
+  SettingKeys.pickVerse,
 };
 
 /// Names of the saved values.
@@ -110,4 +113,7 @@ abstract final class SettingKeys {
   static const String memoryVerses = 'memory_verses';
   static const String planProgress = 'plan_progress';
   static const String dailyReminder = 'daily_reminder';
+  static const String recentBibles = 'recent_bibles';
+  static const String history = 'history';
+  static const String pickVerse = 'pick_verse';
 }

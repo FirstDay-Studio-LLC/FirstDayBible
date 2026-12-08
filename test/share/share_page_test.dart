@@ -129,7 +129,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share-verse')));
     await tester.pumpAndSettle();
     expect(find.byType(SharePreviewPage), findsOneWidget);
-    expect(find.text('Genesis 1:2 · BSB'), findsOneWidget);
+    expect(find.text('Genesis 1:2 · KJV'), findsOneWidget);
     expect(find.text('Beta two. Gamma two.'), findsOneWidget);
   });
 

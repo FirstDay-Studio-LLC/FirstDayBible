@@ -77,7 +77,7 @@ void main() {
     // The list under More shows it with its progress.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('memory-tile')));
     await tester.pumpAndSettle();
@@ -103,7 +103,7 @@ void main() {
 
   testWidgets('empty memory list explains how to add verses', (tester) async {
     await start(tester);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('memory-tile')));
     await tester.pumpAndSettle();

@@ -1,0 +1,156 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'package:material_ui/material_ui.dart';
+
+/// The side menu opened from the reader's top-left button: every part of
+/// the app in one list, with settings at the bottom.
+class AppMenu extends StatelessWidget {
+  const AppMenu({
+    super.key,
+    required this.onChooseBible,
+    required this.onFind,
+    required this.onReadAloud,
+    required this.onBookmarks,
+    required this.onStudyPads,
+    required this.onMemoryVerses,
+    required this.onDailyReading,
+    required this.onStudyTools,
+    required this.onHistory,
+    required this.onSettings,
+  });
+
+  final VoidCallback onChooseBible;
+  final VoidCallback onFind;
+  final VoidCallback onReadAloud;
+  final VoidCallback onBookmarks;
+  final VoidCallback onStudyPads;
+  final VoidCallback onMemoryVerses;
+  final VoidCallback onDailyReading;
+  final VoidCallback onStudyTools;
+  final VoidCallback onHistory;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget item(String key, IconData icon, String label, VoidCallback onTap) =>
+        ListTile(
+          key: ValueKey(key),
+          leading: Icon(icon),
+          title: Text(label),
+          onTap: onTap,
+        );
+    return Drawer(
+      key: const ValueKey('app-menu'),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/brand/app-icon.png',
+                      width: 56,
+                      height: 56,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) =>
+                          const SizedBox(width: 56, height: 56),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      'FirstDay Bible',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    item(
+                      'menu-bible',
+                      Icons.library_books_outlined,
+                      'Choose Bible',
+                      onChooseBible,
+                    ),
+                    item('menu-find', Icons.search, 'Find', onFind),
+                    item(
+                      'menu-read-aloud',
+                      Icons.headphones_outlined,
+                      'Read Aloud',
+                      onReadAloud,
+                    ),
+                    item(
+                      'marks-tile',
+                      Icons.bookmark,
+                      'Bookmarks',
+                      onBookmarks,
+                    ),
+                    item('pads-tile', Icons.notes, 'Study Pads', onStudyPads),
+                    item(
+                      'memory-tile',
+                      Icons.psychology_outlined,
+                      'Memory Verses',
+                      onMemoryVerses,
+                    ),
+                    item(
+                      'menu-today',
+                      Icons.event_note_outlined,
+                      'Daily Reading',
+                      onDailyReading,
+                    ),
+                    item(
+                      'menu-study',
+                      Icons.local_library_outlined,
+                      'Study Tools',
+                      onStudyTools,
+                    ),
+                    item('menu-history', Icons.history, 'History', onHistory),
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 16, 4),
+                      child: Text(
+                        'Manage',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    item(
+                      'settings-tile',
+                      Icons.settings_outlined,
+                      'Settings',
+                      onSettings,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'Free and offline',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

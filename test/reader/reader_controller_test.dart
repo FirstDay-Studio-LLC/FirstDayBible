@@ -58,12 +58,12 @@ void main() {
     final loader = FakeBibleLoader();
     final c = ReaderController(loader: loader.call);
     c
-      ..setTranslation(BundledBible.kjv)
       ..setTranslation(BundledBible.bsb)
-      ..setTranslation(BundledBible.kjv);
+      ..setTranslation(BundledBible.kjv)
+      ..setTranslation(BundledBible.bsb);
     await pumpEventQueue();
-    expect(loader.calls, [BundledBible.bsb, BundledBible.kjv]);
-    expect(c.text!.abbreviation, 'KJV');
+    expect(loader.calls, [BundledBible.kjv, BundledBible.bsb]);
+    expect(c.text!.abbreviation, 'BSB');
   });
 
   test('a failed load reports an error and can be retried', () async {
@@ -88,13 +88,13 @@ void main() {
   test('split view loads a second translation and can be turned off', () async {
     final loader = FakeBibleLoader();
     final c = ReaderController(loader: loader.call)
-      ..setCompareWith(BundledBible.kjv);
-    expect(c.compareWith, BundledBible.kjv);
+      ..setCompareWith(BundledBible.bsb);
+    expect(c.compareWith, BundledBible.bsb);
     expect(c.compareText, isNull);
     await pumpEventQueue();
-    expect(c.compareText!.abbreviation, 'KJV');
+    expect(c.compareText!.abbreviation, 'BSB');
     expect(c.compareItems.whereType<Verse>(), hasLength(2));
-    expect(loader.calls, [BundledBible.bsb, BundledBible.kjv]);
+    expect(loader.calls, [BundledBible.kjv, BundledBible.bsb]);
 
     c.setCompareWith(null);
     expect(c.compareWith, isNull);
@@ -104,8 +104,8 @@ void main() {
 
   test('comparing with the main translation turns split view off', () {
     final c = ReaderController(loader: FakeBibleLoader().call)
-      ..setCompareWith(BundledBible.kjv)
-      ..setCompareWith(BundledBible.bsb);
+      ..setCompareWith(BundledBible.bsb)
+      ..setCompareWith(BundledBible.kjv);
     expect(c.compareWith, isNull);
 
     final same = ReaderController(
@@ -121,10 +121,10 @@ void main() {
       compareWith: BundledBible.web,
     )..setTranslation(BundledBible.web);
     expect(c.translation, BundledBible.web);
-    expect(c.compareWith, BundledBible.bsb);
+    expect(c.compareWith, BundledBible.kjv);
     await pumpEventQueue();
     expect(c.text!.abbreviation, 'WEB');
-    expect(c.compareText!.abbreviation, 'BSB');
+    expect(c.compareText!.abbreviation, 'KJV');
   });
 
   test('a failed compare load reports an error and can be retried', () async {

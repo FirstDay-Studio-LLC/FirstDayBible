@@ -90,7 +90,7 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('marks-tile')));
     await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
 
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('marks-tile')));
     await tester.pumpAndSettle();
@@ -146,7 +146,7 @@ void main() {
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('marks-tile')));
     await tester.pumpAndSettle();
