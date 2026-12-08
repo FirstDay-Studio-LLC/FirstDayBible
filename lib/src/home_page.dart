@@ -12,6 +12,7 @@ import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
+import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
@@ -42,6 +43,7 @@ class HomePage extends StatefulWidget {
     required this.settings,
     required this.annotations,
     required this.memory,
+    required this.plans,
     this.bibleLoader,
     this.planLoader,
     this.speaker,
@@ -55,6 +57,9 @@ class HomePage extends StatefulWidget {
 
   /// Verses being learned by heart.
   final MemoryVerses memory;
+
+  /// The reading plans being followed.
+  final PlanProgressStore plans;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -182,7 +187,8 @@ class _HomePageState extends State<HomePage> {
           openPads: _openPads,
           openMemory: _openMemoryVerses,
         ),
-        HomeSection.today => PlansPage(
+        HomeSection.today => TodayPage(
+          progress: widget.plans,
           loader: widget.planLoader,
           onOpen: (passage) {
             _reader.openPassage(passage);
