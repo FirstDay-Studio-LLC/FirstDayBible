@@ -82,6 +82,22 @@ void main() {
       expect(place.translation, BundledBible.kjv);
       expect(place.book.code, 'JHN');
       expect(place.chapter, 3);
+      expect(place.compareWith, isNull);
+    });
+
+    test('saves and loads the split view translation', () async {
+      final store = MemorySettingsStore();
+      final saved = ReadingPlace(
+        BundledBible.bsb,
+        bookByCode('PSA')!,
+        23,
+        compareWith: BundledBible.kjv,
+      );
+      await saved.save(store);
+      expect(ReadingPlace.load(store), saved);
+
+      await ReadingPlace(BundledBible.bsb, bookByCode('PSA')!, 23).save(store);
+      expect(ReadingPlace.load(store)!.compareWith, isNull);
     });
 
     test('ignores broken values', () {
@@ -94,11 +110,22 @@ void main() {
           SettingKeys.book: 'JUD',
           SettingKeys.chapter: 9,
           SettingKeys.translation: 'nope',
+          SettingKeys.compareWith: 'nope',
         }),
       )!;
       expect(place.book.code, 'JUD');
       expect(place.chapter, 1);
       expect(place.translation, defaultBible);
+      expect(place.compareWith, isNull);
+
+      final same = ReadingPlace.load(
+        MemorySettingsStore({
+          SettingKeys.book: 'JUD',
+          SettingKeys.translation: 'KJV',
+          SettingKeys.compareWith: 'KJV',
+        }),
+      )!;
+      expect(same.compareWith, isNull);
     });
   });
 }

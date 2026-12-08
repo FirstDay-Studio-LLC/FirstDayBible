@@ -90,6 +90,7 @@ const Set<String> settingKeys = {
   SettingKeys.translation,
   SettingKeys.book,
   SettingKeys.chapter,
+  SettingKeys.compareWith,
 };
 
 /// Names of the saved values.
@@ -100,4 +101,5 @@ abstract final class SettingKeys {
   static const String translation = 'last_translation';
   static const String book = 'last_book';
   static const String chapter = 'last_chapter';
+  static const String compareWith = 'compare_translation';
 }

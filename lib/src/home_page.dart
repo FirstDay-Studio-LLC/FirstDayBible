@@ -63,6 +63,7 @@ class _HomePageState extends State<HomePage> {
       translation: place?.translation ?? defaultBible,
       book: place?.book,
       chapter: place?.chapter ?? 1,
+      compareWith: place?.compareWith,
     )..addListener(_savePlace);
   }
 
@@ -71,14 +72,9 @@ class _HomePageState extends State<HomePage> {
       _reader.translation,
       _reader.book,
       _reader.chapter,
+      compareWith: _reader.compareWith,
     );
-    final saved = _savedPlace;
-    if (saved != null &&
-        saved.translation == place.translation &&
-        saved.book == place.book &&
-        saved.chapter == place.chapter) {
-      return;
-    }
+    if (place == _savedPlace) return;
     _savedPlace = place;
     unawaited(place.save(widget.store));
   }
