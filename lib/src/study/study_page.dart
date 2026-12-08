@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'dictionary.dart';
+import 'dictionary_page.dart';
 import 'lexicon.dart';
 
 /// Credit shown wherever lexicon data is shown (CC BY 4.0 asks for it).
@@ -14,10 +16,22 @@ const String lexiconCredit =
 /// The Study section: look up a Greek or Hebrew word by Strong's number or
 /// by its English meaning.
 class StudyPage extends StatefulWidget {
-  const StudyPage({super.key, this.loader, this.onFindVerses});
+  const StudyPage({
+    super.key,
+    this.loader,
+    this.onFindVerses,
+    this.dictionaryLoader,
+    this.onOpenPassage,
+  });
 
   /// Loads a lexicon; null uses the bundled files.
   final LexiconLoader? loader;
+
+  /// Loads the Bible dictionaries; null uses the bundled files.
+  final DictionaryLoader? dictionaryLoader;
+
+  /// Opens a Bible reference from the dictionary in the reader.
+  final OpenPassage? onOpenPassage;
 
   /// Lists the verses that use a word; null hides the button.
   final FindVerses? onFindVerses;
@@ -36,6 +50,16 @@ class _StudyPageState extends State<StudyPage> {
     return Future.wait([for (final l in LexiconLanguage.values) load(l)]);
   }
 
+  Future<void> _openDictionary(BuildContext context) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DictionaryPage(
+            loader: widget.dictionaryLoader,
+            onOpenPassage: widget.onOpenPassage,
+          ),
+        ),
+      );
+
   @override
   void dispose() {
     _query.dispose();
@@ -45,7 +69,17 @@ class _StudyPageState extends State<StudyPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Study')),
+      appBar: AppBar(
+        title: const Text('Study'),
+        actions: [
+          IconButton(
+            key: const ValueKey('open-dictionary'),
+            tooltip: 'Bible dictionary',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: () => unawaited(_openDictionary(context)),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<Lexicon>>(
         future: _lexicons,
         builder: (context, snapshot) {
@@ -94,13 +128,24 @@ class _StudyPageState extends State<StudyPage> {
   Widget _results(BuildContext context, List<Lexicon> lexicons) {
     final query = _text.trim();
     if (query.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text(
-          "Type a Strong's number or an English word to find the Greek or "
-          'Hebrew word behind it.\n\n$lexiconCredit',
-          textAlign: TextAlign.center,
-        ),
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const Text(
+            "Type a Strong's number or an English word to find the Greek or "
+            'Hebrew word behind it.\n\n$lexiconCredit',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: OutlinedButton.icon(
+              key: const ValueKey('dictionary-button'),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: const Text('Bible dictionary'),
+              onPressed: () => unawaited(_openDictionary(context)),
+            ),
+          ),
+        ],
       );
     }
     final results = findLexiconEntries(lexicons, query);

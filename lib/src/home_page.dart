@@ -23,6 +23,7 @@ import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
 import 'study/cross_references.dart' show CrossReferenceLoader;
+import 'study/dictionary.dart' show DictionaryLoader;
 import 'study/interlinear.dart';
 import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
@@ -57,6 +58,7 @@ class HomePage extends StatefulWidget {
     this.lexiconLoader,
     this.interlinearLoader,
     this.crossReferenceLoader,
+    this.dictionaryLoader,
     this.speaker,
   });
 
@@ -96,6 +98,9 @@ class HomePage extends StatefulWidget {
 
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
+
+  /// Loads the Bible dictionaries; null uses the bundled files.
+  final DictionaryLoader? dictionaryLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -267,6 +272,12 @@ class _HomePageState extends State<HomePage> {
         HomeSection.study => StudyPage(
           loader: widget.lexiconLoader,
           onFindVerses: _findVerses,
+          dictionaryLoader: widget.dictionaryLoader,
+          onOpenPassage: (context, passage) {
+            _reader.openPassage(passage);
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            setState(() => _section = HomeSection.read);
+          },
         ),
       },
       bottomNavigationBar: NavigationBar(

@@ -1,0 +1,13 @@
+{
+  "comment": "Public-domain Bible dictionaries. Each download is checked against its SHA-256 before use. The URL is pinned to a commit, so the file cannot change under us.",
+  "dictionaries": [
+    {
+      "id": "easton",
+      "title": "Easton's Bible Dictionary (1897)",
+      "url": "https://raw.githubusercontent.com/neuu-org/bible-dictionary-dataset/b8e82aa7ca847f4d97fb432cd965e398a111333c/data/00_raw/ccel/xml/easton_ebd2.xml",
+      "sha256": "10e3f432e38ee8197c30a613576dc363af3f29fa4aa90ebd0782533df906e5f1",
+      "licence": "Public domain (M. G. Easton, 1897; the CCEL edition is marked Public Domain).",
+      "credit": "Easton's Bible Dictionary by M. G. Easton (1897), public domain. Text from the Christian Classics Ethereal Library (ccel.org) edition."
+    }
+  ]
+}
