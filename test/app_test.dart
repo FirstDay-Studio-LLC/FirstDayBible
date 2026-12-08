@@ -8,11 +8,13 @@ import 'package:firstday_bible/src/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'plans/fake_plans.dart';
 import 'reader/fake_bible.dart';
 
 Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
   store: store ?? MemorySettingsStore(),
   bibleLoader: FakeBibleLoader().call,
+  planLoader: fakePlanLoader,
 );
 
 void main() {
@@ -33,7 +35,17 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    for (final section in [HomeSection.today, HomeSection.study]) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(HomeSection.today.label),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Reading plans'), findsOneWidget);
+    expect(find.text('Test plan'), findsOneWidget);
+
+    for (final section in [HomeSection.study]) {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),

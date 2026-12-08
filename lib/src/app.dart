@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'annotations/annotations.dart';
 import 'home_page.dart';
 import 'memorize/memory_verses.dart';
+import 'plans/plans_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'settings/app_settings.dart';
@@ -24,6 +25,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.store,
     this.annotationStore,
     this.bibleLoader,
+    this.planLoader,
     this.speaker,
   });
 
@@ -40,6 +42,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// Loads Bible text; null uses the bundled files.
   final BibleLoader? bibleLoader;
+
+  /// Loads the reading plans; null uses the bundled plans.
+  final PlanLoader? planLoader;
 
   @override
   State<FirstDayBibleApp> createState() => _FirstDayBibleAppState();
@@ -89,6 +94,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           annotations: _annotations,
           memory: _memory,
           bibleLoader: widget.bibleLoader,
+          planLoader: widget.planLoader,
           speaker: widget.speaker,
         ),
       ),

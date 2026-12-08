@@ -1,0 +1,32 @@
+#FDPLAN1	gospels-30	The Gospels in 30 days
+#description	Matthew, Mark, Luke and John in 30 days, with days balanced by length.
+D	MAT.1-5
+D	MAT.6-8
+D	MAT.9-12
+D	MAT.13-14
+D	MAT.15-18
+D	MAT.19-21
+D	MAT.22-24
+D	MAT.25-26
+D	MAT.27-28 MRK.1-2
+D	MRK.3-5
+D	MRK.6-8
+D	MRK.9-11
+D	MRK.12-14
+D	MRK.15-16
+D	LUK.1-3
+D	LUK.4-6
+D	LUK.7-8
+D	LUK.9-10
+D	LUK.11-12
+D	LUK.13-16
+D	LUK.17-19
+D	LUK.20-22
+D	LUK.23-24
+D	JHN.1-4
+D	JHN.5-6
+D	JHN.7-8
+D	JHN.9-11
+D	JHN.12-14
+D	JHN.15-18
+D	JHN.19-21

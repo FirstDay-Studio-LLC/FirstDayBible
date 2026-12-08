@@ -12,6 +12,7 @@ import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
+import 'plans/plans_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
@@ -42,6 +43,7 @@ class HomePage extends StatefulWidget {
     required this.annotations,
     required this.memory,
     this.bibleLoader,
+    this.planLoader,
     this.speaker,
   });
 
@@ -63,6 +65,9 @@ class HomePage extends StatefulWidget {
   /// Loads Bible text. Tests pass a small fake; the app uses the bundled
   /// files.
   final BibleLoader? bibleLoader;
+
+  /// Loads the reading plans; null uses the bundled plans.
+  final PlanLoader? planLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -176,6 +181,13 @@ class _HomePageState extends State<HomePage> {
           openMarks: _openMarks,
           openPads: _openPads,
           openMemory: _openMemoryVerses,
+        ),
+        HomeSection.today => PlansPage(
+          loader: widget.planLoader,
+          onOpen: (passage) {
+            _reader.openPassage(passage);
+            setState(() => _section = HomeSection.read);
+          },
         ),
         _ => Scaffold(
           appBar: AppBar(title: Text(_section.label)),
