@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
-import 'app.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
 import 'memorize/memorize_page.dart';
@@ -21,6 +20,8 @@ import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
+import 'study/lexicon.dart';
+import 'study/study_page.dart';
 
 /// The top-level destinations of the app.
 enum HomeSection {
@@ -48,6 +49,7 @@ class HomePage extends StatefulWidget {
     required this.reminder,
     this.bibleLoader,
     this.planLoader,
+    this.lexiconLoader,
     this.speaker,
   });
 
@@ -78,6 +80,9 @@ class HomePage extends StatefulWidget {
 
   /// Loads the reading plans; null uses the bundled plans.
   final PlanLoader? planLoader;
+
+  /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
+  final LexiconLoader? lexiconLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -201,10 +206,7 @@ class _HomePageState extends State<HomePage> {
             setState(() => _section = HomeSection.read);
           },
         ),
-        _ => Scaffold(
-          appBar: AppBar(title: Text(_section.label)),
-          body: _ComingSoon(section: _section),
-        ),
+        HomeSection.study => StudyPage(loader: widget.lexiconLoader),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _section.index,
@@ -218,36 +220,6 @@ class _HomePageState extends State<HomePage> {
               label: section.label,
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon({required this.section});
-
-  final HomeSection section;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(section.selectedIcon, size: 48),
-            const SizedBox(height: 16),
-            Text(appTitle, style: textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              '${section.label} is coming soon.',
-              style: textTheme.bodyLarge,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }

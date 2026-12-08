@@ -1,0 +1,47 @@
+name: Lexicon data
+
+# Rebuilds the bundled Greek and Hebrew lexicons (STEPBible Data, CC BY 4.0)
+# from their pinned, checksummed sources and checks that the committed files
+# in assets/lexicon match. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_lexicon.dart'
+      - 'tool/lexicon_sources.json'
+      - 'lib/src/study/lexicon_format.dart'
+      - 'assets/lexicon/**'
+      - '.github/workflows/lexicon-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lexicon-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-lexicon:
+    name: Rebuild and check lexicon data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build lexicon data
+        run: dart run tool/build_lexicon.dart
+      - name: Committed files match the rebuild
+        run: |
+          git add --intent-to-add assets/lexicon
+          git diff --exit-code --stat -- assets/lexicon

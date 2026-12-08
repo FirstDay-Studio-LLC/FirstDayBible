@@ -10,11 +10,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'plans/fake_plans.dart';
 import 'reader/fake_bible.dart';
+import 'study/fake_lexicon.dart';
 
 Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
   store: store ?? MemorySettingsStore(),
   bibleLoader: FakeBibleLoader().call,
   planLoader: fakePlanLoader,
+  lexiconLoader: fakeLexiconLoader,
 );
 
 void main() {
@@ -45,16 +47,14 @@ void main() {
     expect(find.text('Reading plans'), findsOneWidget);
     expect(find.text('Test plan'), findsOneWidget);
 
-    for (final section in [HomeSection.study]) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(section.label),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('${section.label} is coming soon.'), findsOneWidget);
-    }
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(HomeSection.study.label),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Greek and Hebrew words'), findsOneWidget);
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 1'), findsOneWidget);

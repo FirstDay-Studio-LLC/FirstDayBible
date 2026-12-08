@@ -14,6 +14,7 @@ import 'reader/reader_controller.dart';
 import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_store.dart';
+import 'study/lexicon.dart';
 import 'theme.dart';
 
 /// The app's name as shown to people.
@@ -28,6 +29,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.annotationStore,
     this.bibleLoader,
     this.planLoader,
+    this.lexiconLoader,
     this.speaker,
     this.reminderScheduler,
   });
@@ -51,6 +53,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// Loads the reading plans; null uses the bundled plans.
   final PlanLoader? planLoader;
+
+  /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
+  final LexiconLoader? lexiconLoader;
 
   @override
   State<FirstDayBibleApp> createState() => _FirstDayBibleAppState();
@@ -111,6 +116,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           reminder: _reminder,
           bibleLoader: widget.bibleLoader,
           planLoader: widget.planLoader,
+          lexiconLoader: widget.lexiconLoader,
           speaker: widget.speaker,
         ),
       ),

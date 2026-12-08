@@ -31,3 +31,4 @@ flutter:
   assets:
     - assets/bibles/
     - assets/plans/
+    - assets/lexicon/

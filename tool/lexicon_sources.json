@@ -1,0 +1,19 @@
+{
+  "comment": "Greek and Hebrew lexicons from STEPBible Data (CC BY 4.0, credit STEP Bible, https://www.stepbible.org). Each download is checked against its SHA-256 before use. STEPBible updates these files from time to time; when a checksum stops matching, review the change and update the checksum on purpose.",
+  "lexicons": [
+    {
+      "language": "greek",
+      "name": "TBESG - Translators Brief lexicon of Extended Strongs for Greek",
+      "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Lexicons/TBESG%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Greek%20-%20STEPBible.org%20CC%20BY.txt",
+      "sha256": "734a5b64a1152f67604bf09d32f15c0ba537151961752fcf168087b41b4d93ea"
+    },
+    {
+      "language": "hebrew",
+      "name": "TBESH - Translators Brief lexicon of Extended Strongs for Hebrew",
+      "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Lexicons/TBESH%20-%20Translators%20Brief%20lexicon%20of%20Extended%20Strongs%20for%20Hebrew%20-%20STEPBible.org%20CC%20BY.txt",
+      "sha256": "848eef2ac16753a43694897dbb9e8f266725e7cc9da4809f367ee5b990f05dbb"
+    }
+  ],
+  "licence": "CC BY 4.0. https://creativecommons.org/licenses/by/4.0/",
+  "credit": "STEP Bible (https://www.stepbible.org), STEPBible Data: https://github.com/STEPBible/STEPBible-Data"
+}
