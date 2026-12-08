@@ -10,6 +10,7 @@ import '../annotations/verse_actions.dart';
 import '../annotations/verse_mark.dart';
 
 import '../bible/bible_text.dart';
+import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import '../search/search_page.dart';
@@ -31,6 +32,7 @@ class ReaderPage extends StatelessWidget {
     required this.annotations,
     required this.readAloud,
     this.onMemorize,
+    this.onGreek,
   });
 
   final ReaderController controller;
@@ -40,6 +42,9 @@ class ReaderPage extends StatelessWidget {
 
   /// Opens memorizing practice for a verse; null hides the choice.
   final ValueChanged<VerseRef>? onMemorize;
+
+  /// Opens a New Testament chapter in Greek; null hides the button.
+  final void Function(BibleBook book, int chapter)? onGreek;
 
   /// Bookmarks, highlights and notes shown on the text.
   final Annotations annotations;
@@ -101,6 +106,15 @@ class ReaderPage extends StatelessWidget {
                     ? null
                     : readAloud.start,
               ),
+              if (onGreek != null &&
+                  controller.book.testament == Testament.newTestament)
+                IconButton(
+                  key: const ValueKey('greek-button'),
+                  tooltip: 'Greek interlinear',
+                  icon: const Icon(Icons.translate),
+                  onPressed: () =>
+                      onGreek!(controller.book, controller.chapter),
+                ),
               IconButton(
                 key: const ValueKey('search-button'),
                 tooltip: 'Search',

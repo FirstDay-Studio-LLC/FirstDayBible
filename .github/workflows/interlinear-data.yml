@@ -1,0 +1,47 @@
+name: Interlinear data
+
+# Rebuilds the bundled Greek New Testament interlinear (STEPBible Data TAGNT,
+# CC BY 4.0) from its pinned, checksummed sources and checks that the committed
+# file in assets/interlinear matches. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_interlinear.dart'
+      - 'tool/interlinear_sources.json'
+      - 'lib/src/study/interlinear_format.dart'
+      - 'assets/interlinear/**'
+      - '.github/workflows/interlinear-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interlinear-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-interlinear:
+    name: Rebuild and check interlinear data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build interlinear data
+        run: dart run tool/build_interlinear.dart
+      - name: Committed files match the rebuild
+        run: |
+          git add --intent-to-add assets/interlinear
+          git diff --exit-code --stat -- assets/interlinear

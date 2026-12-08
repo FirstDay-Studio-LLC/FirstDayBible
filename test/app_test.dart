@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'plans/fake_plans.dart';
 import 'reader/fake_bible.dart';
+import 'study/fake_interlinear.dart';
 import 'study/fake_lexicon.dart';
 
 Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
@@ -17,6 +18,7 @@ Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
   bibleLoader: FakeBibleLoader().call,
   planLoader: fakePlanLoader,
   lexiconLoader: fakeLexiconLoader,
+  interlinearLoader: fakeInterlinearLoader,
 );
 
 void main() {
@@ -146,6 +148,30 @@ void main() {
     expect(find.byType(CompareView), findsNothing);
     expect(find.byType(ChapterView), findsOneWidget);
     expect(store.values[SettingKeys.compareWith], '');
+  });
+
+  testWidgets('the Greek button shows only in the New Testament', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('greek-button')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      testApp(
+        store: MemorySettingsStore({
+          SettingKeys.book: 'JHN',
+          SettingKeys.chapter: 3,
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('John 3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('greek-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('John 3 · Greek'), findsOneWidget);
+    expect(find.text('God-test'), findsOneWidget);
   });
 
   testWidgets('dark theme mode uses a dark colour scheme', (tester) async {

@@ -14,6 +14,7 @@ import 'reader/reader_controller.dart';
 import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_store.dart';
+import 'study/interlinear.dart';
 import 'study/lexicon.dart';
 import 'theme.dart';
 
@@ -30,6 +31,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
+    this.interlinearLoader,
     this.speaker,
     this.reminderScheduler,
   });
@@ -56,6 +58,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
+
+  /// Loads the Greek interlinear; null uses the bundled file.
+  final InterlinearLoader? interlinearLoader;
 
   @override
   State<FirstDayBibleApp> createState() => _FirstDayBibleAppState();
@@ -117,6 +122,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           bibleLoader: widget.bibleLoader,
           planLoader: widget.planLoader,
           lexiconLoader: widget.lexiconLoader,
+          interlinearLoader: widget.interlinearLoader,
           speaker: widget.speaker,
         ),
       ),
