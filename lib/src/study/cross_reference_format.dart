@@ -162,10 +162,7 @@ class CrossReferences {
   List<Passage> forVerse(VerseRef ref) {
     final line = _lines[ref.code];
     if (line == null) return const [];
-    return [
-      for (final code in line.split('\t'))
-        if (Passage.tryParse(code) case final passage?) passage,
-    ];
+    return [for (final code in line.split('\t')) ?Passage.tryParse(code)];
   }
 }
 

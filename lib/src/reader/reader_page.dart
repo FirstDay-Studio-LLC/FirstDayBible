@@ -16,6 +16,8 @@ import '../bible/reference.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import '../share/share_page.dart';
+import '../study/cross_references.dart' show CrossReferenceLoader;
+import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
@@ -35,7 +37,11 @@ class ReaderPage extends StatelessWidget {
     this.onMemorize,
     this.onOriginal,
     this.interlinearLoader,
+    this.crossReferenceLoader,
   });
+
+  /// Loads the cross references; null uses the bundled file.
+  final CrossReferenceLoader? crossReferenceLoader;
 
   /// Loads the interlinears for a search by Strong's number; null uses the
   /// bundled files.
@@ -203,6 +209,23 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  void _openCrossReferences(BuildContext context, VerseRef ref) {
+    final bible = controller.text;
+    if (bible == null) return;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CrossReferencesPage(
+            verse: ref,
+            bible: bible,
+            onOpen: controller.openPassage,
+            loader: crossReferenceLoader,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
   (int, int)? get _focus {
@@ -287,6 +310,10 @@ class ReaderPage extends StatelessWidget {
                 ),
               ),
         onShare: () => _shareVerse(
+          context,
+          VerseRef(controller.book, controller.chapter, verseStart(number)),
+        ),
+        onCrossReferences: () => _openCrossReferences(
           context,
           VerseRef(controller.book, controller.chapter, verseStart(number)),
         ),

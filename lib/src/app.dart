@@ -14,6 +14,7 @@ import 'reader/reader_controller.dart';
 import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_store.dart';
+import 'study/cross_references.dart' show CrossReferenceLoader;
 import 'study/interlinear.dart';
 import 'study/lexicon.dart';
 import 'theme.dart';
@@ -32,6 +33,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.planLoader,
     this.lexiconLoader,
     this.interlinearLoader,
+    this.crossReferenceLoader,
     this.speaker,
     this.reminderScheduler,
   });
@@ -61,6 +63,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// Loads the Greek and Hebrew interlinears; null uses the bundled files.
   final InterlinearLoader? interlinearLoader;
+
+  /// Loads the cross references; null uses the bundled file.
+  final CrossReferenceLoader? crossReferenceLoader;
 
   @override
   State<FirstDayBibleApp> createState() => _FirstDayBibleAppState();
@@ -123,6 +128,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           planLoader: widget.planLoader,
           lexiconLoader: widget.lexiconLoader,
           interlinearLoader: widget.interlinearLoader,
+          crossReferenceLoader: widget.crossReferenceLoader,
           speaker: widget.speaker,
         ),
       ),

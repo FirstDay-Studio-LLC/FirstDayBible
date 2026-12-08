@@ -22,6 +22,7 @@ import 'search/search_page.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
+import 'study/cross_references.dart' show CrossReferenceLoader;
 import 'study/interlinear.dart';
 import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
@@ -55,6 +56,7 @@ class HomePage extends StatefulWidget {
     this.planLoader,
     this.lexiconLoader,
     this.interlinearLoader,
+    this.crossReferenceLoader,
     this.speaker,
   });
 
@@ -91,6 +93,9 @@ class HomePage extends StatefulWidget {
 
   /// Loads the Greek and Hebrew interlinears; null uses the bundled files.
   final InterlinearLoader? interlinearLoader;
+
+  /// Loads the cross references; null uses the bundled file.
+  final CrossReferenceLoader? crossReferenceLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -242,6 +247,7 @@ class _HomePageState extends State<HomePage> {
           onOriginal: (book, chapter) =>
               unawaited(_openOriginal(context, book, chapter)),
           interlinearLoader: widget.interlinearLoader,
+          crossReferenceLoader: widget.crossReferenceLoader,
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,
