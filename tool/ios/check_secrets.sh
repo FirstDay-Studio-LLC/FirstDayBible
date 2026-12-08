@@ -41,10 +41,10 @@ if APPID=$(node "$ROOT/tool/ios/asc.mjs" app "$BUNDLE" 2>"$W/err"); then
   echo "OK  App Store Connect key signs in"
   if [ "$APPID" = none ]; then echo "::error::no App Store Connect app for $BUNDLE"; fail=1; else echo "OK  app record for $BUNDLE: $APPID"; fi
 else
-  echo "::error::the App Store Connect key was refused: $(grep -m1 -E "Error|error" "$W/err" || tail -1 "$W/err")"; exit 1
+  echo "::error::the App Store Connect key was refused: $(grep -m1 -E "^Error" "$W/err" || tail -1 "$W/err")"; exit 1
 fi
 if [ -n "${SERIAL:-}" ]; then
   if out=$(node "$ROOT/tool/ios/asc.mjs" cert "$SERIAL" 2>"$W/err"); then echo "OK  certificate $out"
-  else echo "::error::$(grep -m1 -E "Error|error" "$W/err" || tail -1 "$W/err")"; fail=1; fi
+  else echo "::error::$(grep -m1 -E "^Error" "$W/err" || tail -1 "$W/err")"; fail=1; fi
 fi
 [ "$fail" = 0 ] && echo "All five signing secrets work." || exit 1
