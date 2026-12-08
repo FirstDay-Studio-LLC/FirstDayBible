@@ -11,6 +11,8 @@ import 'app_menu.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
+import 'documents/copyrights_page.dart';
+import 'documents/download_documents_page.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
@@ -338,6 +340,18 @@ class _HomePageState extends State<HomePage> {
             onStudyTools: () => go(_openStudy),
             onHistory: () => go(_openHistory),
             onSettings: () => go(_openSettings),
+            onDownloads: () => go(
+              (context) => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DownloadDocumentsPage(),
+                ),
+              ),
+            ),
+            onCopyrights: () => go(
+              (context) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CopyrightsPage()),
+              ),
+            ),
           );
         },
       ),

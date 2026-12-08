@@ -17,6 +17,8 @@ class AppMenu extends StatelessWidget {
     required this.onStudyTools,
     required this.onHistory,
     required this.onSettings,
+    required this.onDownloads,
+    required this.onCopyrights,
   });
 
   final VoidCallback onChooseBible;
@@ -29,6 +31,8 @@ class AppMenu extends StatelessWidget {
   final VoidCallback onStudyTools;
   final VoidCallback onHistory;
   final VoidCallback onSettings;
+  final VoidCallback onDownloads;
+  final VoidCallback onCopyrights;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +120,12 @@ class AppMenu extends StatelessWidget {
                       'Study Tools',
                       onStudyTools,
                     ),
+                    item(
+                      'menu-downloads',
+                      Icons.download_outlined,
+                      'Download Documents',
+                      onDownloads,
+                    ),
                     item('menu-history', Icons.history, 'History', onHistory),
                     const Divider(),
                     Padding(
@@ -132,6 +142,12 @@ class AppMenu extends StatelessWidget {
                       Icons.settings_outlined,
                       'Settings',
                       onSettings,
+                    ),
+                    item(
+                      'menu-copyrights',
+                      Icons.copyright_outlined,
+                      'Copyrights',
+                      onCopyrights,
                     ),
                   ],
                 ),
