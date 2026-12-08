@@ -4,6 +4,8 @@ import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/plans/plan_progress.dart';
 import 'package:firstday_bible/src/plans/plans_page.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:firstday_bible/src/share/share_card.dart';
+import 'package:firstday_bible/src/share/share_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -132,6 +134,24 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(progress.isFollowing('test-plan'), isTrue);
+  });
+
+  testWidgets("shares today's reading as an image", (tester) async {
+    final plan = (await fakePlanLoader()).single;
+    progress.start(plan);
+    await tester.pumpWidget(app([]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('share-day-test-plan')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SharePreviewPage), findsOneWidget);
+    expect(find.text('Day 1 of 3 · Tue, Dec 8, 2026'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ShareCard),
+        matching: find.text('Genesis 1'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a message when plans cannot be loaded', (tester) async {
