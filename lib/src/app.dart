@@ -11,6 +11,7 @@ import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
+import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_store.dart';
 import 'theme.dart';
@@ -28,7 +29,11 @@ class FirstDayBibleApp extends StatefulWidget {
     this.bibleLoader,
     this.planLoader,
     this.speaker,
+    this.reminderScheduler,
   });
+
+  /// Shows the daily reading reminder; null only remembers it (for tests).
+  final ReminderScheduler? reminderScheduler;
 
   /// Says verses out loud; null uses the phone's text to speech.
   final Speaker? speaker;
@@ -56,6 +61,10 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   late final AppSettings _settings = AppSettings(_store);
   late final MemoryVerses _memory = MemoryVerses(_store);
   late final PlanProgressStore _plans = PlanProgressStore(_store);
+  late final DailyReminder _reminder = DailyReminder(
+    _store,
+    widget.reminderScheduler ?? MemoryReminderScheduler(),
+  );
   late final Annotations _annotations = Annotations(
     widget.annotationStore ?? MemoryAnnotationStore(),
   );
@@ -64,6 +73,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   void initState() {
     super.initState();
     unawaited(_annotations.load());
+    unawaited(_reminder.sync());
   }
 
   @override
@@ -72,6 +82,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
     _annotations.dispose();
     _memory.dispose();
     _plans.dispose();
+    _reminder.dispose();
     super.dispose();
   }
 
@@ -97,6 +108,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           annotations: _annotations,
           memory: _memory,
           plans: _plans,
+          reminder: _reminder,
           bibleLoader: widget.bibleLoader,
           planLoader: widget.planLoader,
           speaker: widget.speaker,

@@ -2,13 +2,20 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../reminder/daily_reminder.dart';
 import 'app_settings.dart';
 
-/// Appearance settings: light/dark, accent colour and Bible text size.
+/// Appearance settings (light/dark, accent colour and Bible text size) and
+/// the daily reading reminder.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.settings});
+  const SettingsPage({
+    super.key,
+    required this.settings,
+    required this.reminder,
+  });
 
   final AppSettings settings;
+  final DailyReminder reminder;
 
   @override
   Widget build(BuildContext context) {
@@ -94,10 +101,83 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ),
+              const _Header('Daily reminder'),
+              ReminderSettings(reminder: reminder),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Turns the daily reading reminder on or off and sets its time.
+class ReminderSettings extends StatelessWidget {
+  const ReminderSettings({super.key, required this.reminder});
+
+  final DailyReminder reminder;
+
+  Future<void> _toggle(BuildContext context, bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await reminder.setEnabled(on);
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are turned off for FirstDay Bible. Allow them in '
+            "the phone's settings to get a daily reminder.",
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickTime(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: reminder.time.hour,
+        minute: reminder.time.minute,
+      ),
+      helpText: 'Remind me at',
+    );
+    if (picked == null) return;
+    await reminder.setTime(ReminderTime(picked.hour, picked.minute));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: reminder,
+      builder: (context, _) {
+        final time = TimeOfDay(
+          hour: reminder.time.hour,
+          minute: reminder.time.minute,
+        ).format(context);
+        return Column(
+          children: [
+            SwitchListTile(
+              key: const ValueKey('reminder-switch'),
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Remind me to read each day'),
+              subtitle: const Text(
+                'A notification from the phone itself. Nothing is sent '
+                'over the internet.',
+              ),
+              value: reminder.enabled,
+              onChanged: (on) => _toggle(context, on),
+            ),
+            ListTile(
+              key: const ValueKey('reminder-time'),
+              leading: const Icon(Icons.schedule),
+              enabled: reminder.enabled,
+              title: const Text('Time'),
+              trailing: Text(time),
+              onTap: () => _pickTime(context),
+            ),
+          ],
+        );
+      },
     );
   }
 }
