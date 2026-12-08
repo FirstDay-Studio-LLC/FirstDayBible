@@ -128,4 +128,42 @@ void main() {
       expect(same.compareWith, isNull);
     });
   });
+
+  test('the default Bible is the KJV', () {
+    expect(defaultBible, BundledBible.kjv);
+  });
+
+  test('recent Bibles, history and the verse step are saved', () {
+    final store = MemorySettingsStore();
+    final gen1 = ChapterPlace(bookByCode('GEN')!, 1);
+    final jhn3 = ChapterPlace(bookByCode('JHN')!, 3);
+    AppSettings(store)
+      ..noteBibleUsed(BundledBible.kjv)
+      ..noteBibleUsed(BundledBible.web)
+      ..noteBibleUsed(BundledBible.kjv)
+      ..noteChapterRead(gen1)
+      ..noteChapterRead(jhn3)
+      ..noteChapterRead(gen1)
+      ..pickVerse = true;
+
+    final back = AppSettings(store);
+    expect(back.recentBibles, [BundledBible.kjv, BundledBible.web]);
+    expect(back.history, [gen1, jhn3]);
+    expect(back.pickVerse, isTrue);
+
+    back.clearHistory();
+    expect(AppSettings(store).history, isEmpty);
+  });
+
+  test('broken saved history and Bibles are skipped', () {
+    final s = AppSettings(
+      MemorySettingsStore({
+        SettingKeys.recentBibles: 'NOPE,ASV,,ASV',
+        SettingKeys.history: 'GEN.99,XYZ.1,PSA.23,junk',
+      }),
+    );
+    expect(s.recentBibles, [BundledBible.asv]);
+    expect(s.history, [ChapterPlace(bookByCode('PSA')!, 23)]);
+    expect(s.pickVerse, isFalse);
+  });
 }

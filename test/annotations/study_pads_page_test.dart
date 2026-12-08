@@ -57,7 +57,7 @@ void main() {
     // Close the verse sheet and open the pad from More.
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pads-tile')));
     await tester.pumpAndSettle();
@@ -90,7 +90,7 @@ void main() {
 
   testWidgets('delete a study pad and undo', (tester) async {
     await start(tester);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pads-tile')));
     await tester.pumpAndSettle();

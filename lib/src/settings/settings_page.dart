@@ -101,6 +101,16 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ),
+              const _Header('Choosing a passage'),
+              SwitchListTile(
+                key: const ValueKey('pick-verse'),
+                title: const Text('Choose a verse too'),
+                subtitle: const Text(
+                  'After the book and chapter, pick the verse to jump to',
+                ),
+                value: settings.pickVerse,
+                onChanged: (v) => settings.pickVerse = v,
+              ),
               const _Header('Daily reminder'),
               ReminderSettings(reminder: reminder),
             ],

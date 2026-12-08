@@ -52,13 +52,77 @@ class AppSettings extends ChangeNotifier {
         _store.values[SettingKeys.readAloudSpeed],
         ReadAloudSpeed.values,
         ReadAloudSpeed.normal,
-      );
+      ),
+      _recentBibles = _readRecentBibles(
+        _store.values[SettingKeys.recentBibles],
+      ),
+      _history = _readHistory(_store.values[SettingKeys.history]),
+      _pickVerse = _store.values[SettingKeys.pickVerse] == 1;
 
   final SettingsStore _store;
   ThemeMode _themeMode;
   AccentChoice _accent;
   double _textSize;
   ReadAloudSpeed _readAloudSpeed;
+  List<BundledBible> _recentBibles;
+  List<ChapterPlace> _history;
+  bool _pickVerse;
+
+  /// Whether the book chooser asks for a verse after the chapter.
+  bool get pickVerse => _pickVerse;
+
+  set pickVerse(bool value) {
+    if (value == _pickVerse) return;
+    _pickVerse = value;
+    notifyListeners();
+    unawaited(_store.setInt(SettingKeys.pickVerse, value ? 1 : 0));
+  }
+
+  /// Most chapters kept in [history].
+  static const int historyLength = 50;
+
+  /// Translations opened lately, newest first.
+  List<BundledBible> get recentBibles => List.unmodifiable(_recentBibles);
+
+  /// Chapters read lately, newest first.
+  List<ChapterPlace> get history => List.unmodifiable(_history);
+
+  /// Puts [bible] first in [recentBibles].
+  void noteBibleUsed(BundledBible bible) {
+    if (_recentBibles.isNotEmpty && _recentBibles.first == bible) return;
+    _recentBibles = [bible, ..._recentBibles.where((b) => b != bible)];
+    notifyListeners();
+    unawaited(
+      _store.setString(
+        SettingKeys.recentBibles,
+        _recentBibles.map((b) => b.abbreviation).join(','),
+      ),
+    );
+  }
+
+  /// Puts [place] first in [history].
+  void noteChapterRead(ChapterPlace place) {
+    if (_history.isNotEmpty && _history.first == place) return;
+    _history = [
+      place,
+      ..._history.where((p) => p != place),
+    ].take(historyLength).toList();
+    notifyListeners();
+    unawaited(
+      _store.setString(
+        SettingKeys.history,
+        _history.map((p) => p.code).join(','),
+      ),
+    );
+  }
+
+  /// Forgets every chapter in [history].
+  void clearHistory() {
+    if (_history.isEmpty) return;
+    _history = [];
+    notifyListeners();
+    unawaited(_store.setString(SettingKeys.history, ''));
+  }
 
   /// Light, dark or the phone's setting.
   ThemeMode get themeMode => _themeMode;
@@ -109,10 +173,58 @@ class AppSettings extends ChangeNotifier {
     return def;
   }
 
+  static List<BundledBible> _readRecentBibles(Object? saved) {
+    if (saved is! String) return [];
+    return <BundledBible>{
+      for (final a in saved.split(','))
+        ...BundledBible.values.where((b) => b.abbreviation == a),
+    }.toList();
+  }
+
+  static List<ChapterPlace> _readHistory(Object? saved) {
+    if (saved is! String) return [];
+    return [for (final code in saved.split(',')) ?ChapterPlace.parse(code)]
+        .take(historyLength)
+        .toList();
+  }
+
   static double _readTextSize(Object? saved) {
     if (saved is! int) return defaultTextSize;
     return saved.toDouble().clamp(minTextSize, maxTextSize);
   }
+}
+
+/// A chapter of a book, as kept in the reading history.
+@immutable
+class ChapterPlace {
+  const ChapterPlace(this.book, this.chapter);
+
+  final BibleBook book;
+  final int chapter;
+
+  /// Short form used when saving, such as `JHN.3`.
+  String get code => '${book.code}.$chapter';
+
+  /// Reads a [code]; null if it is not a real book and chapter.
+  static ChapterPlace? parse(String code) {
+    final dot = code.indexOf('.');
+    if (dot < 0) return null;
+    final book = bookByCode(code.substring(0, dot));
+    final chapter = int.tryParse(code.substring(dot + 1));
+    if (book == null || chapter == null) return null;
+    if (chapter < 1 || chapter > book.chapterCount) return null;
+    return ChapterPlace(book, chapter);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChapterPlace && other.book == book && other.chapter == chapter;
+
+  @override
+  int get hashCode => Object.hash(book, chapter);
+
+  @override
+  String toString() => '${book.name} $chapter';
 }
 
 /// Where the reader was: a translation, a book and a chapter, and the

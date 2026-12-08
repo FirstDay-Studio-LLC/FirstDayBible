@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../annotations/annotations.dart';
 import '../annotations/verse_actions.dart';
 import '../annotations/verse_mark.dart';
-
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
@@ -19,14 +18,17 @@ import '../share/share_page.dart';
 import '../study/cross_references.dart' show CrossReferenceLoader;
 import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
+import 'bible_picker.dart';
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
 
-/// The Read section: one chapter of one translation, with a book and
-/// chapter picker, a translation menu and previous/next chapter buttons.
+/// The Read screen: one chapter of one translation. The top bar shows the
+/// place and the translation (tap either to change it), buttons for the
+/// Bible picker, study tools and the original languages, and a menu with
+/// read aloud, find and split view.
 class ReaderPage extends StatelessWidget {
   const ReaderPage({
     super.key,
@@ -38,7 +40,15 @@ class ReaderPage extends StatelessWidget {
     this.onOriginal,
     this.interlinearLoader,
     this.crossReferenceLoader,
+    this.drawer,
+    this.onStudy,
   });
+
+  /// The side menu opened from the top-left button; null hides the button.
+  final Widget? drawer;
+
+  /// Opens the study tools; null hides the button.
+  final VoidCallback? onStudy;
 
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
@@ -66,8 +76,29 @@ class ReaderPage extends StatelessWidget {
   final AppSettings settings;
 
   Future<void> _pickPassage(BuildContext context) async {
-    final choice = await PassagePicker.show(context, current: controller.book);
-    if (choice != null) controller.goTo(choice.book, choice.chapter);
+    final choice = await PassagePicker.show(
+      context,
+      current: controller.book,
+      verses: settings.pickVerse ? _verseNumbers : null,
+    );
+    if (choice == null) return;
+    final verse = choice.verse;
+    if (verse == null) {
+      controller.goTo(choice.book, choice.chapter);
+    } else {
+      controller.openPassage(
+        Passage.verses(VerseRef(choice.book, choice.chapter, verse)),
+      );
+    }
+  }
+
+  /// The verse numbers of a chapter in the translation being read.
+  List<int> _verseNumbers(BibleBook book, int chapter) {
+    final items = controller.text?.chapter(book, chapter) ?? const [];
+    return <int>{
+      for (final v in items.whereType<Verse>())
+        if (v.first > 0) v.first,
+    }.toList();
   }
 
   Future<void> _openSearch(BuildContext context) async {
@@ -85,6 +116,61 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  Future<void> _pickBible(BuildContext context) async {
+    final choice = await BiblePicker.show(
+      context,
+      current: controller.translation,
+      recent: settings.recentBibles,
+    );
+    if (choice != null) controller.setTranslation(choice);
+  }
+
+  Future<void> _pickCompare(BuildContext context) async {
+    // Values are BundledBible indexes; -1 turns split view off.
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        key: const ValueKey('compare-dialog'),
+        title: const Text('Split view'),
+        children: [
+          _compareOption(
+            context,
+            -1,
+            'One translation',
+            controller.compareWith == null,
+          ),
+          for (final bible in BundledBible.values)
+            if (bible != controller.translation)
+              _compareOption(
+                context,
+                bible.index,
+                'Compare with ${bible.abbreviation}',
+                controller.compareWith == bible,
+              ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    controller.setCompareWith(choice < 0 ? null : BundledBible.values[choice]);
+  }
+
+  Widget _compareOption(
+    BuildContext context,
+    int value,
+    String label,
+    bool checked,
+  ) => SimpleDialogOption(
+    key: ValueKey('compare-$value'),
+    onPressed: () => Navigator.of(context).pop(value),
+    child: Row(
+      children: [
+        Icon(checked ? Icons.radio_button_checked : Icons.radio_button_off),
+        const SizedBox(width: 16),
+        Expanded(child: Text(label)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -95,96 +181,139 @@ class ReaderPage extends StatelessWidget {
         readAloud,
       ]),
       builder: (context, _) {
+        final theme = Theme.of(context);
         final title = '${controller.book.name} ${controller.chapter}';
+        final subtitle = controller.compareWith == null
+            ? controller.translation.name
+            : '${controller.translation.abbreviation} · '
+                  '${controller.compareWith!.abbreviation}';
+        final oldTestament = controller.book.testament == Testament.old;
         return Scaffold(
+          drawer: drawer,
           appBar: AppBar(
-            title: TextButton.icon(
-              key: const ValueKey('passage-button'),
-              onPressed: () => _pickPassage(context),
-              icon: const Icon(Icons.arrow_drop_down),
-              iconAlignment: IconAlignment.end,
-              label: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            leading: drawer == null
+                ? null
+                : Builder(
+                    builder: (context) => IconButton(
+                      key: const ValueKey('menu-button'),
+                      tooltip: 'Menu',
+                      icon: const Icon(Icons.menu),
+                      onPressed: () => Scaffold.of(context).openDrawer(),
+                    ),
+                  ),
+            titleSpacing: drawer == null ? null : 0,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
+                  key: const ValueKey('passage-button'),
+                  onTap: () => _pickPassage(context),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+                InkWell(
+                  key: const ValueKey('translation-subtitle'),
+                  onTap: () => _pickBible(context),
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
-                key: const ValueKey('read-aloud-button'),
-                tooltip: readAloud.isActive ? 'Stop reading' : 'Read aloud',
-                icon: Icon(
-                  readAloud.isActive
-                      ? Icons.volume_off_outlined
-                      : Icons.volume_up_outlined,
-                ),
-                onPressed: readAloud.isActive
-                    ? readAloud.stop
-                    : controller.items.isEmpty
-                    ? null
-                    : readAloud.start,
+                key: const ValueKey('translation-menu'),
+                tooltip: 'Choose Bible',
+                icon: const Icon(Icons.menu_book),
+                onPressed: () => _pickBible(context),
               ),
+              if (onStudy != null)
+                IconButton(
+                  key: const ValueKey('study-button'),
+                  tooltip: 'Study tools',
+                  icon: const Icon(Icons.local_library_outlined),
+                  onPressed: onStudy,
+                ),
               if (onOriginal != null)
                 IconButton(
                   key: const ValueKey('original-button'),
-                  tooltip: controller.book.testament == Testament.old
+                  tooltip: oldTestament
                       ? 'Hebrew interlinear'
                       : 'Greek interlinear',
-                  icon: const Icon(Icons.translate),
+                  icon: Text(
+                    oldTestament ? 'אב' : 'αβ',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   onPressed: () =>
                       onOriginal!(controller.book, controller.chapter),
                 ),
-              IconButton(
-                key: const ValueKey('search-button'),
-                tooltip: 'Search',
-                icon: const Icon(Icons.search),
-                onPressed: controller.text == null
-                    ? null
-                    : () => _openSearch(context),
-              ),
-              // Values are BundledBible indexes; -1 turns split view off.
-              // (A null value would count as closing the menu.)
-              PopupMenuButton<int>(
-                key: const ValueKey('compare-menu'),
-                tooltip: 'Split view',
-                icon: Icon(
-                  controller.compareWith == null
-                      ? Icons.vertical_split_outlined
-                      : Icons.vertical_split,
-                ),
-                onSelected: (i) => controller.setCompareWith(
-                  i < 0 ? null : BundledBible.values[i],
-                ),
+              PopupMenuButton<_ReaderAction>(
+                key: const ValueKey('reader-more'),
+                tooltip: 'More',
+                onSelected: (action) {
+                  switch (action) {
+                    case _ReaderAction.readAloud:
+                      if (readAloud.isActive) {
+                        readAloud.stop();
+                      } else {
+                        readAloud.start();
+                      }
+                    case _ReaderAction.search:
+                      unawaited(_openSearch(context));
+                    case _ReaderAction.compare:
+                      unawaited(_pickCompare(context));
+                  }
+                },
                 itemBuilder: (context) => [
-                  CheckedPopupMenuItem<int>(
-                    value: -1,
-                    checked: controller.compareWith == null,
-                    child: const Text('One translation'),
-                  ),
-                  for (final bible in BundledBible.values)
-                    if (bible != controller.translation)
-                      CheckedPopupMenuItem<int>(
-                        value: bible.index,
-                        checked: controller.compareWith == bible,
-                        child: Text('Compare with ${bible.abbreviation}'),
+                  PopupMenuItem(
+                    key: const ValueKey('read-aloud-button'),
+                    value: _ReaderAction.readAloud,
+                    enabled: readAloud.isActive || controller.items.isNotEmpty,
+                    child: ListTile(
+                      leading: Icon(
+                        readAloud.isActive
+                            ? Icons.volume_off_outlined
+                            : Icons.headphones_outlined,
                       ),
-                ],
-              ),
-              PopupMenuButton<BundledBible>(
-                key: const ValueKey('translation-menu'),
-                tooltip: 'Translation',
-                initialValue: controller.translation,
-                onSelected: controller.setTranslation,
-                itemBuilder: (context) => [
-                  for (final bible in BundledBible.values)
-                    PopupMenuItem(
-                      value: bible,
-                      child: Text('${bible.abbreviation}: ${bible.name}'),
+                      title: Text(
+                        readAloud.isActive ? 'Stop reading' : 'Read aloud',
+                      ),
                     ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    controller.translation.abbreviation,
-                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ),
+                  PopupMenuItem(
+                    key: const ValueKey('search-button'),
+                    value: _ReaderAction.search,
+                    enabled: controller.text != null,
+                    child: const ListTile(
+                      leading: Icon(Icons.search),
+                      title: Text('Find'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    key: const ValueKey('compare-menu'),
+                    value: _ReaderAction.compare,
+                    child: ListTile(
+                      leading: Icon(
+                        controller.compareWith == null
+                            ? Icons.vertical_split_outlined
+                            : Icons.vertical_split,
+                      ),
+                      title: const Text('Split view'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -323,6 +452,9 @@ class ReaderPage extends StatelessWidget {
     );
   }
 }
+
+/// Choices in the reader's overflow menu.
+enum _ReaderAction { readAloud, search, compare }
 
 /// Controls shown while a chapter is read aloud: what is being read,
 /// pause or go on, speed, and stop.

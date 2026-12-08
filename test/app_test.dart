@@ -21,6 +21,14 @@ Widget testApp({SettingsStore? store}) => FirstDayBibleApp(
   interlinearLoader: fakeInterlinearLoader,
 );
 
+/// Opens the split view choices from the reader's overflow menu.
+Future<void> openCompare(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('reader-more')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('compare-menu')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('app starts on the Read section at Genesis 1', (tester) async {
     await tester.pumpWidget(testApp());
@@ -29,37 +37,70 @@ void main() {
     expect(find.byType(ReaderPage), findsOneWidget);
     expect(find.text('Genesis 1'), findsOneWidget);
     expect(find.text('First heading'), findsOneWidget);
-    expect(find.textContaining('BSB alpha one.'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.textContaining('KJV alpha one.'), findsOneWidget);
+    expect(find.text('King James Version'), findsWidgets);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('navigation bar switches sections and back to Read', (
+  testWidgets('the side menu opens daily reading and study tools', (
     tester,
   ) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(HomeSection.today.label),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('FirstDay Bible'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('menu-today')));
     await tester.pumpAndSettle();
     expect(find.text('Reading plans'), findsOneWidget);
     expect(find.text('Test plan'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(HomeSection.study.label),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('study-button')));
     await tester.pumpAndSettle();
     expect(find.text('Greek and Hebrew words'), findsOneWidget);
-    await tester.tap(find.text('Read'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Genesis 1'), findsOneWidget);
+  });
+
+  testWidgets('history lists chapters read and opens one', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('menu-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('menu-history')));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2'), findsOneWidget);
+    await tester.tap(find.text('Genesis 2'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderPage), findsOneWidget);
+    expect(find.text('Genesis 2'), findsOneWidget);
+  });
+
+  testWidgets('every book fits on a phone screen without scrolling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('passage-button')));
+    await tester.pumpAndSettle();
+    final screen = tester.getRect(find.byType(ReaderPage));
+    for (final code in ['GEN', 'MAL', 'REV']) {
+      final tile = tester.getRect(find.byKey(ValueKey('book-$code')));
+      expect(
+        screen.contains(tile.bottomRight - const Offset(1, 1)),
+        isTrue,
+        reason: '$code is on screen',
+      );
+    }
   });
 
   testWidgets('picker opens a book and chapter', (tester) async {
@@ -70,8 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose a book'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('John'), 300);
-    await tester.tap(find.text('John'));
+    await tester.tap(find.byKey(const ValueKey('book-JHN')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('3'));
     await tester.pumpAndSettle();
@@ -80,14 +120,36 @@ void main() {
     expect(find.textContaining('John three sixteen.'), findsOneWidget);
   });
 
+  testWidgets('with the setting on, the picker also asks for a verse', (
+    tester,
+  ) async {
+    final store = MemorySettingsStore({SettingKeys.pickVerse: 1});
+    await tester.pumpWidget(testApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('passage-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('book-GEN')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 1'), findsWidgets);
+    expect(find.byKey(const ValueKey('verse-grid')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('verse-2')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('verse-grid')), findsNothing);
+    final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
+    expect(reader.controller.focusStart, 2);
+  });
+
   testWidgets('a one-chapter book opens straight away', (tester) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('passage-button')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Jude'), 300);
-    await tester.tap(find.text('Jude'));
+    await tester.tap(find.byKey(const ValueKey('book-JUD')));
     await tester.pumpAndSettle();
 
     expect(find.text('Jude 1'), findsOneWidget);
@@ -105,11 +167,19 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('translation-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('KJV: King James Version'));
+    await tester.tap(find.byKey(const ValueKey('bibles-all')));
     await tester.pumpAndSettle();
-    expect(find.text('KJV'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bible-WEB')));
+    await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
-    expect(find.text('King James Version'), findsOneWidget);
+    expect(find.text('World English Bible'), findsWidgets);
+
+    // The Recent tab lists the last one read first.
+    await tester.tap(find.byKey(const ValueKey('translation-subtitle')));
+    await tester.pumpAndSettle();
+    final web = tester.getTopLeft(find.byKey(const ValueKey('bible-WEB')));
+    final kjv = tester.getTopLeft(find.byKey(const ValueKey('bible-KJV')));
+    expect(web.dy, lessThan(kjv.dy));
   });
 
   testWidgets('split view shows two translations verse by verse', (
@@ -119,16 +189,13 @@ void main() {
     await tester.pumpWidget(testApp(store: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('compare-menu')));
-    await tester.pumpAndSettle();
-    expect(find.text('Compare with BSB'), findsNothing);
-    await tester.tap(
-      find.widgetWithText(CheckedPopupMenuItem<int>, 'Compare with WEB'),
-    );
+    await openCompare(tester);
+    expect(find.text('Compare with KJV'), findsNothing);
+    await tester.tap(find.text('Compare with WEB'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CompareView), findsOneWidget);
-    expect(find.text('BSB alpha one. '), findsOneWidget);
+    expect(find.text('KJV alpha one. '), findsOneWidget);
     expect(find.text('WEB alpha one. '), findsOneWidget);
     expect(find.text('Beta two. Gamma two. '), findsNWidgets(2));
     expect(find.text('First heading'), findsNothing);
@@ -139,11 +206,8 @@ void main() {
     expect(find.text('Genesis 2'), findsOneWidget);
     expect(find.text('Genesis two one. '), findsNWidgets(2));
 
-    await tester.tap(find.byKey(const ValueKey('compare-menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(CheckedPopupMenuItem<int>, 'One translation'),
-    );
+    await openCompare(tester);
+    await tester.tap(find.text('One translation'));
     await tester.pumpAndSettle();
     expect(find.byType(CompareView), findsNothing);
     expect(find.byType(ChapterView), findsOneWidget);
@@ -202,12 +266,7 @@ void main() {
   ) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text(HomeSection.study.label),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('study-button')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('lexicon-query')),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
+import 'app_menu.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
@@ -14,6 +15,8 @@ import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
+import 'reader/bible_picker.dart';
+import 'reader/history_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
@@ -29,21 +32,8 @@ import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
 import 'study/study_page.dart';
 
-/// The top-level destinations of the app.
-enum HomeSection {
-  read('Read', Icons.menu_book_outlined, Icons.menu_book),
-  today('Today', Icons.today_outlined, Icons.today),
-  study('Study', Icons.school_outlined, Icons.school),
-  more('More', Icons.more_horiz_outlined, Icons.more_horiz);
-
-  const HomeSection(this.label, this.icon, this.selectedIcon);
-
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-}
-
-/// The home screen: one page per [HomeSection] with a navigation bar.
+/// The home screen: the Bible reader, with a side menu that opens every
+/// other part of the app.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -107,7 +97,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  HomeSection _section = HomeSection.read;
   late final ReaderController _reader = _openReader();
   ReadingPlace? _savedPlace;
   late final ReadAloud _readAloud = ReadAloud(
@@ -136,6 +125,9 @@ class _HomePageState extends State<HomePage> {
       _reader.chapter,
       compareWith: _reader.compareWith,
     );
+    widget.settings
+      ..noteBibleUsed(_reader.translation)
+      ..noteChapterRead(ChapterPlace(_reader.book, _reader.chapter));
     if (place == _savedPlace) return;
     _savedPlace = place;
     unawaited(place.save(widget.store));
@@ -148,7 +140,6 @@ class _HomePageState extends State<HomePage> {
         bible: _reader.text,
         onOpen: (passage) {
           _reader.openPassage(passage);
-          setState(() => _section = HomeSection.read);
         },
       ),
     ),
@@ -161,7 +152,6 @@ class _HomePageState extends State<HomePage> {
         bible: _reader.text,
         onOpen: (passage) {
           _reader.openPassage(passage);
-          setState(() => _section = HomeSection.read);
         },
       ),
     ),
@@ -200,7 +190,6 @@ class _HomePageState extends State<HomePage> {
             onOpen: (passage) {
               _reader.openPassage(passage);
               Navigator.of(context).popUntil((route) => route.isFirst);
-              setState(() => _section = HomeSection.read);
             },
           ),
         ),
@@ -236,124 +225,121 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: switch (_section) {
-        HomeSection.read => ReaderPage(
-          controller: _reader,
-          settings: widget.settings,
-          annotations: widget.annotations,
-          readAloud: _readAloud,
-          onMemorize: (ref) {
-            widget.memory.add(ref);
-            unawaited(_openMemorize(context, ref));
-          },
-          onOriginal: (book, chapter) =>
-              unawaited(_openOriginal(context, book, chapter)),
+  Future<void> _openToday(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => TodayPage(
+        progress: widget.plans,
+        loader: widget.planLoader,
+        onOpen: (passage) {
+          _reader.openPassage(passage);
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      ),
+    ),
+  );
+
+  Future<void> _openStudy(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => StudyPage(
+        loader: widget.lexiconLoader,
+        onFindVerses: _findVerses,
+        dictionaryLoader: widget.dictionaryLoader,
+        onOpenPassage: (context, passage) {
+          _reader.openPassage(passage);
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      ),
+    ),
+  );
+
+  Future<void> _openSearch(BuildContext context) async {
+    final bible = _reader.text;
+    if (bible == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchPage(
+          bible: bible,
+          currentBook: _reader.book,
+          onOpen: _reader.openPassage,
           interlinearLoader: widget.interlinearLoader,
-          crossReferenceLoader: widget.crossReferenceLoader,
         ),
-        HomeSection.more => _MorePage(
-          settings: widget.settings,
-          reminder: widget.reminder,
-          openMarks: _openMarks,
-          openPads: _openPads,
-          openMemory: _openMemoryVerses,
-        ),
-        HomeSection.today => TodayPage(
-          progress: widget.plans,
-          loader: widget.planLoader,
-          onOpen: (passage) {
-            _reader.openPassage(passage);
-            setState(() => _section = HomeSection.read);
-          },
-        ),
-        HomeSection.study => StudyPage(
-          loader: widget.lexiconLoader,
-          onFindVerses: _findVerses,
-          dictionaryLoader: widget.dictionaryLoader,
-          onOpenPassage: (context, passage) {
-            _reader.openPassage(passage);
-            Navigator.of(context).popUntil((route) => route.isFirst);
-            setState(() => _section = HomeSection.read);
-          },
-        ),
-      },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _section.index,
-        onDestinationSelected: (index) =>
-            setState(() => _section = HomeSection.values[index]),
-        destinations: [
-          for (final section in HomeSection.values)
-            NavigationDestination(
-              icon: Icon(section.icon),
-              selectedIcon: Icon(section.selectedIcon),
-              label: section.label,
-            ),
-        ],
       ),
     );
   }
-}
 
-/// The More section: settings, and later backup and about.
-class _MorePage extends StatelessWidget {
-  const _MorePage({
-    required this.settings,
-    required this.reminder,
-    required this.openMarks,
-    required this.openPads,
-    required this.openMemory,
-  });
+  Future<void> _openHistory(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => HistoryPage(
+        settings: widget.settings,
+        onOpen: (place) {
+          _reader.goTo(place.book, place.chapter);
+          Navigator.of(context).pop();
+        },
+      ),
+    ),
+  );
 
-  final AppSettings settings;
-  final DailyReminder reminder;
-  final Future<void> Function(BuildContext context) openMarks;
-  final Future<void> Function(BuildContext context) openPads;
-  final Future<void> Function(BuildContext context) openMemory;
+  Future<void> _openSettings(BuildContext context) => Navigator.of(context)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => SettingsPage(
+            settings: widget.settings,
+            reminder: widget.reminder,
+          ),
+        ),
+      );
+
+  Future<void> _chooseBible(BuildContext context) async {
+    final choice = await BiblePicker.show(
+      context,
+      current: _reader.translation,
+      recent: widget.settings.recentBibles,
+    );
+    if (choice != null) _reader.setTranslation(choice);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('More')),
-      body: ListView(
-        children: [
-          ListTile(
-            key: const ValueKey('marks-tile'),
-            leading: const Icon(Icons.bookmarks_outlined),
-            title: const Text('Bookmarks and notes'),
-            subtitle: const Text('Bookmarks, highlights, notes and labels'),
-            onTap: () => openMarks(context),
-          ),
-          ListTile(
-            key: const ValueKey('pads-tile'),
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Study pads'),
-            subtitle: const Text('Your notes with the verses they are about'),
-            onTap: () => openPads(context),
-          ),
-          ListTile(
-            key: const ValueKey('memory-tile'),
-            leading: const Icon(Icons.psychology_outlined),
-            title: const Text('Memory verses'),
-            subtitle: const Text('Practice verses until you know them'),
-            onTap: () => openMemory(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('Settings'),
-            subtitle: const Text(
-              'Theme, accent color, text size and daily reminder',
-            ),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    SettingsPage(settings: settings, reminder: reminder),
-              ),
-            ),
-          ),
-        ],
+    return ReaderPage(
+      controller: _reader,
+      settings: widget.settings,
+      annotations: widget.annotations,
+      readAloud: _readAloud,
+      onMemorize: (ref) {
+        widget.memory.add(ref);
+        unawaited(_openMemorize(context, ref));
+      },
+      onOriginal: (book, chapter) =>
+          unawaited(_openOriginal(context, book, chapter)),
+      onStudy: () => unawaited(_openStudy(context)),
+      interlinearLoader: widget.interlinearLoader,
+      crossReferenceLoader: widget.crossReferenceLoader,
+      drawer: Builder(
+        builder: (context) {
+          // Closes the menu, then opens [open] from the home screen.
+          void go(Future<void> Function(BuildContext) open) {
+            Navigator.of(context).pop();
+            unawaited(open(this.context));
+          }
+
+          void now(VoidCallback action) {
+            Navigator.of(context).pop();
+            action();
+          }
+
+          return AppMenu(
+            onChooseBible: () => go(_chooseBible),
+            onFind: () => go(_openSearch),
+            onReadAloud: () => now(_readAloud.start),
+            onBookmarks: () => go(_openMarks),
+            onStudyPads: () => go(_openPads),
+            onMemoryVerses: () => go(_openMemoryVerses),
+            onDailyReading: () => go(_openToday),
+            onStudyTools: () => go(_openStudy),
+            onHistory: () => go(_openHistory),
+            onSettings: () => go(_openSettings),
+          );
+        },
       ),
     );
   }

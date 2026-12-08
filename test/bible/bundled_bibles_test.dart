@@ -44,7 +44,7 @@ void main() {
   test('loads from the asset bundle', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final text = await loadBundledBible(defaultBible);
-    expect(text.abbreviation, 'BSB');
+    expect(text.abbreviation, 'KJV');
     expect(
       text.verses(bookByCode('GEN')!, 1).first.text,
       contains('beginning'),

@@ -24,7 +24,7 @@ enum BundledBible {
 }
 
 /// The translation used until the reader picks another.
-const BundledBible defaultBible = BundledBible.bsb;
+const BundledBible defaultBible = BundledBible.kjv;
 
 /// Decodes a gzip-compressed `#FDB1` file.
 BibleText decodeBundledBible(List<int> gzipBytes) =>

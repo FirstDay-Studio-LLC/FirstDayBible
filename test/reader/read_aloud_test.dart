@@ -107,7 +107,7 @@ void main() {
 
     expect(aloud.state, ReadAloudState.playing);
     expect((aloud.book, aloud.chapter, aloud.verse), (gen, 1, 1));
-    expect(speaker.said, ['BSB alpha one.']);
+    expect(speaker.said, ['KJV alpha one.']);
     expect(speaker.rates, [ReadAloudSpeed.slow.rate]);
 
     speed = ReadAloudSpeed.fast;
@@ -187,12 +187,12 @@ void main() {
     expect(aloud.state, ReadAloudState.paused);
     expect(aloud.verse, 1);
     expect(speaker.stops, 1);
-    expect(speaker.said, ['BSB alpha one.']);
+    expect(speaker.said, ['KJV alpha one.']);
 
     aloud.resume();
     await pumpEventQueue();
     expect(aloud.state, ReadAloudState.playing);
-    expect(speaker.said, ['BSB alpha one.', 'BSB alpha one.']);
+    expect(speaker.said, ['KJV alpha one.', 'KJV alpha one.']);
     await speaker.finish();
     expect(aloud.verse, 2);
     aloud.dispose();
@@ -212,7 +212,7 @@ void main() {
 
       aloud.start();
       await pumpEventQueue();
-      reader.setTranslation(BundledBible.kjv);
+      reader.setTranslation(BundledBible.bsb);
       expect(aloud.state, ReadAloudState.stopped);
       aloud.dispose();
     },
@@ -257,10 +257,12 @@ void main() {
       tester,
     ) async {
       final speaker = await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('reader-more')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('read-aloud-button')));
       await tester.pumpAndSettle();
 
-      expect(speaker.said, ['BSB alpha one.']);
+      expect(speaker.said, ['KJV alpha one.']);
       expect(find.text('Reading Genesis 1:1'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('read-aloud-pause')));
