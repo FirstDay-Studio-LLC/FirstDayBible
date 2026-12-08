@@ -188,7 +188,7 @@ class _MorePage extends StatelessWidget {
             key: const ValueKey('marks-tile'),
             leading: const Icon(Icons.bookmarks_outlined),
             title: const Text('Bookmarks and notes'),
-            subtitle: const Text('Bookmarks, highlights and notes'),
+            subtitle: const Text('Bookmarks, highlights, notes and labels'),
             onTap: () => openMarks(context),
           ),
           ListTile(
