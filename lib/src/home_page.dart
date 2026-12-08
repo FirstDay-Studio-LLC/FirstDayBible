@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'annotations/annotations.dart';
+import 'annotations/marks_page.dart';
 import 'app.dart';
 import 'bible/bundled_bibles.dart';
 import 'reader/reader_controller.dart';
@@ -32,8 +34,12 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.store,
     required this.settings,
+    required this.annotations,
     this.bibleLoader,
   });
+
+  /// Bookmarks, highlights and notes.
+  final Annotations annotations;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -79,6 +85,19 @@ class _HomePageState extends State<HomePage> {
     unawaited(place.save(widget.store));
   }
 
+  Future<void> _openMarks(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => MarksPage(
+        annotations: widget.annotations,
+        bible: _reader.text,
+        onOpen: (book, chapter) {
+          _reader.goTo(book, chapter);
+          setState(() => _section = HomeSection.read);
+        },
+      ),
+    ),
+  );
+
   @override
   void dispose() {
     _reader
@@ -94,8 +113,12 @@ class _HomePageState extends State<HomePage> {
         HomeSection.read => ReaderPage(
           controller: _reader,
           settings: widget.settings,
+          annotations: widget.annotations,
         ),
-        HomeSection.more => _MorePage(settings: widget.settings),
+        HomeSection.more => _MorePage(
+          settings: widget.settings,
+          openMarks: _openMarks,
+        ),
         _ => Scaffold(
           appBar: AppBar(title: Text(_section.label)),
           body: _ComingSoon(section: _section),
@@ -150,9 +173,10 @@ class _ComingSoon extends StatelessWidget {
 
 /// The More section: settings, and later backup and about.
 class _MorePage extends StatelessWidget {
-  const _MorePage({required this.settings});
+  const _MorePage({required this.settings, required this.openMarks});
 
   final AppSettings settings;
+  final Future<void> Function(BuildContext context) openMarks;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +184,13 @@ class _MorePage extends StatelessWidget {
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
+          ListTile(
+            key: const ValueKey('marks-tile'),
+            leading: const Icon(Icons.bookmarks_outlined),
+            title: const Text('Bookmarks and notes'),
+            subtitle: const Text('Bookmarks, highlights and notes'),
+            onTap: () => openMarks(context),
+          ),
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Settings'),

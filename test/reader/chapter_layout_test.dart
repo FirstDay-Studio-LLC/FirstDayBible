@@ -62,4 +62,15 @@ void main() {
   test('an empty chapter has no blocks', () {
     expect(layoutChapter(const []), isEmpty);
   });
+
+  test('text pieces know their verse; the gap belongs to the verse before', () {
+    final blocks = layoutChapter(const [
+      Verse('1', 'One.'),
+      Verse('2', 'Two.'),
+    ]);
+    final pieces = (blocks.single as ParagraphBlock).pieces
+        .whereType<TextPiece>()
+        .map((p) => '${p.verse}:${p.text}');
+    expect(pieces, ['1:One. ', '2:Two.']);
+  });
 }

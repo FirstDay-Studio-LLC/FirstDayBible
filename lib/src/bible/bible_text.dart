@@ -41,8 +41,15 @@ class Verse extends ChapterItem {
   final String text;
 
   /// First verse number as an integer.
-  int get first => int.parse(RegExp(r'^\d+').firstMatch(number)![0]!);
+  int get first => verseStart(number);
 }
+
+final RegExp _leadingDigits = RegExp(r'^\d+');
+
+/// First verse number of a verse label such as `16`, `1-2` or `3a`, or 0 if
+/// it doesn't start with a number.
+int verseStart(String number) =>
+    int.tryParse(_leadingDigits.firstMatch(number)?[0] ?? '') ?? 0;
 
 /// The text of one translation, held in memory.
 class BibleText {
