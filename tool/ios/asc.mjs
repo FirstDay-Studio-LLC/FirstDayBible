@@ -8,6 +8,7 @@
 //        an App Store provisioning profile for that bundle ID and the Apple Distribution certificate with that
 //        serial number (reused when one exists, made otherwise); writes it and prints its UUID. With "push" a profile
 //        without the aps-environment entitlement (made before the capability was on) is replaced.
+//   node asc.mjs cert <cert serial>                   checks the Apple Distribution certificate is in the account
 // Prints nothing secret. Exits non-zero with Apple's error text when a call fails.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -91,6 +92,12 @@ if (cmd === 'bundle') {
   }
   fs.writeFileSync(out, Buffer.from(prof.attributes.profileContent, 'base64'));
   console.log(prof.attributes.uuid);
+} else if (cmd === 'cert') {   // is the Apple Distribution certificate with this serial number in the account?
+  const norm = s => s.toUpperCase().replace(/^0+/, '');
+  const certs = await call('GET', '/certificates?filter[certificateType]=DISTRIBUTION&limit=200');
+  const cert = (certs.data || []).find(c => norm(c.attributes.serialNumber) === norm(a[0] || ''));
+  if (!cert) throw new Error('the Apple Distribution certificate in IOS_DIST_P12 is not (or no longer) in the developer account');
+  console.log('in the account, expires ' + cert.attributes.expirationDate);
 } else {
-  throw new Error('usage: asc.mjs bundle|app|profile ...');
+  throw new Error('usage: asc.mjs bundle|app|profile|cert ...');
 }
