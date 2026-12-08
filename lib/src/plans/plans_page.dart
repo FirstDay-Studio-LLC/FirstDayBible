@@ -47,6 +47,7 @@ class TodayPage extends StatefulWidget {
     required this.onOpen,
     this.loader,
     this.guideLoader,
+    this.showGuides = guidesEnabled,
   });
 
   /// The plans being followed and how far the reader has got.
@@ -61,6 +62,10 @@ class TodayPage extends StatefulWidget {
   /// Summaries and quizzes for the readings. Defaults to
   /// [loadBundledGuides].
   final GuideLoader? guideLoader;
+
+  /// Whether to load guides and show the guide button. Defaults to
+  /// [guidesEnabled], which is off in 1.0 builds.
+  final bool showGuides;
 
   @override
   State<TodayPage> createState() => _TodayPageState();
@@ -78,6 +83,7 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   Future<void> _loadGuides() async {
+    if (!widget.showGuides) return;
     try {
       final guides = await (widget.guideLoader ?? loadBundledGuides)();
       if (mounted && !guides.isEmpty) setState(() => _guides = guides);
