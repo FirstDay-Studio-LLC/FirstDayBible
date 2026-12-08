@@ -1,0 +1,49 @@
+name: Dictionary data
+
+# Rebuilds the bundled public-domain Bible dictionaries from their pinned,
+# checksummed sources and checks that the committed files in
+# assets/dictionary match. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_dictionary.dart'
+      - 'tool/dictionary_sources.json'
+      - 'lib/src/study/dictionary_format.dart'
+      - 'lib/src/study/lexicon_format.dart'
+      - 'lib/src/study/cross_reference_format.dart'
+      - 'assets/dictionary/**'
+      - '.github/workflows/dictionary-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dictionary-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-dictionary:
+    name: Rebuild and check dictionary data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build dictionary data
+        run: dart run tool/build_dictionary.dart
+      - name: Committed files match the rebuild
+        run: |
+          git add --intent-to-add assets/dictionary
+          git diff --exit-code --stat -- assets/dictionary

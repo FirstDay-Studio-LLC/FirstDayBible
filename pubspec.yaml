@@ -34,3 +34,4 @@ flutter:
     - assets/lexicon/
     - assets/interlinear/
     - assets/crossrefs/
+    - assets/dictionary/
