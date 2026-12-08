@@ -1,0 +1,18 @@
+{
+  "comment": "Greek New Testament interlinear from STEPBible Data's Translators Amalgamated Greek NT (TAGNT), CC BY 4.0, data by Tyndale House Cambridge and STEPBible.org. Each download is checked against its SHA-256 before use. STEPBible updates these files from time to time; when a checksum stops matching, review the change and update the checksum on purpose.",
+  "files": [
+    {
+      "name": "TAGNT Mat-Jhn",
+      "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAGNT%20Mat-Jhn%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt",
+      "sha256": "d4c0c820fdf9f2b450c9f96ce6103d6875028affd2e44094d753f1329ca1fd85"
+    },
+    {
+      "name": "TAGNT Act-Rev",
+      "url": "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/TAGNT%20Act-Rev%20-%20Translators%20Amalgamated%20Greek%20NT%20-%20STEPBible.org%20CC-BY.txt",
+      "sha256": "122040eeeaeba50d6abbf67b39cacaff687211bda69b080e5d53927c830d9968"
+    }
+  ],
+  "licence": "CC BY 4.0. https://creativecommons.org/licenses/by/4.0/",
+  "credit": "Tyndale House Cambridge and STEP Bible (https://www.stepbible.org), STEPBible Data: https://STEPBible.github.io/STEPBible-Data",
+  "changes": "Only words found in the Nestle-Aland or KJV (Textus Receptus) Greek text are kept, with their Greek, transliteration, English gloss, Strong's numbers and grammar; other columns and variant notes are left out."
+}

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
+import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
 import 'memorize/memorize_page.dart';
@@ -20,6 +21,8 @@ import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
+import 'study/interlinear.dart';
+import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
 import 'study/study_page.dart';
 
@@ -50,6 +53,7 @@ class HomePage extends StatefulWidget {
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
+    this.interlinearLoader,
     this.speaker,
   });
 
@@ -83,6 +87,9 @@ class HomePage extends StatefulWidget {
 
   /// Loads the Greek and Hebrew lexicons; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
+
+  /// Loads the Greek interlinear; null uses the bundled file.
+  final InterlinearLoader? interlinearLoader;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -149,6 +156,18 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Future<void> _openGreek(BuildContext context, BibleBook book, int chapter) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => InterlinearPage(
+            book: book,
+            chapter: chapter,
+            loader: widget.interlinearLoader,
+            lexiconLoader: widget.lexiconLoader,
+          ),
+        ),
+      );
+
   Future<void> _openMemorize(BuildContext context, VerseRef ref) =>
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -190,6 +209,8 @@ class _HomePageState extends State<HomePage> {
             widget.memory.add(ref);
             unawaited(_openMemorize(context, ref));
           },
+          onGreek: (book, chapter) =>
+              unawaited(_openGreek(context, book, chapter)),
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,
