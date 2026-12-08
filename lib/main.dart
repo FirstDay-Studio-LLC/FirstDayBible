@@ -8,13 +8,18 @@ import 'package:path_provider/path_provider.dart';
 
 import 'src/annotations/annotations.dart';
 import 'src/app.dart';
+import 'src/reminder/device_reminder_scheduler.dart';
 import 'src/settings/settings_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await DeviceSettingsStore.open();
   runApp(
-    FirstDayBibleApp(store: store, annotationStore: await _annotationStore()),
+    FirstDayBibleApp(
+      store: store,
+      annotationStore: await _annotationStore(),
+      reminderScheduler: DeviceReminderScheduler(),
+    ),
   );
 }
 

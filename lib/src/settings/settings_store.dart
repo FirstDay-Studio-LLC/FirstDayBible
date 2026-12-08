@@ -94,6 +94,7 @@ const Set<String> settingKeys = {
   SettingKeys.readAloudSpeed,
   SettingKeys.memoryVerses,
   SettingKeys.planProgress,
+  SettingKeys.dailyReminder,
 };
 
 /// Names of the saved values.
@@ -108,4 +109,5 @@ abstract final class SettingKeys {
   static const String readAloudSpeed = 'read_aloud_speed';
   static const String memoryVerses = 'memory_verses';
   static const String planProgress = 'plan_progress';
+  static const String dailyReminder = 'daily_reminder';
 }

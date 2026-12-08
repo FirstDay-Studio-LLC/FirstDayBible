@@ -17,6 +17,7 @@ import 'plans/plans_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
+import 'reminder/daily_reminder.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
@@ -44,6 +45,7 @@ class HomePage extends StatefulWidget {
     required this.annotations,
     required this.memory,
     required this.plans,
+    required this.reminder,
     this.bibleLoader,
     this.planLoader,
     this.speaker,
@@ -60,6 +62,9 @@ class HomePage extends StatefulWidget {
 
   /// The reading plans being followed.
   final PlanProgressStore plans;
+
+  /// The daily reading reminder.
+  final DailyReminder reminder;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -183,6 +188,7 @@ class _HomePageState extends State<HomePage> {
         ),
         HomeSection.more => _MorePage(
           settings: widget.settings,
+          reminder: widget.reminder,
           openMarks: _openMarks,
           openPads: _openPads,
           openMemory: _openMemoryVerses,
@@ -251,12 +257,14 @@ class _ComingSoon extends StatelessWidget {
 class _MorePage extends StatelessWidget {
   const _MorePage({
     required this.settings,
+    required this.reminder,
     required this.openMarks,
     required this.openPads,
     required this.openMemory,
   });
 
   final AppSettings settings;
+  final DailyReminder reminder;
   final Future<void> Function(BuildContext context) openMarks;
   final Future<void> Function(BuildContext context) openPads;
   final Future<void> Function(BuildContext context) openMemory;
@@ -291,10 +299,13 @@ class _MorePage extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Settings'),
-            subtitle: const Text('Theme, accent color and text size'),
+            subtitle: const Text(
+              'Theme, accent color, text size and daily reminder',
+            ),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => SettingsPage(settings: settings),
+                builder: (_) =>
+                    SettingsPage(settings: settings, reminder: reminder),
               ),
             ),
           ),
