@@ -2,9 +2,11 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bible/bible_text.dart';
 import '../bible/bundled_bibles.dart';
 import '../settings/app_settings.dart';
 import 'chapter_layout.dart';
+import 'compare_layout.dart';
 import 'passage_picker.dart';
 import 'reader_controller.dart';
 
@@ -43,6 +45,34 @@ class ReaderPage extends StatelessWidget {
               label: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             actions: [
+              // Values are BundledBible indexes; -1 turns split view off.
+              // (A null value would count as closing the menu.)
+              PopupMenuButton<int>(
+                key: const ValueKey('compare-menu'),
+                tooltip: 'Split view',
+                icon: Icon(
+                  controller.compareWith == null
+                      ? Icons.vertical_split_outlined
+                      : Icons.vertical_split,
+                ),
+                onSelected: (i) => controller.setCompareWith(
+                  i < 0 ? null : BundledBible.values[i],
+                ),
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem<int>(
+                    value: -1,
+                    checked: controller.compareWith == null,
+                    child: const Text('One translation'),
+                  ),
+                  for (final bible in BundledBible.values)
+                    if (bible != controller.translation)
+                      CheckedPopupMenuItem<int>(
+                        value: bible.index,
+                        checked: controller.compareWith == bible,
+                        child: Text('Compare with ${bible.abbreviation}'),
+                      ),
+                ],
+              ),
               PopupMenuButton<BundledBible>(
                 key: const ValueKey('translation-menu'),
                 tooltip: 'Translation',
@@ -72,7 +102,7 @@ class ReaderPage extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) {
-    if (controller.error != null) {
+    if (controller.error != null || controller.compareError != null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -93,8 +123,26 @@ class ReaderPage extends StatelessWidget {
         ),
       );
     }
-    if (controller.text == null) {
+    final compareWith = controller.compareWith;
+    if (controller.text == null ||
+        (compareWith != null && controller.compareText == null)) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (compareWith != null) {
+      return CompareView(
+        key: ValueKey(
+          '${controller.translation.abbreviation} '
+          '${compareWith.abbreviation} '
+          '${controller.book.code} ${controller.chapter}',
+        ),
+        leftTitle: controller.translation.abbreviation,
+        rightTitle: compareWith.abbreviation,
+        rows: pairVerses(controller.items, controller.compareItems),
+        footer: '${controller.translation.name} · ${compareWith.name}',
+        textSize: settings.textSize,
+        onPrevious: controller.hasPrevious ? controller.previous : null,
+        onNext: controller.hasNext ? controller.next : null,
+      );
     }
     return ChapterView(
       key: ValueKey(
@@ -148,7 +196,13 @@ class ChapterView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       itemCount: blocks.length + 1,
       itemBuilder: (context, i) {
-        if (i == blocks.length) return _end(context);
+        if (i == blocks.length) {
+          return ChapterEnd(
+            footer: footer,
+            onPrevious: onPrevious,
+            onNext: onNext,
+          );
+        }
         return switch (blocks[i]) {
           final HeadingBlock h => Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -184,8 +238,152 @@ class ChapterView extends StatelessWidget {
       },
     );
   }
+}
 
-  Widget _end(BuildContext context) {
+/// Two translations of a chapter side by side, verse by verse, with
+/// previous and next buttons at the end.
+class CompareView extends StatelessWidget {
+  const CompareView({
+    super.key,
+    required this.leftTitle,
+    required this.rightTitle,
+    required this.rows,
+    required this.footer,
+    this.textSize = defaultTextSize,
+    this.onPrevious,
+    this.onNext,
+  });
+
+  /// Short names of the two translations, shown above each column.
+  final String leftTitle;
+  final String rightTitle;
+
+  final List<CompareRow> rows;
+
+  /// Small text under the chapter, such as the translations' names.
+  final String footer;
+
+  /// Size of the Bible text in logical pixels.
+  final double textSize;
+
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final body = theme.textTheme.bodyLarge!.copyWith(
+      fontSize: textSize,
+      height: 1.5,
+    );
+    final numberStyle = body.copyWith(
+      fontSize: (textSize * 2 / 3).roundToDouble(),
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.primary,
+    );
+    final titleStyle = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.primary,
+    );
+
+    Widget side(List<Verse> verses, CompareRow row) {
+      if (verses.isEmpty) {
+        return Text(
+          '—',
+          style: body.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          semanticsLabel: 'not in this translation',
+        );
+      }
+      final showNumbers = verses.length > 1 || verses.first.number != row.label;
+      return Text.rich(
+        TextSpan(
+          style: body,
+          children: [
+            for (final v in verses) ...[
+              if (showNumbers)
+                TextSpan(
+                  text: '${v.number} ',
+                  style: numberStyle,
+                  semanticsLabel: 'verse ${v.number} ',
+                ),
+              TextSpan(text: '${plainVerseText(v.text)} '),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      itemCount: rows.length + 2,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                const SizedBox(width: 32),
+                Expanded(child: Text(leftTitle, style: titleStyle)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(rightTitle, style: titleStyle)),
+              ],
+            ),
+          );
+        }
+        if (i == rows.length + 1) {
+          return ChapterEnd(
+            footer: footer,
+            onPrevious: onPrevious,
+            onNext: onNext,
+          );
+        }
+        final row = rows[i - 1];
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    row.label,
+                    style: numberStyle,
+                    semanticsLabel: 'verse ${row.label}',
+                  ),
+                ),
+                Expanded(child: side(row.left, row)),
+                const SizedBox(width: 12),
+                Expanded(child: side(row.right, row)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The end of a chapter: a footer line and previous and next buttons.
+class ChapterEnd extends StatelessWidget {
+  const ChapterEnd({
+    super.key,
+    required this.footer,
+    this.onPrevious,
+    this.onNext,
+  });
+
+  final String footer;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 16),

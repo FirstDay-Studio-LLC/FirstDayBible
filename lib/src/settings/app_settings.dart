@@ -98,14 +98,32 @@ class AppSettings extends ChangeNotifier {
   }
 }
 
-/// Where the reader was: a translation, a book and a chapter.
+/// Where the reader was: a translation, a book and a chapter, and the
+/// translation shown beside it in split view, if any.
 @immutable
 class ReadingPlace {
-  const ReadingPlace(this.translation, this.book, this.chapter);
+  const ReadingPlace(
+    this.translation,
+    this.book,
+    this.chapter, {
+    this.compareWith,
+  });
 
   final BundledBible translation;
   final BibleBook book;
   final int chapter;
+  final BundledBible? compareWith;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReadingPlace &&
+      other.translation == translation &&
+      other.book == book &&
+      other.chapter == chapter &&
+      other.compareWith == compareWith;
+
+  @override
+  int get hashCode => Object.hash(translation, book, chapter, compareWith);
 
   /// Reads the last place from [store], or null if none was saved. A saved
   /// book that doesn't exist is ignored, and the chapter is kept inside the
@@ -118,12 +136,23 @@ class ReadingPlace {
     final chapter = savedChapter is int
         ? savedChapter.clamp(1, book.chapterCount)
         : 1;
-    final savedTranslation = store.values[SettingKeys.translation];
-    final translation = BundledBible.values.firstWhere(
-      (b) => b.abbreviation == savedTranslation,
-      orElse: () => defaultBible,
+    final translation =
+        _bibleByAbbreviation(store.values[SettingKeys.translation]) ??
+        defaultBible;
+    final compare = _bibleByAbbreviation(store.values[SettingKeys.compareWith]);
+    return ReadingPlace(
+      translation,
+      book,
+      chapter,
+      compareWith: compare == translation ? null : compare,
     );
-    return ReadingPlace(translation, book, chapter);
+  }
+
+  static BundledBible? _bibleByAbbreviation(Object? saved) {
+    for (final b in BundledBible.values) {
+      if (b.abbreviation == saved) return b;
+    }
+    return null;
   }
 
   /// Saves this place to [store].
@@ -131,5 +160,9 @@ class ReadingPlace {
     await store.setString(SettingKeys.translation, translation.abbreviation);
     await store.setString(SettingKeys.book, book.code);
     await store.setInt(SettingKeys.chapter, chapter);
+    await store.setString(
+      SettingKeys.compareWith,
+      compareWith?.abbreviation ?? '',
+    );
   }
 }

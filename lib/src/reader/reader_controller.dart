@@ -28,10 +28,15 @@ class ReaderController extends ChangeNotifier {
     this._translation = defaultBible,
     BibleBook? book,
     this._chapter = 1,
+    BundledBible? compareWith,
   }) : _loader = loader ?? loadBundledBibleInBackground,
        _book = book ?? bibleBooks.first {
     _chapter = _chapter.clamp(1, _book.chapterCount);
     _load(_translation);
+    if (compareWith != null && compareWith != _translation) {
+      _compareWith = compareWith;
+      _load(compareWith);
+    }
   }
 
   final BibleLoader _loader;
@@ -43,6 +48,7 @@ class ReaderController extends ChangeNotifier {
   BundledBible _translation;
   BibleBook _book;
   int _chapter;
+  BundledBible? _compareWith;
 
   /// The translation being read.
   BundledBible get translation => _translation;
@@ -65,16 +71,46 @@ class ReaderController extends ChangeNotifier {
   /// Items of the current chapter, or an empty list while loading.
   List<ChapterItem> get items => text?.chapter(_book, _chapter) ?? const [];
 
+  /// The second translation shown in split view, or null when split view
+  /// is off.
+  BundledBible? get compareWith => _compareWith;
+
+  /// The text of [compareWith], or null while it loads, if it failed or
+  /// when split view is off.
+  BibleText? get compareText =>
+      _compareWith == null ? null : _loaded[_compareWith];
+
+  /// Why [compareWith] failed to load, if it did.
+  Object? get compareError =>
+      _compareWith == null ? null : _errors[_compareWith];
+
+  /// Items of the current chapter in [compareWith], or an empty list.
+  List<ChapterItem> get compareItems =>
+      compareText?.chapter(_book, _chapter) ?? const [];
+
   /// Whether there is a chapter before or after the current one.
   bool get hasPrevious => _book.index > 0 || _chapter > 1;
   bool get hasNext =>
       _book.index < bibleBooks.length - 1 || _chapter < _book.chapterCount;
 
   /// Switches translation, keeping the book and chapter.
+  /// If [translation] is the one shown beside it in split view, the two
+  /// swap places.
   void setTranslation(BundledBible translation) {
     if (translation == _translation) return;
+    if (translation == _compareWith) _compareWith = _translation;
     _translation = translation;
     _load(translation);
+    notifyListeners();
+  }
+
+  /// Shows [other] beside the main translation, or turns split view off
+  /// when [other] is null or the main translation.
+  void setCompareWith(BundledBible? other) {
+    final value = other == _translation ? null : other;
+    if (value == _compareWith) return;
+    _compareWith = value;
+    if (value != null) _load(value);
     notifyListeners();
   }
 
@@ -106,10 +142,13 @@ class ReaderController extends ChangeNotifier {
     }
   }
 
-  /// Tries again to load a translation that failed.
+  /// Tries again to load the translations that failed.
   void retry() {
-    _errors.remove(_translation);
-    _load(_translation);
+    final retrying = [_translation, ?_compareWith];
+    for (final bible in retrying) {
+      _errors.remove(bible);
+    }
+    retrying.forEach(_load);
     notifyListeners();
   }
 

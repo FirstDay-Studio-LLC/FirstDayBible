@@ -85,6 +85,68 @@ void main() {
     expect(c.text, isNotNull);
   });
 
+  test('split view loads a second translation and can be turned off', () async {
+    final loader = FakeBibleLoader();
+    final c = ReaderController(loader: loader.call)
+      ..setCompareWith(BundledBible.kjv);
+    expect(c.compareWith, BundledBible.kjv);
+    expect(c.compareText, isNull);
+    await pumpEventQueue();
+    expect(c.compareText!.abbreviation, 'KJV');
+    expect(c.compareItems.whereType<Verse>(), hasLength(2));
+    expect(loader.calls, [BundledBible.bsb, BundledBible.kjv]);
+
+    c.setCompareWith(null);
+    expect(c.compareWith, isNull);
+    expect(c.compareText, isNull);
+    expect(c.compareItems, isEmpty);
+  });
+
+  test('comparing with the main translation turns split view off', () {
+    final c = ReaderController(loader: FakeBibleLoader().call)
+      ..setCompareWith(BundledBible.kjv)
+      ..setCompareWith(BundledBible.bsb);
+    expect(c.compareWith, isNull);
+
+    final same = ReaderController(
+      loader: FakeBibleLoader().call,
+      compareWith: defaultBible,
+    );
+    expect(same.compareWith, isNull);
+  });
+
+  test('picking the compared translation as main swaps the two', () async {
+    final c = ReaderController(
+      loader: FakeBibleLoader().call,
+      compareWith: BundledBible.web,
+    )..setTranslation(BundledBible.web);
+    expect(c.translation, BundledBible.web);
+    expect(c.compareWith, BundledBible.bsb);
+    await pumpEventQueue();
+    expect(c.text!.abbreviation, 'WEB');
+    expect(c.compareText!.abbreviation, 'BSB');
+  });
+
+  test('a failed compare load reports an error and can be retried', () async {
+    var fail = true;
+    Future<BibleText> loader(BundledBible b) async {
+      if (fail && b == BundledBible.asv) throw const FormatException('x');
+      return BibleText.parse(fakeBibleSource(b.abbreviation));
+    }
+
+    final c = ReaderController(loader: loader)
+      ..setCompareWith(BundledBible.asv);
+    await pumpEventQueue();
+    expect(c.error, isNull);
+    expect(c.compareError, isA<FormatException>());
+
+    fail = false;
+    c.retry();
+    await pumpEventQueue();
+    expect(c.compareError, isNull);
+    expect(c.compareText!.abbreviation, 'ASV');
+  });
+
   test('the bundled loader opens a real Bible in the background', () async {
     final text = await loadBundledBibleInBackground(BundledBible.kjv);
     final verses = text.verses(bookByCode('JHN')!, 3).toList();

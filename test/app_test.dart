@@ -98,6 +98,44 @@ void main() {
     expect(find.text('King James Version'), findsOneWidget);
   });
 
+  testWidgets('split view shows two translations verse by verse', (
+    tester,
+  ) async {
+    final store = MemorySettingsStore();
+    await tester.pumpWidget(testApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('compare-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Compare with BSB'), findsNothing);
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<int>, 'Compare with WEB'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CompareView), findsOneWidget);
+    expect(find.text('BSB alpha one. '), findsOneWidget);
+    expect(find.text('WEB alpha one. '), findsOneWidget);
+    expect(find.text('Beta two. Gamma two. '), findsNWidgets(2));
+    expect(find.text('First heading'), findsNothing);
+    expect(store.values[SettingKeys.compareWith], 'WEB');
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Genesis 2'), findsOneWidget);
+    expect(find.text('Genesis two one. '), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('compare-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<int>, 'One translation'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CompareView), findsNothing);
+    expect(find.byType(ChapterView), findsOneWidget);
+    expect(store.values[SettingKeys.compareWith], '');
+  });
+
   testWidgets('dark theme mode uses a dark colour scheme', (tester) async {
     await tester.pumpWidget(
       testApp(store: MemorySettingsStore({SettingKeys.themeMode: 'dark'})),
