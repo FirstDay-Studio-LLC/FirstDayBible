@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bible/bible_text.dart';
 import '../bible/bundled_bibles.dart';
+import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import 'chapter_layout.dart';
 import 'compare_layout.dart';
@@ -29,6 +30,20 @@ class ReaderPage extends StatelessWidget {
     if (choice != null) controller.goTo(choice.book, choice.chapter);
   }
 
+  Future<void> _openSearch(BuildContext context) async {
+    final bible = controller.text;
+    if (bible == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchPage(
+          bible: bible,
+          currentBook: controller.book,
+          onOpen: controller.goTo,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -45,6 +60,14 @@ class ReaderPage extends StatelessWidget {
               label: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             actions: [
+              IconButton(
+                key: const ValueKey('search-button'),
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
+                onPressed: controller.text == null
+                    ? null
+                    : () => _openSearch(context),
+              ),
               // Values are BundledBible indexes; -1 turns split view off.
               // (A null value would count as closing the menu.)
               PopupMenuButton<int>(
