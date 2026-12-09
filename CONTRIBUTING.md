@@ -2,7 +2,7 @@
 
 FirstDay Bible is open source, but **it doesn't accept outside contributions.** All code is written by FirstDay Studio LLC.
 
-- **Pull requests** from people outside FirstDay Studio LLC are closed automatically and are not reviewed or merged.
+- **Pull requests** can only be opened by FirstDay Studio LLC. The repository is set so that only collaborators can open them.
 - **Bug reports and ideas** are welcome as issues. We may build an idea ourselves, but we won't copy code from an issue.
 - **Forks** are fine. The licence lets anyone study, change and share the code under its terms.
 
