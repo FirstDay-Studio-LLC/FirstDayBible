@@ -12,6 +12,7 @@ import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
+import '../layout.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import '../share/share_page.dart';
@@ -49,7 +50,13 @@ class ReaderPage extends StatelessWidget {
     this.onFindVerses,
     this.drawer,
     this.onStudy,
+    this.studyPane,
   });
+
+  /// On tablets in landscape, verse study tools (cross references and
+  /// original words) open here, beside the text. Null always opens them
+  /// over the reader.
+  final StudyPane? studyPane;
 
   /// The side menu opened from the top-left button; null hides the button.
   final Widget? drawer;
@@ -196,6 +203,7 @@ class ReaderPage extends StatelessWidget {
         settings,
         annotations,
         readAloud,
+        ?studyPane,
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
@@ -205,7 +213,10 @@ class ReaderPage extends StatelessWidget {
             : '${controller.translation.abbreviation} · '
                   '${controller.compareWith!.abbreviation}';
         final oldTestament = controller.book.testament == Testament.old;
-        return Scaffold(
+        final pane = studyPane;
+        final paneShown =
+            pane != null && pane.isOpen && showsStudyPane(context);
+        final scaffold = Scaffold(
           drawer: drawer,
           appBar: AppBar(
             leading: drawer == null
@@ -334,10 +345,32 @@ class ReaderPage extends StatelessWidget {
               ),
             ],
           ),
-          body: _body(context),
+          body: paneShown
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _body(context)),
+                    const VerticalDivider(width: 1),
+                    SizedBox(
+                      key: const ValueKey('study-pane'),
+                      width: studyPaneWidth,
+                      child: StudyPaneView(pane: pane),
+                    ),
+                  ],
+                )
+              : _body(context),
           bottomNavigationBar: readAloud.isActive
               ? ReadAloudBar(readAloud: readAloud, settings: settings)
               : null,
+        );
+        if (!paneShown) return scaffold;
+        // Back closes the study pane before it leaves the reader.
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) pane.close();
+          },
+          child: scaffold,
         );
       },
     );
@@ -355,9 +388,30 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  /// Opens a verse study page in the study pane on wide screens, or else
+  /// over the reader. Returns false when it wasn't opened in the pane.
+  bool _openInPane(BuildContext context, Widget page) {
+    final pane = studyPane;
+    if (pane == null || !showsStudyPane(context)) return false;
+    pane.open(page);
+    return true;
+  }
+
   void _openCrossReferences(BuildContext context, VerseRef ref) {
     final bible = controller.text;
     if (bible == null) return;
+    final inPane = _openInPane(
+      context,
+      CrossReferencesPage(
+        key: const ValueKey('pane-cross-references'),
+        verse: ref,
+        bible: bible,
+        onOpen: controller.openPassage,
+        loader: crossReferenceLoader,
+        popOnOpen: false,
+      ),
+    );
+    if (inPane) return;
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -392,20 +446,19 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
-  void _openWords(BuildContext context, VerseRef ref, {String? word}) =>
-      unawaited(
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => VerseWordsPage(
-              verse: ref,
-              word: word,
-              loader: kjvStrongsLoader,
-              lexiconLoader: lexiconLoader,
-              onFindVerses: onFindVerses,
-            ),
-          ),
-        ),
-      );
+  void _openWords(BuildContext context, VerseRef ref, {String? word}) {
+    final page = VerseWordsPage(
+      verse: ref,
+      word: word,
+      loader: kjvStrongsLoader,
+      lexiconLoader: lexiconLoader,
+      onFindVerses: onFindVerses,
+    );
+    if (_openInPane(context, page)) return;
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+    );
+  }
 
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
@@ -766,16 +819,19 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     return SingleChildScrollView(
       key: const ValueKey('chapter-scroll'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final block in blocks) blockWidget(block),
-          ChapterEnd(
-            footer: widget.footer,
-            onPrevious: widget.onPrevious,
-            onNext: widget.onNext,
-          ),
-        ],
+      child: MaxWidth(
+        maxWidth: readingWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final block in blocks) blockWidget(block),
+            ChapterEnd(
+              footer: widget.footer,
+              onPrevious: widget.onPrevious,
+              onNext: widget.onNext,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -931,23 +987,26 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
     return SingleChildScrollView(
       key: const ValueKey('compare-scroll'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const SizedBox(width: 32),
-                Expanded(child: Text(leftTitle, style: titleStyle)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(rightTitle, style: titleStyle)),
-              ],
+      child: MaxWidth(
+        maxWidth: compareWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  const SizedBox(width: 32),
+                  Expanded(child: Text(leftTitle, style: titleStyle)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(rightTitle, style: titleStyle)),
+                ],
+              ),
             ),
-          ),
-          for (final row in rows) rowWidget(row),
-          ChapterEnd(footer: footer, onPrevious: onPrevious, onNext: onNext),
-        ],
+            for (final row in rows) rowWidget(row),
+            ChapterEnd(footer: footer, onPrevious: onPrevious, onNext: onNext),
+          ],
+        ),
       ),
     );
   }

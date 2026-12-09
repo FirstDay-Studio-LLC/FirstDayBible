@@ -13,6 +13,7 @@ import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
 import 'documents/copyrights_page.dart';
 import 'documents/download_documents_page.dart';
+import 'layout.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
@@ -106,6 +107,11 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final ReaderController _reader = _openReader();
+  final StudyPane _studyPane = StudyPane();
+
+  /// Keeps the reader (and where it is scrolled to) when a tablet turns and
+  /// the side menu panel comes or goes.
+  final GlobalKey _readerKey = GlobalKey(debugLabel: 'reader');
   ReadingPlace? _savedPlace;
   late final ReadAloud _readAloud = ReadAloud(
     reader: _reader,
@@ -227,6 +233,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _readAloud.dispose();
+    _studyPane.dispose();
     _reader
       ..removeListener(_savePlace)
       ..dispose();
@@ -306,13 +313,58 @@ class _HomePageState extends State<HomePage> {
     if (choice != null) _reader.setTranslation(choice);
   }
 
+  /// The side menu. As a drawer, each choice closes it first; as a panel
+  /// beside the reader (tablets), it stays open.
+  Widget _menu(BuildContext context, {required bool permanent}) {
+    // Opens [open] from the home screen, closing the drawer first.
+    void go(Future<void> Function(BuildContext) open) {
+      if (!permanent) Navigator.of(context).pop();
+      unawaited(open(this.context));
+    }
+
+    void now(VoidCallback action) {
+      if (!permanent) Navigator.of(context).pop();
+      action();
+    }
+
+    return AppMenu(
+      permanent: permanent,
+      onChooseBible: () => go(_chooseBible),
+      onFind: () => go(_openSearch),
+      onReadAloud: () => now(_readAloud.start),
+      onBookmarks: () => go(_openMarks),
+      onStudyPads: () => go(_openPads),
+      onMemoryVerses: () => go(_openMemoryVerses),
+      onDailyReading: () => go(_openToday),
+      onStudyTools: () => go(_openStudy),
+      onHistory: () => go(_openHistory),
+      onSettings: () => go(_openSettings),
+      onDownloads: () => go(
+        (context) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DownloadDocumentsPage(),
+          ),
+        ),
+      ),
+      onCopyrights: () => go(
+        (context) => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const CopyrightsPage())),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ReaderPage(
+    // Tablets keep the side menu open beside the reader.
+    final panel = showsMenuPanel(context);
+    final reader = ReaderPage(
+      key: _readerKey,
       controller: _reader,
       settings: widget.settings,
       annotations: widget.annotations,
       readAloud: _readAloud,
+      studyPane: _studyPane,
       onMemorize: (ref) {
         widget.memory.add(ref);
         unawaited(_openMemorize(context, ref));
@@ -325,45 +377,19 @@ class _HomePageState extends State<HomePage> {
       kjvStrongsLoader: widget.kjvStrongsLoader,
       lexiconLoader: widget.lexiconLoader,
       onFindVerses: _findVerses,
-      drawer: Builder(
-        builder: (context) {
-          // Closes the menu, then opens [open] from the home screen.
-          void go(Future<void> Function(BuildContext) open) {
-            Navigator.of(context).pop();
-            unawaited(open(this.context));
-          }
-
-          void now(VoidCallback action) {
-            Navigator.of(context).pop();
-            action();
-          }
-
-          return AppMenu(
-            onChooseBible: () => go(_chooseBible),
-            onFind: () => go(_openSearch),
-            onReadAloud: () => now(_readAloud.start),
-            onBookmarks: () => go(_openMarks),
-            onStudyPads: () => go(_openPads),
-            onMemoryVerses: () => go(_openMemoryVerses),
-            onDailyReading: () => go(_openToday),
-            onStudyTools: () => go(_openStudy),
-            onHistory: () => go(_openHistory),
-            onSettings: () => go(_openSettings),
-            onDownloads: () => go(
-              (context) => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DownloadDocumentsPage(),
-                ),
-              ),
-            ),
-            onCopyrights: () => go(
-              (context) => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const CopyrightsPage()),
-              ),
-            ),
-          );
-        },
-      ),
+      drawer: panel
+          ? null
+          : Builder(builder: (context) => _menu(context, permanent: false)),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (panel) ...[
+          Builder(builder: (context) => _menu(context, permanent: true)),
+          const VerticalDivider(width: 1),
+        ],
+        Expanded(child: reader),
+      ],
     );
   }
 }

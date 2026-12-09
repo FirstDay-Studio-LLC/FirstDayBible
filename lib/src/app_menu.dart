@@ -19,7 +19,12 @@ class AppMenu extends StatelessWidget {
     required this.onSettings,
     required this.onDownloads,
     required this.onCopyrights,
+    this.permanent = false,
   });
+
+  /// Whether the menu stays open beside the reader (tablets) instead of
+  /// sliding over it.
+  final bool permanent;
 
   final VoidCallback onChooseBible;
   final VoidCallback onFind;
@@ -45,7 +50,10 @@ class AppMenu extends StatelessWidget {
           onTap: onTap,
         );
     return Drawer(
-      key: const ValueKey('app-menu'),
+      key: ValueKey(permanent ? 'app-menu-panel' : 'app-menu'),
+      elevation: permanent ? 0 : null,
+      shape: permanent ? const RoundedRectangleBorder() : null,
+      backgroundColor: permanent ? theme.colorScheme.surfaceContainerLow : null,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
