@@ -1,0 +1,49 @@
+name: Strong's tagged text data
+
+# Builds the King James Version's Strong's numbers from the same pinned,
+# checksummed ebible.org download as the bundled KJV and runs the tests that
+# need the real file. The built file is not committed: release builds run
+# the same tool first. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tool/build_tagged_text.dart'
+      - 'tool/bible_sources.json'
+      - 'lib/src/study/tagged_text_format.dart'
+      - 'lib/src/bible/books.dart'
+      - 'lib/src/bible/reference.dart'
+      - 'lib/src/bible/usfm.dart'
+      - 'test/study/tagged_text_data_test.dart'
+      - '.github/workflows/tagged-text-data.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tagged-text-data-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build-tagged-text:
+    name: Build and test Strong's tagged text
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build Strong's tagged text
+        run: dart run tool/build_tagged_text.dart
+      - name: Test with the real data
+        run: flutter test test/study/tagged_text_data_test.dart

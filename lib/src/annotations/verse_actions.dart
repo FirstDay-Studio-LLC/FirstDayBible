@@ -22,6 +22,7 @@ class VerseActionsSheet extends StatelessWidget {
     this.onMemorize,
     this.onShare,
     this.onCrossReferences,
+    this.onWords,
   });
 
   final VerseRef ref;
@@ -39,6 +40,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the cross references for [ref]; hidden when null.
   final VoidCallback? onCrossReferences;
 
+  /// Opens the verse's words with their Strong's numbers; hidden when null.
+  final VoidCallback? onWords;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
@@ -48,6 +52,7 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onMemorize,
     VoidCallback? onShare,
     VoidCallback? onCrossReferences,
+    VoidCallback? onWords,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -59,6 +64,7 @@ class VerseActionsSheet extends StatelessWidget {
       onMemorize: onMemorize,
       onShare: onShare,
       onCrossReferences: onCrossReferences,
+      onWords: onWords,
     ),
   );
 
@@ -170,6 +176,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       crossReferences();
+                    },
+                  ),
+                if (onWords case final words?)
+                  ListTile(
+                    key: const ValueKey('verse-words'),
+                    leading: const Icon(Icons.translate),
+                    title: const Text("Original words (Strong's)"),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      words();
                     },
                   ),
                 if (onShare case final share?)
@@ -331,6 +347,7 @@ void showVerseActions(
   VoidCallback? onMemorize,
   VoidCallback? onShare,
   VoidCallback? onCrossReferences,
+  VoidCallback? onWords,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
@@ -340,5 +357,6 @@ void showVerseActions(
     onMemorize: onMemorize,
     onShare: onShare,
     onCrossReferences: onCrossReferences,
+    onWords: onWords,
   ),
 );

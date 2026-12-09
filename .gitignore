@@ -43,3 +43,6 @@ app.*.map.json
 
 # Built by tool/build_cross_references.dart (not committed)
 /assets/crossrefs/*.gz
+
+# Built by tool/build_tagged_text.dart (not committed)
+/assets/tagged/*.gz

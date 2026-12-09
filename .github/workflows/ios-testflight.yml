@@ -68,6 +68,10 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - name: Get packages
         run: flutter pub get --enforce-lockfile
+      - name: Build data files that are not committed
+        run: |
+          dart run tool/build_cross_references.dart
+          dart run tool/build_tagged_text.dart
       - name: Release archive without signing (pull requests)
         if: github.event_name == 'pull_request'
         env:
