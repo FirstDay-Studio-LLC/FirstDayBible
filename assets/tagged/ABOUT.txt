@@ -1,0 +1,5 @@
+King James Version with Strong's numbers, from the eBible.org USFM edition
+(https://ebible.org/eng-kjv2006/), public domain in the United States.
+The data file kjv-strongs.fdt.gz is built by tool/build_tagged_text.dart
+from the same download as the bundled KJV (pinned in
+tool/bible_sources.json); it is not kept in the repository.
