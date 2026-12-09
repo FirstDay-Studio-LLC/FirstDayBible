@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../annotations/verse_actions.dart' show plainWord;
 import '../bible/reference.dart';
 import 'lexicon.dart';
 import 'study_page.dart';
@@ -21,12 +22,17 @@ class VerseWordsPage extends StatefulWidget {
   const VerseWordsPage({
     super.key,
     required this.verse,
+    this.word,
     this.loader,
     this.lexiconLoader,
     this.onFindVerses,
   });
 
   final VerseRef verse;
+
+  /// The word tapped in the reader; only its Hebrew or Greek is shown, with
+  /// a button for the rest of the verse. Null shows every word.
+  final String? word;
 
   /// Loads the tagged words; null uses the bundled file.
   final TaggedTextLoader? loader;
@@ -43,6 +49,7 @@ class VerseWordsPage extends StatefulWidget {
 
 class _VerseWordsPageState extends State<VerseWordsPage> {
   late final Future<(TaggedText?, List<Lexicon>)> _data = _load();
+  late bool _allWords = widget.word == null;
 
   Future<(TaggedText?, List<Lexicon>)> _load() async {
     final tagged = await (widget.loader ?? loadBundledKjvStrongs)();
@@ -57,7 +64,13 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Words: ${widget.verse.label}')),
+      appBar: AppBar(
+        title: Text(
+          widget.word == null || _allWords
+              ? 'Words: ${widget.verse.label}'
+              : '"${plainWord(widget.word!)}": ${widget.verse.label}',
+        ),
+      ),
       body: FutureBuilder<(TaggedText?, List<Lexicon>)>(
         future: _data,
         builder: (context, snapshot) {
@@ -99,6 +112,33 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
         style: theme.textTheme.bodySmall,
       ),
     );
+    final word = widget.word;
+    final matches = word == null ? words : matchTaggedWords(words, word);
+    final showAll = _allWords || matches.isEmpty;
+    final shown = showAll ? words : matches;
+    final header = [
+      if (word != null && matches.isEmpty && words.isNotEmpty)
+        _Message(
+          key: const ValueKey('word-untagged'),
+          text:
+              '"${plainWord(word)}" has no Strong\'s number in this verse. '
+              'These are the words that do:',
+        ),
+    ];
+    final more = [
+      if (!showAll)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('words-all'),
+              onPressed: () => setState(() => _allWords = true),
+              child: const Text('All words in this verse'),
+            ),
+          ),
+        ),
+    ];
     if (words.isEmpty) {
       return ListView(
         children: [
@@ -113,7 +153,8 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     return ListView(
       key: const ValueKey('words-list'),
       children: [
-        for (final (i, word) in words.indexed)
+        ...header,
+        for (final (i, word) in shown.indexed)
           for (final (j, strong) in word.strongs.indexed)
             _WordTile(
               key: ValueKey('word-$i-$j'),
@@ -129,6 +170,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
                 ),
               ),
             ),
+        ...more,
         credit,
       ],
     );
@@ -187,4 +229,16 @@ List<LexiconEntry> lookupTaggedStrong(List<Lexicon> lexicons, String strong) {
   final plain = strong.replaceFirst(RegExp(r'[A-Za-z]$'), '');
   if (plain == strong) return found;
   return [for (final l in lexicons) ...l.lookup(plain)];
+}
+
+/// The tagged phrases in [words] that contain [word], ignoring case and
+/// punctuation.
+List<TaggedWord> matchTaggedWords(List<TaggedWord> words, String word) {
+  String norm(String s) => plainWord(s).toLowerCase();
+  final target = norm(word);
+  if (target.isEmpty) return const [];
+  return [
+    for (final w in words)
+      if (w.text.split(RegExp(r'\s+')).any((t) => norm(t) == target)) w,
+  ];
 }

@@ -23,6 +23,8 @@ class VerseActionsSheet extends StatelessWidget {
     this.onShare,
     this.onCrossReferences,
     this.onWords,
+    this.word,
+    this.onWord,
   });
 
   final VerseRef ref;
@@ -43,6 +45,12 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the verse's words with their Strong's numbers; hidden when null.
   final VoidCallback? onWords;
 
+  /// The word that was tapped to open the sheet, or null.
+  final String? word;
+
+  /// Opens the Hebrew or Greek behind [word]; hidden when null.
+  final VoidCallback? onWord;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
@@ -53,6 +61,8 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onShare,
     VoidCallback? onCrossReferences,
     VoidCallback? onWords,
+    String? word,
+    VoidCallback? onWord,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -65,6 +75,8 @@ class VerseActionsSheet extends StatelessWidget {
       onShare: onShare,
       onCrossReferences: onCrossReferences,
       onWords: onWords,
+      word: word,
+      onWord: onWord,
     ),
   );
 
@@ -176,6 +188,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       crossReferences();
+                    },
+                  ),
+                if ((word, onWord) case (final w?, final open?))
+                  ListTile(
+                    key: const ValueKey('verse-word'),
+                    leading: const Icon(Icons.translate),
+                    title: Text('Original word for "${plainWord(w)}"'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      open();
                     },
                   ),
                 if (onWords case final words?)
@@ -348,6 +370,8 @@ void showVerseActions(
   VoidCallback? onShare,
   VoidCallback? onCrossReferences,
   VoidCallback? onWords,
+  String? word,
+  VoidCallback? onWord,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
@@ -358,5 +382,13 @@ void showVerseActions(
     onShare: onShare,
     onCrossReferences: onCrossReferences,
     onWords: onWords,
+    word: word,
+    onWord: onWord,
   ),
+);
+
+/// [word] without the punctuation around it, such as `God` for `God,`.
+String plainWord(String word) => word.trim().replaceAll(
+  RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true),
+  '',
 );

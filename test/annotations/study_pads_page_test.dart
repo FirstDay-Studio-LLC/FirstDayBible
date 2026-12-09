@@ -42,6 +42,7 @@ void main() {
     final store = await start(tester);
 
     await tapVerse(tester, 'Gamma two.');
+    await tester.ensureVisible(find.byKey(const ValueKey('pad-add-verse')));
     await tester.tap(find.byKey(const ValueKey('pad-add-verse')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pick-pad-new')));
