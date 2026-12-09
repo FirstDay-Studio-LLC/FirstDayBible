@@ -20,9 +20,14 @@ class CrossReferencesPage extends StatefulWidget {
     required this.bible,
     required this.onOpen,
     this.loader,
+    this.popOnOpen = true,
   });
 
   final VerseRef verse;
+
+  /// Whether opening a cross reference closes this page first. The study
+  /// pane on tablets keeps it open beside the text.
+  final bool popOnOpen;
 
   /// The translation the previews are shown in.
   final BibleText bible;
@@ -43,7 +48,7 @@ class _CrossReferencesPageState extends State<CrossReferencesPage> {
   bool _showAll = false;
 
   void _open(Passage passage) {
-    Navigator.of(context).pop();
+    if (widget.popOnOpen) Navigator.of(context).pop();
     widget.onOpen(passage);
   }
 
