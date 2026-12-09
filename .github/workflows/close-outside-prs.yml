@@ -1,27 +1,47 @@
 name: Close outside pull requests
 
 # FirstDay Bible doesn't accept outside contributions (see CONTRIBUTING.md).
-# This workflow never checks out or runs the pull request's code.
+#
+# This used to run on pull_request_target, but since December 2, 2026 GitHub
+# blocks that trigger in public repositories unless an Actions event policy
+# allows it, so every run ended in startup_failure. It now runs on a schedule
+# (and by hand) instead: it lists open pull requests and closes any opened by
+# someone who isn't an owner, member or collaborator. It never checks out or
+# runs any pull request's code.
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-5zndfp]
 
 permissions:
   pull-requests: write
 
+concurrency:
+  group: close-outside-prs
+  cancel-in-progress: false
+
 jobs:
   close:
-    if: >-
-      github.event.pull_request.author_association != 'OWNER' &&
-      github.event.pull_request.author_association != 'MEMBER' &&
-      github.event.pull_request.author_association != 'COLLABORATOR'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Comment and close
+      - name: Comment on and close outside pull requests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          gh pr comment "$PR" --repo "$REPO" --body "Thanks for your interest. FirstDay Bible doesn't accept outside code contributions, so this pull request has been closed automatically. Bug reports and ideas are welcome as issues. See CONTRIBUTING.md."
-          gh pr close "$PR" --repo "$REPO"
+          set -euo pipefail
+          message="Thanks for your interest. FirstDay Bible doesn't accept outside code contributions, so this pull request has been closed automatically. Bug reports and ideas are welcome as issues. See CONTRIBUTING.md."
+          outside=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.author_association != "OWNER" and .author_association != "MEMBER" and .author_association != "COLLABORATOR" and .user.type != "Bot") | .number')
+          if [ -z "$outside" ]; then
+            echo "No outside pull requests are open."
+            exit 0
+          fi
+          for pr in $outside; do
+            echo "Closing outside pull request #$pr"
+            gh pr comment "$pr" --repo "$REPO" --body "$message"
+            gh pr close "$pr" --repo "$REPO"
+          done
