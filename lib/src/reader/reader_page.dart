@@ -237,11 +237,19 @@ class ReaderPage extends StatelessWidget {
                 InkWell(
                   key: const ValueKey('passage-button'),
                   onTap: () => _pickPassage(context),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
+                  // The whole book name on one line: long names such as
+                  // "1 Thessalonians 5" shrink to fit instead of being cut
+                  // off or split.
+                  child: FittedBox(
+                    key: const ValueKey('passage-title'),
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
+                    ),
                   ),
                 ),
                 InkWell(
