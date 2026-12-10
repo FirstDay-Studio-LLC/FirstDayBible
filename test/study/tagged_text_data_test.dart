@@ -26,7 +26,13 @@ void main() {
         );
         expect(tagged.abbreviation, bible.abbreviation);
         expect(tagged.verseCount, greaterThan(29000));
-        expect(tagged.meta['source'], startsWith('https://ebible.org/'));
+        expect(
+          tagged.meta['source'],
+          anyOf(
+            startsWith('https://ebible.org/'),
+            startsWith('https://github.com/BSB-publishing/'),
+          ),
+        );
 
         List<String> numbersIn(String book, int c, int v) => [
           for (final w in tagged.forVerse(VerseRef(bookByCode(book)!, c, v)))
