@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../reminder/daily_reminder.dart';
 import '../study/lexicon_format.dart' show StrongsDictionary;
+import '../study/strongs_inline.dart' show StrongsDisplay;
 import 'app_settings.dart';
 
 /// Appearance settings (light/dark, accent colour and Bible text size) and
@@ -143,6 +144,29 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               const _Header("Strong's numbers"),
+              ListTile(
+                title: const Text('Show in the text (KJV and BSB)'),
+                subtitle: SegmentedButton<StrongsDisplay>(
+                  key: const ValueKey('strongs-display'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: StrongsDisplay.numbers,
+                      label: Text('Numbers'),
+                    ),
+                    ButtonSegment(
+                      value: StrongsDisplay.words,
+                      label: Text('Underline'),
+                    ),
+                    ButtonSegment(
+                      value: StrongsDisplay.off,
+                      label: Text('Off'),
+                    ),
+                  ],
+                  selected: {settings.strongsDisplay},
+                  onSelectionChanged: (v) => settings.strongsDisplay = v.single,
+                ),
+              ),
               for (final d in StrongsDictionary.values)
                 ListTile(
                   key: ValueKey('strongs-dictionary-${d.name}'),

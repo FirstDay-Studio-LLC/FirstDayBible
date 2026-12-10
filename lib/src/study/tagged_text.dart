@@ -7,7 +7,7 @@
 import 'dart:convert';
 import 'dart:io' show gzip;
 
-import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/foundation.dart' show FlutterError, compute;
 import 'package:flutter/services.dart';
 
 import '../bible/bundled_bibles.dart';
@@ -62,7 +62,9 @@ Future<TaggedText?> _loadBundled(AssetBundle bundle, BundledBible bible) async {
   } on FlutterError {
     return null;
   }
-  return decodeTaggedText(
+  // Reading a whole Bible's tags takes a moment: do it off the UI thread.
+  return compute(
+    decodeTaggedText,
     data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
   );
 }

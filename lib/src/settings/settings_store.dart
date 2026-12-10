@@ -101,6 +101,7 @@ const Set<String> settingKeys = {
   SettingKeys.booksDownColumns,
   SettingKeys.swipeChapters,
   SettingKeys.strongsDictionary,
+  SettingKeys.strongsDisplay,
 };
 
 /// Names of the saved values.
@@ -122,4 +123,5 @@ abstract final class SettingKeys {
   static const String booksDownColumns = 'books_down_columns';
   static const String swipeChapters = 'swipe_chapters';
   static const String strongsDictionary = 'strongs_dictionary';
+  static const String strongsDisplay = 'strongs_display';
 }
