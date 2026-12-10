@@ -716,23 +716,39 @@ Set<int> _parseReadingStatus(Object? raw) {
   return result;
 }
 
-/// Maps a 32-bit ARGB color integer to the closest [HighlightColor].
+/// Maps a 32-bit ARGB color integer to the closest [HighlightColor] by hue
+/// (so saturated Android highlight colors map intuitively onto pastel tints).
 HighlightColor nearestHighlightColor(int argb) {
-  final r = (argb >> 16) & 0xFF;
-  final g = (argb >> 8) & 0xFF;
-  final b = argb & 0xFF;
+  final r = ((argb >> 16) & 0xFF) / 255.0;
+  final g = ((argb >> 8) & 0xFF) / 255.0;
+  final b = (argb & 0xFF) / 255.0;
+  final maxC = r >= g && r >= b ? r : (g >= b ? g : b);
+  final minC = r <= g && r <= b ? r : (g <= b ? g : b);
+  final delta = maxC - minC;
+  if (delta < 0.05) return HighlightColor.yellow;
+  final double rawHue;
+  if (maxC == r) {
+    rawHue = 60.0 * ((g - b) / delta % 6);
+  } else if (maxC == g) {
+    rawHue = 60.0 * ((b - r) / delta + 2);
+  } else {
+    rawHue = 60.0 * ((r - g) / delta + 4);
+  }
+  final hue = (rawHue + 360.0) % 360.0;
+  const targets = [
+    (HighlightColor.yellow, 55.0),
+    (HighlightColor.green, 130.0),
+    (HighlightColor.blue, 210.0),
+    (HighlightColor.pink, 330.0),
+    (HighlightColor.orange, 30.0),
+  ];
   var best = HighlightColor.yellow;
-  var bestDist = 1 << 30;
-  for (final choice in HighlightColor.values) {
-    final cr = (choice.color.r * 255).round();
-    final cg = (choice.color.g * 255).round();
-    final cb = (choice.color.b * 255).round();
-    final dr = r - cr;
-    final dg = g - cg;
-    final db = b - cb;
-    final dist = dr * dr + dg * dg + db * db;
-    if (dist < bestDist) {
-      bestDist = dist;
+  var bestDiff = 360.0;
+  for (final (choice, targetHue) in targets) {
+    final diff = (hue - targetHue).abs();
+    final circular = diff > 180.0 ? 360.0 - diff : diff;
+    if (circular < bestDiff) {
+      bestDiff = circular;
       best = choice;
     }
   }

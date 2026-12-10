@@ -103,7 +103,6 @@ int? verseRefToKjvOrdinal(VerseRef ref) {
   }
   var cursor = 2;
   for (var b = 0; b < bookIdx; b++) {
-    if (b == 39) cursor++;
     cursor++;
     for (final vCount in _kjvVersesPerChapter[b]) {
       cursor += vCount + 1;

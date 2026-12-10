@@ -139,7 +139,7 @@ void main() {
 
       // Imported backup round-trips cleanly through FirstDay's own format.
       final roundTrip = readBackup(encodeBackup(backup));
-      expect(roundTrip.marks.keys, backup.marks.keys);
+      expect(roundTrip.marks.keys.toSet(), backup.marks.keys.toSet());
       expect(roundTrip.pads.single.entries, hasLength(3));
     });
 
