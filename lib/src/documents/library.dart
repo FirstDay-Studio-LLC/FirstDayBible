@@ -123,7 +123,9 @@ const List<LibraryDocument> bundledDocuments = [
         'The Holy Bible, Berean Standard Bible, BSB. The Berean Bible text '
         'was dedicated to the public domain (CC0) on April 30, 2023, and may '
         'be freely used, copied and shared. See https://berean.bible/terms.htm '
-        "Its Strong's numbers come from the same eBible.org edition.",
+        "Its Strong's numbers come from the Berean translation tables (also "
+        'public domain), as converted to USFM by BSB-publishing/bsb2usfm '
+        '(https://github.com/BSB-publishing/bsb2usfm, Unlicense).',
     source: 'https://ebible.org/Scriptures/engbsb_usfm.zip',
   ),
   LibraryDocument(
@@ -137,9 +139,7 @@ const List<LibraryDocument> bundledDocuments = [
     copyright:
         'The World English Bible is in the public domain. "World English '
         'Bible" is a trademark of eBible.org, so the text is shown exactly '
-        'as published. See https://ebible.org/engwebp/copyright.htm '
-        "Its Strong's numbers come from the same eBible.org edition and are "
-        'shown apart from the text.',
+        'as published. See https://ebible.org/engwebp/copyright.htm',
     source: 'https://ebible.org/Scriptures/engwebp_usfm.zip',
   ),
   LibraryDocument(
@@ -152,8 +152,7 @@ const List<LibraryDocument> bundledDocuments = [
     licence: 'Public domain',
     copyright:
         'The American Standard Version was published in 1901 and is in the '
-        "public domain. Its Strong's numbers come from the same eBible.org "
-        'edition.',
+        'public domain.',
     source: 'https://ebible.org/eng-asv/',
   ),
   LibraryDocument(

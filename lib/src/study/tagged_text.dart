@@ -16,12 +16,12 @@ import 'tagged_text_format.dart';
 export 'tagged_text_format.dart';
 
 /// The bundled translations whose Strong's numbers are built into the app
-/// (each marked `"strongs": true` in tool/bible_sources.json).
+/// (each with a `strongs` entry in tool/bible_sources.json). The WEB and
+/// ASV are left out on purpose: eBible.org's Strong's numbers for them are
+/// matched by machine and too often wrong.
 const Set<BundledBible> biblesWithStrongs = {
   BundledBible.kjv,
   BundledBible.bsb,
-  BundledBible.web,
-  BundledBible.asv,
 };
 
 /// Where the build tool puts [bible]'s tagged words in the app's assets,
@@ -30,8 +30,12 @@ String strongsAsset(BundledBible bible) =>
     'assets/tagged/${bible.abbreviation.toLowerCase()}-strongs.fdt.gz';
 
 /// Credit shown under a translation's tagged words.
-String strongsCredit(BundledBible bible) =>
-    "${bible.name} with Strong's numbers from eBible.org (public domain).";
+String strongsCredit(BundledBible bible) => switch (bible) {
+  BundledBible.bsb =>
+    "Berean Standard Bible with Strong's numbers from the Berean "
+        'translation tables (public domain).',
+  _ => "${bible.name} with Strong's numbers from eBible.org (public domain).",
+};
 
 /// Loads a translation's tagged words, or returns null when this build of
 /// the app does not include them. Tests pass a small fake.

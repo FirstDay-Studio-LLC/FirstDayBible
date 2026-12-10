@@ -1,8 +1,9 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 //
-// Builds the Strong's numbers of each bundled translation marked
-// `"strongs": true` in tool/bible_sources.json, from the same pinned,
-// checksummed ebible.org USFM download as the bundled text, and writes
+// Builds the Strong's numbers of each bundled translation with a `strongs`
+// entry in tool/bible_sources.json, from a pinned, checksummed USFM download
+// (the bundled text's own ebible.org download for `"strongs": true`, or the
+// download the entry names), and writes
 // assets/tagged/<abbreviation>-strongs.fdt.gz (such as kjv-strongs.fdt.gz)
 // in the app's `#FDTAG1` format (see lib/src/study/tagged_text_format.dart).
 //
@@ -25,12 +26,15 @@ import 'package:firstday_bible/src/study/tagged_text_format.dart';
 
 const int _maxDownloadBytes = 60 * 1024 * 1024;
 
-/// Fewer tagged verses than this means the source changed shape. (The BSB
-/// download, the lowest, had 29,775 tagged verses in December 2026.)
+/// Where downloads may come from. GitHub release downloads redirect to
+/// GitHub's own file host; the checksum is checked either way.
+const Set<String> _allowedHosts = {'ebible.org', 'github.com'};
+
+/// Fewer tagged verses than this means the source changed shape.
 const int _minVerses = 29000;
 
-/// Builds every translation in tool/bible_sources.json marked
-/// `"strongs": true`. With `--survey`, also downloads the others and prints
+/// Builds every translation in tool/bible_sources.json that has a
+/// `strongs` entry. With `--survey`, also downloads the others and prints
 /// how many Strong's-tagged words each has, without writing them.
 Future<void> main(List<String> args) async {
   final survey = args.contains('--survey');
@@ -40,9 +44,15 @@ Future<void> main(List<String> args) async {
   final sources = (config['bibles']! as List<Object?>)
       .cast<Map<String, Object?>>();
   var built = 0;
-  for (final source in sources) {
-    final wanted = source['strongs'] == true;
+  for (final bible in sources) {
+    final strongs = bible['strongs'];
+    final wanted = strongs != null && strongs != false;
     if (!wanted && !survey) continue;
+    // `"strongs": true` uses the bundled text's own download; an object
+    // names a separate download of the same translation.
+    final source = strongs is Map<String, Object?>
+        ? {...strongs, 'abbreviation': bible['abbreviation']}
+        : bible;
     await _build(source, write: wanted);
     if (wanted) built++;
   }
@@ -57,8 +67,8 @@ String _outputFor(String abbreviation) =>
 Future<void> _build(Map<String, Object?> source, {required bool write}) async {
   final abbreviation = source['abbreviation']! as String;
   final url = Uri.parse(source['url']! as String);
-  if (url.scheme != 'https' || url.host != 'ebible.org') {
-    throw StateError('Only https://ebible.org sources are allowed');
+  if (url.scheme != 'https' || !_allowedHosts.contains(url.host)) {
+    throw StateError('Only https://ebible.org and github.com are allowed');
   }
 
   final bytes = await _download(url);
@@ -73,12 +83,6 @@ Future<void> _build(Map<String, Object?> source, {required bool write}) async {
   final booksSeen = <String>{};
   for (final file in ZipDecoder().decodeBytes(bytes).files) {
     if (!file.isFile || !file.name.toLowerCase().endsWith('.usfm')) continue;
-    final debugText = utf8.decode(file.content);
-    if (debugText.contains(r'\id JHN')) {
-      final i = debugText.indexOf(r'\c 3');
-      final j = debugText.indexOf(r'\v 16 ', i);
-      stdout.writeln('DEBUG $abbreviation ${debugText.substring(j, j + 700)}');
-    }
     final book = taggedWordsInUsfmBook(utf8.decode(file.content));
     if (book == null) continue;
     for (final ref in book.keys) {

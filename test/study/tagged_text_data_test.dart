@@ -56,7 +56,7 @@ void main() {
     final marked = {
       for (final b
           in (config['bibles']! as List<Object?>).cast<Map<String, Object?>>())
-        if (b['strongs'] == true) b['abbreviation'],
+        if (b['strongs'] != null) b['abbreviation'],
     };
     expect(marked, {for (final b in biblesWithStrongs) b.abbreviation});
   });

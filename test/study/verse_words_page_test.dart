@@ -109,10 +109,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(asked, [BundledBible.bsb]);
-    expect(
-      find.textContaining("Berean Standard Bible with Strong's numbers"),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Berean translation tables'), findsOneWidget);
   });
 
   testWidgets('says when a verse has no numbers', (tester) async {

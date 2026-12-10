@@ -87,6 +87,26 @@ void main() {
       expect(verses[ref('GEN', 2, 1)]!.single.text, 'zeta');
     });
 
+    test('keeps a psalm title that starts verse 1', () {
+      const psalm = r'''
+\id PSA Test
+\c 23
+\s1 The LORD Is My Shepherd
+\d \v 1 \w A Psalm|strong="H4210"\w* \w of David|strong="H1732"\w*.
+\q1 \w The LORD|strong="H3068"\w* \w is my shepherd|strong="H7462"\w*;
+\d \w not a verse|strong="H9999"\w*
+\q1 \v 2 \w He makes me lie down|strong="H7257"\w*
+''';
+      final verses = taggedWordsInUsfmBook(psalm)!;
+      expect(verses[ref('PSA', 23, 1)]!.map((w) => w.strongs.single), [
+        'H4210',
+        'H1732',
+        'H3068',
+        'H7462',
+      ]);
+      expect(verses[ref('PSA', 23, 2)]!.single.strongs, ['H7257']);
+    });
+
     test('ignores books outside the 66', () {
       expect(taggedWordsInUsfmBook('\\id FRT\n\\c 1\n\\v 1 x'), isNull);
     });

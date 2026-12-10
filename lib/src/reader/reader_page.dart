@@ -448,7 +448,10 @@ class ReaderPage extends StatelessWidget {
   void _openWords(BuildContext context, VerseRef ref, {String? word}) {
     final page = VerseWordsPage(
       verse: ref,
-      bible: controller.translation,
+      // Translations without Strong's numbers show the KJV's words.
+      bible: biblesWithStrongs.contains(controller.translation)
+          ? controller.translation
+          : BundledBible.kjv,
       word: word,
       loader: strongsLoader,
       lexiconLoader: lexiconLoader,

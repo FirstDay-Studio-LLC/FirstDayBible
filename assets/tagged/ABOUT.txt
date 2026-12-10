@@ -1,7 +1,8 @@
-Strong's numbers for the bundled King James Version, Berean Standard Bible,
-World English Bible and American Standard Version, from the eBible.org USFM
-editions of each (https://ebible.org/eng-kjv2006/, engbsb, engwebp,
-eng-asv), all public domain. The data files <abbreviation>-strongs.fdt.gz
-(such as kjv-strongs.fdt.gz) are built by tool/build_tagged_text.dart from
-the same downloads as the bundled Bibles (pinned in tool/bible_sources.json,
-those marked "strongs": true); they are not kept in the repository.
+Strong's numbers for the bundled King James Version and Berean Standard
+Bible, both public domain:
+- KJV: the eBible.org USFM edition (https://ebible.org/eng-kjv2006/).
+- BSB: the Berean Bible translation tables (https://berean.bible/terms.htm),
+  as converted to USFM by https://github.com/BSB-publishing/bsb2usfm.
+The data files kjv-strongs.fdt.gz and bsb-strongs.fdt.gz are built by
+tool/build_tagged_text.dart from the downloads pinned in
+tool/bible_sources.json; they are not kept in the repository.

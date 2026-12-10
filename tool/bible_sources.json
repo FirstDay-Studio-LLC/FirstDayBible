@@ -1,5 +1,5 @@
 {
-  "comment": "Bundled Bible translations. Each zip is checked against its SHA-256 before use. ebible.org rebuilds these zips from time to time; when a checksum stops matching, review the new text and update the checksum on purpose.",
+  "comment": "Bundled Bible translations. Each zip is checked against its SHA-256 before use. ebible.org rebuilds these zips from time to time; when a checksum stops matching, review the new text and update the checksum on purpose. \"strongs\": true builds Strong's numbers from the same download; an object gives a separate pinned download of the same translation with Strong's numbers instead.",
   "bibles": [
     {
       "abbreviation": "BSB",
@@ -7,15 +7,18 @@
       "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
       "sha256": "6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564",
       "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm",
-      "strongs": true
+      "strongs": {
+        "url": "https://github.com/BSB-publishing/bsb2usfm/releases/download/v5.19/BSB_strongs_usfm.zip",
+        "sha256": "700988f22b002fd4e2b752d4b53510ac595099d5261316bb3e5605108bf1185c",
+        "licence": "Public domain. Built by BSB-publishing/bsb2usfm (Unlicense) from the Berean Bible translation tables, which the Berean Bible dedicated to the public domain on April 30, 2023: https://berean.bible/terms.htm"
+      }
     },
     {
       "abbreviation": "WEB",
       "name": "World English Bible",
       "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
       "sha256": "97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a",
-      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm",
-      "strongs": true
+      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm"
     },
     {
       "abbreviation": "KJV",
@@ -30,8 +33,7 @@
       "name": "American Standard Version (1901)",
       "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
       "sha256": "61922caa2ecb1c052314dfcc2ec57e49fe95dc9e5564e92c17d4ac2ac2a10f63",
-      "licence": "Public domain. https://ebible.org/eng-asv/",
-      "strongs": true
+      "licence": "Public domain. https://ebible.org/eng-asv/"
     }
   ]
 }
