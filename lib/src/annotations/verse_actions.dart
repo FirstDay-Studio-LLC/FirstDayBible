@@ -123,6 +123,10 @@ class VerseActionsSheet extends StatelessWidget {
                       if (onCopy case final copy?)
                         TextButton.icon(
                           key: const ValueKey('copy-verse'),
+                          style: TextButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
+                          ),
                           icon: const Icon(Icons.copy_outlined, size: 18),
                           label: const Text('Copy'),
                           onPressed: () {
