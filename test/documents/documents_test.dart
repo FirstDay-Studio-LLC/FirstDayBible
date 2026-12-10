@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dictionary'));
     await tester.pumpAndSettle();
-    expect(find.text('4 documents'), findsOneWidget);
+    expect(find.text('6 documents'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('documents-search-button')));
     await tester.pumpAndSettle();

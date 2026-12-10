@@ -219,6 +219,41 @@ const List<LibraryDocument> bundledDocuments = [
     source: 'https://github.com/STEPBible/STEPBible-Data',
   ),
   LibraryDocument(
+    id: 'StrongsGreek',
+    abbreviation: "Strong's Greek",
+    title: "Strong's Greek Dictionary (1890)",
+    type: DocumentType.dictionary,
+    language: DocumentLanguage.english,
+    publisher: 'Open Scriptures',
+    licence: 'Public domain',
+    copyright:
+        "Dictionary of Greek Words, from Strong's Exhaustive Concordance by "
+        'James Strong (1890). Public domain ("Public Domain -- Copy '
+        'Freely"). XML edition by Ulrik Petersen, from Open Scriptures '
+        '(https://github.com/openscriptures/strongs).\n\n'
+        'Changes: the XML is turned into plain text and the numbers it '
+        "links to are written as Strong's numbers.",
+    source: 'https://github.com/openscriptures/strongs',
+  ),
+  LibraryDocument(
+    id: 'StrongsHebrew',
+    abbreviation: "Strong's Hebrew",
+    title: "Strong's Hebrew Dictionary (1890)",
+    type: DocumentType.dictionary,
+    language: DocumentLanguage.english,
+    publisher: 'Open Scriptures Hebrew Bible Project',
+    licence: 'CC BY 4.0',
+    copyright:
+        "Hebrew and Chaldee Dictionary, from Strong's Exhaustive Concordance "
+        'by James Strong (1890); the text is in the public domain. '
+        'Electronic edition by the Open Scriptures Hebrew Bible Project '
+        '(https://github.com/openscriptures/HebrewLexicon). $_ccBy\n\n'
+        'Changes: the XML is turned into plain text, the numbers it links to '
+        "are written as Strong's numbers, and part of speech codes are "
+        'spelled out.',
+    source: 'https://github.com/openscriptures/HebrewLexicon',
+  ),
+  LibraryDocument(
     id: 'easton',
     abbreviation: 'Easton',
     title: "Easton's Bible Dictionary (1897)",

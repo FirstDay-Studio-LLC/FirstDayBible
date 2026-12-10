@@ -1,8 +1,9 @@
 name: Lexicon data
 
 # Rebuilds the bundled Greek and Hebrew lexicons (STEPBible Data, CC BY 4.0)
-# from their pinned, checksummed sources and checks that the committed files
-# in assets/lexicon match. GitHub-hosted runner only.
+# and Strong's own dictionaries (1890, public domain) from their pinned,
+# checksummed sources and checks that the committed files in assets/lexicon
+# match. GitHub-hosted runner only.
 on:
   workflow_dispatch:
   pull_request:
@@ -10,6 +11,9 @@ on:
     paths:
       - 'tool/build_lexicon.dart'
       - 'tool/lexicon_sources.json'
+      - 'tool/build_strongs_dictionary.dart'
+      - 'tool/strongs_dictionary_sources.json'
+      - 'lib/src/study/strongs_dictionary_format.dart'
       - 'lib/src/study/lexicon_format.dart'
       - 'assets/lexicon/**'
       - '.github/workflows/lexicon-data.yml'
@@ -41,6 +45,8 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Build lexicon data
         run: dart run tool/build_lexicon.dart
+      - name: Build Strong's dictionaries
+        run: dart run tool/build_strongs_dictionary.dart
       - name: Committed files match the rebuild
         run: |
           git add --intent-to-add assets/lexicon

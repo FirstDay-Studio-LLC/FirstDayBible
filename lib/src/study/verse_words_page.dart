@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../annotations/verse_actions.dart' show plainWord;
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
+import '../settings/app_settings.dart';
 import 'lexicon.dart';
+import 'strong_definition_page.dart';
 import 'study_page.dart';
 import 'tagged_text.dart';
 
@@ -22,6 +24,8 @@ class VerseWordsPage extends StatefulWidget {
     this.word,
     this.loader,
     this.lexiconLoader,
+    this.dictionaryLoader,
+    this.settings,
     this.onFindVerses,
   });
 
@@ -39,6 +43,14 @@ class VerseWordsPage extends StatefulWidget {
 
   /// Loads a lexicon; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
+
+  /// Loads the dictionary a tapped Strong's number opens in; null uses
+  /// [lexiconLoader] for the brief lexicon and the bundled files for the
+  /// others.
+  final StrongsDictionaryLoader? dictionaryLoader;
+
+  /// Where the chosen dictionary is kept.
+  final AppSettings? settings;
 
   /// Lists the verses that use a word; null hides that button.
   final FindVerses? onFindVerses;
@@ -60,6 +72,16 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     ]);
     return (tagged, lexicons);
   }
+
+  /// The dictionaries a tapped number opens in: the brief lexicon from
+  /// [VerseWordsPage.lexiconLoader] (so tests can fake it), the others from
+  /// the bundled files.
+  Future<Lexicon> _dictionary(
+    StrongsDictionary dictionary,
+    LexiconLanguage language,
+  ) => dictionary == StrongsDictionary.brief
+      ? (widget.lexiconLoader ?? loadBundledLexicon)(language)
+      : loadBundledStrongsDictionary(dictionary, language);
 
   @override
   Widget build(BuildContext context) {
@@ -161,11 +183,12 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
               english: word.text,
               strong: strong,
               entries: lookupTaggedStrong(lexicons, strong),
-              onOpen: (entry) => unawaited(
-                openLexiconEntry(
+              onOpen: () => unawaited(
+                openStrongDefinition(
                   context,
-                  entry,
-                  lexicons: lexicons,
+                  strong,
+                  settings: widget.settings,
+                  loader: widget.dictionaryLoader ?? _dictionary,
                   onFindVerses: widget.onFindVerses,
                 ),
               ),
@@ -189,7 +212,9 @@ class _WordTile extends StatelessWidget {
   final String english;
   final String strong;
   final List<LexiconEntry> entries;
-  final ValueChanged<LexiconEntry> onOpen;
+
+  /// Opens the number's definition.
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -198,12 +223,17 @@ class _WordTile extends StatelessWidget {
       title: Text(english),
       subtitle: Text(
         entry == null
-            ? strong
-            : '$strong  ${entry.lemma}  ${entry.transliteration}  ·  '
-                  '${entry.gloss}',
+            ? 'Not in the brief lexicon'
+            : '${entry.lemma}  ${entry.transliteration}  ·  ${entry.gloss}',
       ),
-      trailing: entry == null ? null : const Icon(Icons.chevron_right),
-      onTap: entry == null ? null : () => onOpen(entry),
+      // The Strong's number itself opens its definition too.
+      trailing: ActionChip(
+        key: ValueKey('strong-$strong'),
+        label: Text(strong),
+        tooltip: 'Definition of $strong',
+        onPressed: onOpen,
+      ),
+      onTap: onOpen,
     );
   }
 }

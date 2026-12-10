@@ -1,0 +1,21 @@
+{
+  "comment": "Strong's own Hebrew and Greek dictionaries (James Strong, 1890, public domain). Each download is checked against its SHA-256 before use; when a checksum stops matching, review the change and update the checksum on purpose.",
+  "dictionaries": [
+    {
+      "language": "greek",
+      "name": "Strong's Greek Dictionary, XML by Ulrik Petersen (Open Scriptures)",
+      "url": "https://raw.githubusercontent.com/openscriptures/strongs/master/greek/StrongsGreekDictionaryXML_1.4/strongsgreek.xml",
+      "sha256": "df928f01b37632f8af9f16289ce58d10b958014cb5dbd1e1ea715a8d311a0625",
+      "licence": "Public domain (\"Public Domain -- Copy Freely\", in the file's prologue).",
+      "credit": "Dictionary of Greek Words from Strong's Exhaustive Concordance by James Strong (1890). XML by Ulrik Petersen, from Open Scriptures: https://github.com/openscriptures/strongs"
+    },
+    {
+      "language": "hebrew",
+      "name": "Strong's Hebrew Dictionary, Open Scriptures Hebrew Bible Project",
+      "url": "https://raw.githubusercontent.com/openscriptures/HebrewLexicon/master/HebrewStrong.xml",
+      "sha256": "a628f4f89f8bdaf2483fd3faf1abc8653cc6717758dfc9f24beb7571d9bdd0c4",
+      "licence": "Strong's text: public domain. Markup: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), credit the Open Scriptures Hebrew Bible Project.",
+      "credit": "Hebrew and Chaldee Dictionary from Strong's Exhaustive Concordance by James Strong (1890). Electronic edition by the Open Scriptures Hebrew Bible Project: https://github.com/openscriptures/HebrewLexicon"
+    }
+  ]
+}

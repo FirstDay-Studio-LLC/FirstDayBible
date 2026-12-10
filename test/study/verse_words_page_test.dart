@@ -6,7 +6,7 @@ import 'package:firstday_bible/src/bible/bundled_bibles.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:firstday_bible/src/study/lexicon.dart';
-import 'package:firstday_bible/src/study/study_page.dart';
+import 'package:firstday_bible/src/study/strong_definition_page.dart';
 import 'package:firstday_bible/src/study/tagged_text.dart';
 import 'package:firstday_bible/src/study/verse_words_page.dart';
 import 'package:flutter/rendering.dart';
@@ -63,15 +63,26 @@ void main() {
 
     expect(find.text('Words: Genesis 1:2'), findsOneWidget);
     expect(find.text('Father word'), findsOneWidget);
-    expect(find.textContaining('H0001  אָב  av'), findsOneWidget);
+    expect(find.text('H0001'), findsOneWidget);
+    expect(find.textContaining('אָב  av'), findsOneWidget);
     // H0430a is not in the lexicon, so it falls back to H0430.
-    expect(find.textContaining('H0430a  אֱלֹהִים  elohim'), findsOneWidget);
+    expect(find.text('H0430a'), findsOneWidget);
+    expect(find.textContaining('אֱלֹהִים  elohim'), findsOneWidget);
     expect(find.byKey(const ValueKey('words-credit')), findsOneWidget);
 
     await tester.tap(find.text('Father word'));
     await tester.pumpAndSettle();
-    expect(find.byType(LexiconEntryPage), findsOneWidget);
+    expect(find.byType(StrongDefinitionPage), findsOneWidget);
     expect(find.text('Test father.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Tapping the number itself opens its definition too.
+    await tester.tap(find.byKey(const ValueKey('strong-H0430a')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StrongDefinitionPage), findsOneWidget);
+    expect(find.text('H0430a'), findsOneWidget);
+    expect(find.textContaining('elohim'), findsOneWidget);
   });
 
   testWidgets('shows one row per number and plain unknown numbers', (
@@ -88,8 +99,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('love word'), findsNWidgets(2));
-    expect(find.textContaining('G5368  φιλέω'), findsOneWidget);
+    expect(find.text('G5368'), findsOneWidget);
+    expect(find.textContaining('φιλέω'), findsOneWidget);
     expect(find.text('G9999'), findsOneWidget);
+    expect(find.text('Not in the brief lexicon'), findsOneWidget);
   });
 
   testWidgets('loads and credits the translation being read', (tester) async {

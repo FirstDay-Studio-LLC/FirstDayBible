@@ -465,6 +465,7 @@ class ReaderPage extends StatelessWidget {
       word: word,
       loader: strongsLoader,
       lexiconLoader: lexiconLoader,
+      settings: settings,
       onFindVerses: onFindVerses,
     );
     if (_openInPane(context, page)) return;
