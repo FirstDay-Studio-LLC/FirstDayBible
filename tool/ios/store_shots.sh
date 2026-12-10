@@ -52,7 +52,7 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   local pid=$! seen=0 waited=0
   # take a picture at each "ready" line; at most 10 minutes in all
   while ! grep -q 'STORE_SHOTS done' "$log"; do
-    local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}')
+    local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}' || true)
     local count; count=$(printf '%s\n' "$names" | grep -c . || true)
     if [ "$count" -gt "$seen" ]; then
       local name; name=$(printf '%s\n' "$names" | sed -n "${count}p")
