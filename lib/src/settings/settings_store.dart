@@ -99,6 +99,7 @@ const Set<String> settingKeys = {
   SettingKeys.history,
   SettingKeys.pickVerse,
   SettingKeys.booksDownColumns,
+  SettingKeys.swipeChapters,
 };
 
 /// Names of the saved values.
@@ -118,4 +119,5 @@ abstract final class SettingKeys {
   static const String history = 'history';
   static const String pickVerse = 'pick_verse';
   static const String booksDownColumns = 'books_down_columns';
+  static const String swipeChapters = 'swipe_chapters';
 }

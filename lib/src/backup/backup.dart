@@ -39,6 +39,7 @@ const Set<String> backupSettingKeys = {
   SettingKeys.history,
   SettingKeys.pickVerse,
   SettingKeys.booksDownColumns,
+  SettingKeys.swipeChapters,
 };
 
 /// Everything a backup holds: annotations, memorized verses, reading plan

@@ -58,7 +58,8 @@ class AppSettings extends ChangeNotifier {
       ),
       _history = _readHistory(_store.values[SettingKeys.history]),
       _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
-      _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
+      _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
+      _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0;
 
   final SettingsStore _store;
   ThemeMode _themeMode;
@@ -69,6 +70,18 @@ class AppSettings extends ChangeNotifier {
   List<ChapterPlace> _history;
   bool _pickVerse;
   bool _booksDownColumns;
+  bool _swipeChapters;
+
+  /// Whether swiping left or right in the reader changes chapter. On
+  /// unless turned off.
+  bool get swipeChapters => _swipeChapters;
+
+  set swipeChapters(bool value) {
+    if (value == _swipeChapters) return;
+    _swipeChapters = value;
+    notifyListeners();
+    unawaited(_store.setInt(SettingKeys.swipeChapters, value ? 1 : 0));
+  }
 
   /// Whether the book chooser lists books down each column (Genesis,
   /// Exodus, Leviticus … going down) instead of across each row.

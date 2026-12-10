@@ -104,6 +104,12 @@ class ReaderController extends ChangeNotifier {
   /// same verse is asked for twice.
   int get focusRequest => _focusRequest;
 
+  bool _openAtEnd = false;
+
+  /// Whether the chapter opens scrolled to its end, after going back to
+  /// it by scrolling up past the top of the next one.
+  bool get openAtEnd => _openAtEnd;
+
   /// Whether there is a chapter before or after the current one.
   bool get hasPrevious => _book.index > 0 || _chapter > 1;
   bool get hasNext =>
@@ -138,6 +144,7 @@ class ReaderController extends ChangeNotifier {
     _book = book;
     _chapter = c;
     _focusStart = _focusEnd = null;
+    _openAtEnd = false;
     notifyListeners();
   }
 
@@ -164,6 +171,7 @@ class ReaderController extends ChangeNotifier {
     _focusStart = start.verse;
     _focusEnd = last;
     _focusRequest++;
+    _openAtEnd = false;
     notifyListeners();
   }
 
@@ -177,13 +185,17 @@ class ReaderController extends ChangeNotifier {
   }
 
   /// Moves to the previous chapter, going back into the previous book.
-  void previous() {
+  /// With [atEnd], the chapter opens scrolled to its end.
+  void previous({bool atEnd = false}) {
     if (_chapter > 1) {
       goTo(_book, _chapter - 1);
     } else if (_book.index > 0) {
       final prev = bibleBooks[_book.index - 1];
       goTo(prev, prev.chapterCount);
+    } else {
+      return;
     }
+    if (atEnd) _openAtEnd = true;
   }
 
   /// Tries again to load the translations that failed.

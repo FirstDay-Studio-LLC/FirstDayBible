@@ -111,6 +111,15 @@ class SettingsPage extends StatelessWidget {
                 value: settings.pickVerse,
                 onChanged: (v) => settings.pickVerse = v,
               ),
+              SwitchListTile(
+                key: const ValueKey('swipe-chapters'),
+                title: const Text('Swipe to change chapter'),
+                subtitle: const Text(
+                  'Swipe left for the next chapter, right for the previous',
+                ),
+                value: settings.swipeChapters,
+                onChanged: (v) => settings.swipeChapters = v,
+              ),
               ListTile(
                 title: const Text('Book order'),
                 subtitle: SegmentedButton<bool>(
