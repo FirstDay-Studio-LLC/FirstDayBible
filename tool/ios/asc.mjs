@@ -9,6 +9,9 @@
 //        serial number (reused when one exists, made otherwise); writes it and prints its UUID. With "push" a profile
 //        without the aps-environment entitlement (made before the capability was on) is replaced.
 //   node asc.mjs cert <cert serial>                   checks the Apple Distribution certificate is in the account
+//   node asc.mjs screenshots <bundle id> <display type> <file.png>...
+//        replaces that display type's screenshots on the version being prepared (English listing), in that order
+//        (e.g. APP_IPHONE_67 for the 6.9" iPhone, APP_IPAD_PRO_3GEN_129 for the 13" iPad; tool/ios/store_shots.sh)
 // Prints nothing secret. Exits non-zero with Apple's error text when a call fails.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -49,6 +52,51 @@ async function bundle(id, name) {
   return made.data.id;
 }
 
+async function appId(bundleId) {
+  const got = await call('GET', `/apps?filter[bundleId]=${q(bundleId)}&limit=200`);
+  const hit = (got.data || []).find(x => x.attributes.bundleId === bundleId);
+  if (!hit) throw new Error('no App Store Connect app for ' + bundleId);
+  return hit.id;
+}
+async function editableVersion(bundleId) {
+  const id = await appId(bundleId);
+  const got = await call('GET', `/apps/${id}/appStoreVersions?filter[platform]=IOS&limit=50`);
+  const v = (got.data || []).find(x => ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'].includes(x.attributes.appStoreState));
+  if (!v) throw new Error('no iOS version of ' + bundleId + ' is being prepared');
+  return v;
+}
+async function englishLocalization(versionId) {
+  const got = await call('GET', `/appStoreVersions/${versionId}/appStoreVersionLocalizations?limit=50`);
+  const l = (got.data || []).find(x => x.attributes.locale === 'en-US');
+  if (!l) throw new Error('the version has no English (U.S.) listing');
+  return l;
+}
+// Apple's upload: reserve, PUT the parts it asks for, then commit with the MD5; then wait until it is processed.
+async function uploadAsset(type, attrsRel, file, check) {
+  const data = fs.readFileSync(file);
+  const fileName = file.split('/').pop();
+  if (!/^[A-Za-z0-9._ -]{1,100}$/.test(fileName)) throw new Error('bad file name: ' + fileName);
+  const made = (await call('POST', '/' + type, { data: { type, attributes: { fileName, fileSize: data.length }, relationships: attrsRel } })).data;
+  for (const op of made.attributes.uploadOperations || []) {
+    const u = new URL(op.url);
+    if (u.protocol !== 'https:') throw new Error('Apple asked for an upload that is not https');
+    const headers = {}; for (const h of op.requestHeaders || []) headers[h.name] = h.value;
+    const r = await fetch(op.url, { method: op.method, headers, body: data.subarray(op.offset, op.offset + op.length) });
+    if (!r.ok) throw new Error(`upload of ${fileName} part ${op.offset}: ${r.status}`);
+  }
+  const md5 = crypto.createHash('md5').update(data).digest('hex');
+  await call('PATCH', `/${type}/${made.id}`, { data: { type, id: made.id, attributes: { uploaded: true, sourceFileChecksum: md5 } } });
+  if (check) {
+    for (let i = 0; i < 60; i++) {
+      const st = (await call('GET', `/${type}/${made.id}`)).data.attributes.assetDeliveryState || {};
+      if (st.state === 'COMPLETE') break;
+      if (st.state === 'FAILED') throw new Error(fileName + ': ' + JSON.stringify(st.errors || []));
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  }
+  console.error('uploaded ' + fileName);
+  return made.id;
+}
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === 'bundle') {
   console.log(await bundle(a[0], a[1] || a[0]));
@@ -98,6 +146,20 @@ if (cmd === 'bundle') {
   const cert = (certs.data || []).find(c => norm(c.attributes.serialNumber) === norm(a[0] || ''));
   if (!cert) throw new Error('the Apple Distribution certificate in IOS_DIST_P12 is not (or no longer) in the developer account');
   console.log('in the account, expires ' + cert.attributes.expirationDate);
+} else if (cmd === 'screenshots') {
+  const [bid, display, ...files] = a;
+  if (!okId(bid) || !/^APP_[A-Z0-9_]+$/.test(display || '') || !files.length) throw new Error('usage: screenshots <bundle id> <display type> <file.png>...');
+  const v = await editableVersion(bid), loc = await englishLocalization(v.id);
+  const sets = await call('GET', `/appStoreVersionLocalizations/${loc.id}/appScreenshotSets?limit=50`);
+  let set = (sets.data || []).find(x => x.attributes.screenshotDisplayType === display);
+  if (!set) set = (await call('POST', '/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: display },
+    relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } })).data;
+  const old = await call('GET', `/appScreenshotSets/${set.id}/appScreenshots?limit=50`);
+  for (const o of old.data || []) await call('DELETE', `/appScreenshots/${o.id}`);
+  const ids = [];
+  for (const f of files) ids.push(await uploadAsset('appScreenshots', { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } }, f, true));
+  await call('PATCH', `/appScreenshotSets/${set.id}/relationships/appScreenshots`, { data: ids.map(id => ({ type: 'appScreenshots', id })) });
+  console.log(`${files.length} screenshots in ${display} for ${bid} ${v.attributes.versionString}`);
 } else {
-  throw new Error('usage: asc.mjs bundle|app|profile|cert ...');
+  throw new Error('usage: asc.mjs bundle|app|push|profile|cert|screenshots ...');
 }
