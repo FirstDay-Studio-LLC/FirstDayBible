@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
+import 'annotations/verse_actions.dart' show NoteDialog;
 import 'app_menu.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
@@ -14,6 +15,7 @@ import 'bible/reference.dart';
 import 'documents/copyrights_page.dart';
 import 'documents/download_documents_page.dart';
 import 'layout.dart';
+import 'links/deep_link.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
@@ -47,6 +49,7 @@ class HomePage extends StatefulWidget {
     required this.memory,
     required this.plans,
     required this.reminder,
+    this.deepLinks,
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
@@ -71,6 +74,9 @@ class HomePage extends StatefulWidget {
 
   /// The daily reading reminder.
   final DailyReminder reminder;
+
+  /// Delivers incoming deep links.
+  final DeepLinkController? deepLinks;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -112,16 +118,53 @@ class _HomePageState extends State<HomePage> {
   /// the side menu panel comes or goes.
   final GlobalKey _readerKey = GlobalKey(debugLabel: 'reader');
   ReadingPlace? _savedPlace;
+  DeepLink? _waitingForAnnotations;
   late final ReadAloud _readAloud = ReadAloud(
     reader: _reader,
     speaker: widget.speaker ?? DeviceSpeaker(),
     speed: () => widget.settings.readAloudSpeed,
   );
 
-  /// Opens the reader where it was last left, and saves each new place.
+  @override
+  void initState() {
+    super.initState();
+    widget.deepLinks?.addListener(_handlePendingLink);
+    widget.annotations.addListener(_handleWaitingAnnotationLink);
+    if (widget.deepLinks?.pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingLink());
+    }
+  }
+
+  @override
+  void didUpdateWidget(HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deepLinks != widget.deepLinks) {
+      oldWidget.deepLinks?.removeListener(_handlePendingLink);
+      widget.deepLinks?.addListener(_handlePendingLink);
+      _handlePendingLink();
+    }
+  }
+
+  /// Opens the reader where it was last left (or at a deep-linked passage),
+  /// and saves each new place.
   ReaderController _openReader() {
     final place = ReadingPlace.load(widget.store);
     _savedPlace = place;
+    final initial = widget.deepLinks?.pending;
+    if (initial is PassageDeepLink) {
+      widget.deepLinks!.take();
+      final controller = ReaderController(
+        loader: widget.bibleLoader,
+        translation: initial.translation ?? place?.translation ?? defaultBible,
+        book: initial.passage.book,
+        chapter: initial.passage.chapter,
+        compareWith: place?.compareWith,
+      );
+      if (!initial.passage.isWholeChapter) {
+        controller.openPassage(initial.passage);
+      }
+      return controller..addListener(_savePlace);
+    }
     return ReaderController(
       loader: widget.bibleLoader,
       translation: place?.translation ?? defaultBible,
@@ -129,6 +172,82 @@ class _HomePageState extends State<HomePage> {
       chapter: place?.chapter ?? 1,
       compareWith: place?.compareWith,
     )..addListener(_savePlace);
+  }
+
+  void _handlePendingLink() {
+    if (!mounted) return;
+    final link = widget.deepLinks?.take();
+    if (link == null) return;
+    _openDeepLink(link);
+  }
+
+  void _handleWaitingAnnotationLink() {
+    if (!mounted || !widget.annotations.isLoaded) return;
+    final link = _waitingForAnnotations;
+    if (link == null) return;
+    _waitingForAnnotations = null;
+    _openDeepLink(link);
+  }
+
+  void _openDeepLink(DeepLink link) {
+    switch (link) {
+      case PassageDeepLink(:final passage, :final translation):
+        if (translation != null) _reader.setTranslation(translation);
+        _reader.openPassage(passage);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      case PadDeepLink(:final padId):
+        if (!widget.annotations.isLoaded) {
+          _waitingForAnnotations = link;
+          return;
+        }
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        final pad = widget.annotations.pad(padId);
+        if (pad == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('That study pad is not on this device.'),
+            ),
+          );
+          return;
+        }
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => StudyPadPage(
+                annotations: widget.annotations,
+                padId: pad.id,
+                bible: _reader.text,
+                onOpen: _reader.openPassage,
+              ),
+            ),
+          ),
+        );
+      case NoteDeepLink(:final verse):
+        if (!widget.annotations.isLoaded) {
+          _waitingForAnnotations = link;
+          return;
+        }
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        _reader.openPassage(Passage.verses(verse));
+        final mark = widget.annotations[verse];
+        if (mark == null || !mark.hasNote) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('No note for ${verse.label} on this device.'),
+            ),
+          );
+          return;
+        }
+        unawaited(_openNoteDialog(verse, mark.note));
+    }
+  }
+
+  Future<void> _openNoteDialog(VerseRef verse, String initial) async {
+    final edited = await showDialog<String>(
+      context: context,
+      builder: (_) => NoteDialog(title: verse.label, initial: initial),
+    );
+    if (edited != null) widget.annotations.setNote(verse, edited);
   }
 
   void _savePlace() {
@@ -231,6 +350,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    widget.deepLinks?.removeListener(_handlePendingLink);
+    widget.annotations.removeListener(_handleWaitingAnnotationLink);
     _readAloud.dispose();
     _studyPane.dispose();
     _reader

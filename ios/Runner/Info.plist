@@ -70,5 +70,20 @@
 	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lets you save a verse or reading image you chose to share to your photos.</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>app.firstdaystudio.bible</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>firstdaybible</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

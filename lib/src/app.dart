@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
 import 'home_page.dart';
+import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
@@ -40,7 +41,12 @@ class FirstDayBibleApp extends StatefulWidget {
     this.dictionaryLoader,
     this.speaker,
     this.reminderScheduler,
+    this.initialLink,
   });
+
+  /// Deep link opened when the app starts; null checks the platform's initial
+  /// route. Tests pass a link string directly.
+  final String? initialLink;
 
   /// Shows the daily reading reminder; null only remembers it (for tests).
   final ReminderScheduler? reminderScheduler;
@@ -81,7 +87,8 @@ class FirstDayBibleApp extends StatefulWidget {
   State<FirstDayBibleApp> createState() => _FirstDayBibleAppState();
 }
 
-class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
+class _FirstDayBibleAppState extends State<FirstDayBibleApp>
+    with WidgetsBindingObserver {
   late final SettingsStore _store = widget.store ?? MemorySettingsStore();
   late final AppSettings _settings = AppSettings(_store);
   late final MemoryVerses _memory = MemoryVerses(_store);
@@ -93,6 +100,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   late final Annotations _annotations = Annotations(
     widget.annotationStore ?? MemoryAnnotationStore(),
   );
+  final DeepLinkController _deepLinks = DeepLinkController();
 
   AccentChoice? _cachedAccent;
   late ThemeData _lightTheme;
@@ -111,12 +119,30 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final initial = DeepLink.tryParse(
+      widget.initialLink ??
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+    );
+    if (initial != null) _deepLinks.dispatch(initial);
     unawaited(_annotations.load());
     if (_reminder.enabled) unawaited(_reminder.sync());
   }
 
   @override
+  Future<bool> didPushRouteInformation(
+    RouteInformation routeInformation,
+  ) async {
+    final link = DeepLink.tryParseUri(routeInformation.uri);
+    if (link == null) return false;
+    _deepLinks.dispatch(link);
+    return true;
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _deepLinks.dispose();
     _settings.dispose();
     _annotations.dispose();
     _memory.dispose();
@@ -124,6 +150,24 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
     _reminder.dispose();
     super.dispose();
   }
+
+  Widget _home() => HomePage(
+    store: _store,
+    settings: _settings,
+    annotations: _annotations,
+    memory: _memory,
+    plans: _plans,
+    reminder: _reminder,
+    deepLinks: _deepLinks,
+    bibleLoader: widget.bibleLoader,
+    planLoader: widget.planLoader,
+    lexiconLoader: widget.lexiconLoader,
+    interlinearLoader: widget.interlinearLoader,
+    crossReferenceLoader: widget.crossReferenceLoader,
+    strongsLoader: widget.strongsLoader,
+    dictionaryLoader: widget.dictionaryLoader,
+    speaker: widget.speaker,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -137,22 +181,11 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
           theme: _lightTheme,
           darkTheme: _darkTheme,
           themeMode: _settings.themeMode,
-          home: HomePage(
-            store: _store,
-            settings: _settings,
-            annotations: _annotations,
-            memory: _memory,
-            plans: _plans,
-            reminder: _reminder,
-            bibleLoader: widget.bibleLoader,
-            planLoader: widget.planLoader,
-            lexiconLoader: widget.lexiconLoader,
-            interlinearLoader: widget.interlinearLoader,
-            crossReferenceLoader: widget.crossReferenceLoader,
-            strongsLoader: widget.strongsLoader,
-            dictionaryLoader: widget.dictionaryLoader,
-            speaker: widget.speaker,
-          ),
+          onGenerateInitialRoutes: (_) => [
+            MaterialPageRoute<void>(builder: (_) => _home()),
+          ],
+          onGenerateRoute: (_) =>
+              MaterialPageRoute<void>(builder: (_) => _home()),
         );
       },
     );
