@@ -144,12 +144,14 @@ void main() {
       ..noteChapterRead(gen1)
       ..noteChapterRead(jhn3)
       ..noteChapterRead(gen1)
-      ..pickVerse = true;
+      ..pickVerse = true
+      ..booksDownColumns = true;
 
     final back = AppSettings(store);
     expect(back.recentBibles, [BundledBible.kjv, BundledBible.web]);
     expect(back.history, [gen1, jhn3]);
     expect(back.pickVerse, isTrue);
+    expect(back.booksDownColumns, isTrue);
 
     back.clearHistory();
     expect(AppSettings(store).history, isEmpty);
@@ -165,5 +167,6 @@ void main() {
     expect(s.recentBibles, [BundledBible.asv]);
     expect(s.history, [ChapterPlace(bookByCode('PSA')!, 23)]);
     expect(s.pickVerse, isFalse);
+    expect(s.booksDownColumns, isFalse);
   });
 }

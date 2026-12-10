@@ -14,5 +14,14 @@ ThemeData buildTheme({
     seedColor: accent,
     brightness: brightness,
   );
-  return ThemeData(colorScheme: scheme, useMaterial3: true);
+  return ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    // Top bars keep one colour: no tint when text scrolls under them.
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
+  );
 }
