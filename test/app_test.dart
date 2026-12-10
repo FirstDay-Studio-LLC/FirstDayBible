@@ -175,7 +175,7 @@ void main() {
     expect(find.text('World English Bible'), findsWidgets);
 
     // The Recent tab lists the last one read first.
-    await tester.tap(find.byKey(const ValueKey('translation-subtitle')));
+    await tester.tap(find.byKey(const ValueKey('translation-menu')));
     await tester.pumpAndSettle();
     final web = tester.getTopLeft(find.byKey(const ValueKey('bible-WEB')));
     final kjv = tester.getTopLeft(find.byKey(const ValueKey('bible-KJV')));

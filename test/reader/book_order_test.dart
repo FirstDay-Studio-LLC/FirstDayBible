@@ -67,4 +67,20 @@ void main() {
     expect(exo.dx, gen.dx);
     expect(exo.dy, greaterThan(gen.dy));
   });
+
+  testWidgets('tapping the translation name opens the book chooser', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        bibleLoader: FakeBibleLoader().call,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('translation-subtitle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book-grid')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bibles-all')), findsNothing);
+  });
 }
