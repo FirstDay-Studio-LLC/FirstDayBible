@@ -8,6 +8,7 @@ import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../reader/read_aloud.dart';
 import '../study/lexicon_format.dart' show StrongsDictionary;
+import '../study/strongs_inline.dart' show StrongsDisplay;
 import '../theme.dart';
 import 'settings_store.dart';
 
@@ -65,6 +66,11 @@ class AppSettings extends ChangeNotifier {
         _store.values[SettingKeys.strongsDictionary],
         StrongsDictionary.values,
         StrongsDictionary.brief,
+      ),
+      _strongsDisplay = _readEnum(
+        _store.values[SettingKeys.strongsDisplay],
+        StrongsDisplay.values,
+        StrongsDisplay.off,
       );
 
   final SettingsStore _store;
@@ -78,6 +84,17 @@ class AppSettings extends ChangeNotifier {
   bool _booksDownColumns;
   bool _swipeChapters;
   StrongsDictionary _strongsDictionary;
+  StrongsDisplay _strongsDisplay;
+
+  /// How Strong's numbers show in the reading view (KJV and BSB).
+  StrongsDisplay get strongsDisplay => _strongsDisplay;
+
+  set strongsDisplay(StrongsDisplay value) {
+    if (value == _strongsDisplay) return;
+    _strongsDisplay = value;
+    notifyListeners();
+    unawaited(_store.setString(SettingKeys.strongsDisplay, value.name));
+  }
 
   /// Which dictionary a tapped Strong's number opens in.
   StrongsDictionary get strongsDictionary => _strongsDictionary;

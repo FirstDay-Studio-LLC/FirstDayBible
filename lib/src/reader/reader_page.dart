@@ -19,9 +19,22 @@ import '../share/share_page.dart';
 import '../study/cross_references.dart' show CrossReferenceLoader;
 import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
-import '../study/lexicon.dart' show LexiconLoader;
+import '../study/lexicon.dart'
+    show
+        LexiconLoader,
+        StrongsDictionary,
+        loadBundledLexicon,
+        loadBundledStrongsDictionary;
+import '../study/strong_definition_page.dart';
+import '../study/strongs_inline.dart';
 import '../study/study_page.dart' show FindVerses;
-import '../study/tagged_text.dart' show TaggedTextLoader, biblesWithStrongs;
+import '../study/tagged_text.dart'
+    show
+        TaggedText,
+        TaggedTextLoader,
+        TaggedWord,
+        biblesWithStrongs,
+        loadBundledStrongs;
 import '../study/verse_words_page.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
@@ -311,6 +324,8 @@ class ReaderPage extends StatelessWidget {
                       unawaited(_openSearch(context));
                     case _ReaderAction.compare:
                       unawaited(_pickCompare(context));
+                    case _ReaderAction.strongs:
+                      unawaited(_pickStrongsDisplay(context));
                   }
                 },
                 itemBuilder: (context) => [
@@ -350,6 +365,15 @@ class ReaderPage extends StatelessWidget {
                       title: const Text('Split view'),
                     ),
                   ),
+                  if (biblesWithStrongs.contains(controller.translation))
+                    const PopupMenuItem(
+                      key: ValueKey('strongs-menu'),
+                      value: _ReaderAction.strongs,
+                      child: ListTile(
+                        leading: Icon(Icons.tag),
+                        title: Text("Strong's numbers"),
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -535,6 +559,19 @@ class ReaderPage extends StatelessWidget {
         ),
       );
     }
+    final display = _strongsDisplay;
+    if (display == StrongsDisplay.off) return _chapter(context, display, null);
+    return FutureBuilder<TaggedText?>(
+      future: (strongsLoader ?? loadBundledStrongs)(controller.translation),
+      builder: (context, snapshot) => _chapter(context, display, snapshot.data),
+    );
+  }
+
+  Widget _chapter(
+    BuildContext context,
+    StrongsDisplay display,
+    TaggedText? tagged,
+  ) {
     return _paged(
       ChapterView(
         key: ValueKey(
@@ -552,10 +589,85 @@ class ReaderPage extends StatelessWidget {
         onWordTap: biblesWithStrongs.contains(controller.translation)
             ? (number, word) => _verseActions(context, number, word: word)
             : null,
+        strongsDisplay: display,
+        taggedWords: tagged == null
+            ? null
+            : (verse) => tagged.forVerse(
+                VerseRef(controller.book, controller.chapter, verse),
+              ),
+        onStrongTap: (strong) => _openStrong(context, strong),
+        onTaggedWordTap: (verse, word) => word.strongs.length == 1
+            ? _openStrong(context, word.strongs.single)
+            : _openWords(
+                context,
+                VerseRef(
+                  controller.book,
+                  controller.chapter,
+                  verseStart(verse),
+                ),
+                word: word.text,
+              ),
         onPrevious: controller.hasPrevious ? controller.previous : null,
         onNext: controller.hasNext ? controller.next : null,
         startAtEnd: controller.openAtEnd,
       ),
+    );
+  }
+
+  /// Lets the reader choose how Strong's numbers show in the text.
+  Future<void> _pickStrongsDisplay(BuildContext context) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final d in [
+                  StrongsDisplay.numbers,
+                  StrongsDisplay.words,
+                  StrongsDisplay.off,
+                ])
+                  ListTile(
+                    key: ValueKey('strongs-display-${d.name}'),
+                    title: Text(d.label),
+                    subtitle: Text(d.description),
+                    trailing: settings.strongsDisplay == d
+                        ? const Icon(Icons.check)
+                        : null,
+                    selected: settings.strongsDisplay == d,
+                    onTap: () {
+                      settings.strongsDisplay = d;
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  /// How Strong's numbers show in the current translation.
+  StrongsDisplay get _strongsDisplay =>
+      biblesWithStrongs.contains(controller.translation)
+      ? settings.strongsDisplay
+      : StrongsDisplay.off;
+
+  /// Opens a Strong's number's definition in the chosen dictionary.
+  void _openStrong(BuildContext context, String strong) {
+    final page = StrongDefinitionPage(
+      strong: strong,
+      settings: settings,
+      loader: (dictionary, language) => dictionary == StrongsDictionary.brief
+          ? (lexiconLoader ?? loadBundledLexicon)(language)
+          : loadBundledStrongsDictionary(dictionary, language),
+      onFindVerses: onFindVerses,
+    );
+    if (_openInPane(context, page)) return;
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
   }
 
@@ -572,7 +684,7 @@ class ReaderPage extends StatelessWidget {
 }
 
 /// Choices in the reader's overflow menu.
-enum _ReaderAction { readAloud, search, compare }
+enum _ReaderAction { readAloud, search, compare, strongs }
 
 /// Controls shown while a chapter is read aloud: what is being read,
 /// pause or go on, speed, and stop.
@@ -660,6 +772,10 @@ class ChapterView extends StatefulWidget {
     this.focusRequest = 0,
     this.onVerseTap,
     this.onWordTap,
+    this.strongsDisplay = StrongsDisplay.off,
+    this.taggedWords,
+    this.onStrongTap,
+    this.onTaggedWordTap,
     this.onPrevious,
     this.onNext,
     this.startAtEnd = false,
@@ -667,6 +783,19 @@ class ChapterView extends StatefulWidget {
 
   /// Opens scrolled to the end of the chapter.
   final bool startAtEnd;
+
+  /// How Strong's numbers are shown; needs [taggedWords].
+  final StrongsDisplay strongsDisplay;
+
+  /// A verse's Strong's-tagged words, by verse number; null when the
+  /// translation has none or they are not loaded yet.
+  final List<TaggedWord> Function(int verse)? taggedWords;
+
+  /// Called with a Strong's number (such as `H7225`) when one is tapped.
+  final ValueChanged<String>? onStrongTap;
+
+  /// Called when an underlined tagged word is tapped.
+  final void Function(String verse, TaggedWord word)? onTaggedWordTap;
 
   final List<ChapterBlock> blocks;
 
@@ -768,7 +897,15 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
       null => null,
     };
 
-    InlineSpan textSpan(String text, String? verse) {
+    // How far each verse's tagged words have been placed, for verses split
+    // over several lines.
+    final tagCursor = <String, int>{};
+    final strongStyle = body.copyWith(
+      fontSize: (widget.textSize * 0.72).roundToDouble(),
+      color: theme.colorScheme.tertiary,
+    );
+
+    InlineSpan plainSpan(String text, String? verse) {
       final onWordTap = widget.onWordTap;
       if (onWordTap == null || verse == null) {
         return TextSpan(
@@ -786,6 +923,52 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
               recognizer: (_wordTaps[wordIndex++] ??= TapGestureRecognizer())
                 ..onTap = () => onWordTap(verse, part.trim()),
             ),
+        ],
+      );
+    }
+
+    TapGestureRecognizer tap(VoidCallback onTap) =>
+        (_wordTaps[wordIndex++] ??= TapGestureRecognizer())..onTap = onTap;
+
+    InlineSpan textSpan(String text, String? verse) {
+      final display = widget.strongsDisplay;
+      final tagged = widget.taggedWords;
+      if (display == StrongsDisplay.off || tagged == null || verse == null) {
+        return plainSpan(text, verse);
+      }
+      final words = tagged(verseStart(verse));
+      if (words.isEmpty) return plainSpan(text, verse);
+      final (runs, next) = alignTaggedWords(text, words, tagCursor[verse] ?? 0);
+      tagCursor[verse] = next;
+      return TextSpan(
+        style: textStyle(verse),
+        children: [
+          for (final run in runs)
+            if (run.word case final word?)
+              if (display == StrongsDisplay.words)
+                TextSpan(
+                  text: run.text,
+                  style: TextStyle(
+                    decoration: TextDecoration.underline,
+                    decorationStyle: TextDecorationStyle.dotted,
+                    decorationColor: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  recognizer: tap(
+                    () => widget.onTaggedWordTap?.call(verse, word),
+                  ),
+                )
+              else ...[
+                plainSpan(run.text, verse),
+                for (final (n, strong) in word.strongs.indexed)
+                  TextSpan(
+                    text: '${n == 0 ? ' ' : ','}${shortStrong(strong)}',
+                    style: strongStyle,
+                    semanticsLabel: "Strong's $strong",
+                    recognizer: tap(() => widget.onStrongTap?.call(strong)),
+                  ),
+              ]
+            else
+              plainSpan(run.text, verse),
         ],
       );
     }
