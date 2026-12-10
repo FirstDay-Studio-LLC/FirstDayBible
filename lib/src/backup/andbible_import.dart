@@ -381,9 +381,12 @@ void _importBookmarksDb(
       final mapped = labelIdByKey[primaryKey];
       if (mapped != null) markLabelIds.add(mapped);
     }
-    for (final link in linksByBookmark[bKey] ?? const []) {
-      final mapped = labelIdByKey[link.labelKey];
-      if (mapped != null) markLabelIds.add(mapped);
+    final links = linksByBookmark[bKey];
+    if (links != null) {
+      for (final link in links) {
+        final mapped = labelIdByKey[link.labelKey];
+        if (mapped != null) markLabelIds.add(mapped);
+      }
     }
 
     final note = notesByBookmark[bKey] ?? '';
