@@ -32,6 +32,11 @@ abstract interface class BackupFileIO {
   /// if cancelled. Throws [FormatException] if the file is larger than
   /// [maxBytes].
   Future<String?> openTextFile({int maxBytes = maxBackupFileLength});
+
+  /// Lets the reader pick a binary backup archive (such as an AndBible `.abdb`
+  /// file) and reads its bytes, or returns null if cancelled. Throws
+  /// [FormatException] if the file is larger than [maxBytes].
+  Future<Uint8List?> openBinaryFile({int maxBytes = maxBackupFileLength});
 }
 
 /// Uses Android's Storage Access Framework / iOS's document picker to save
@@ -85,6 +90,22 @@ class DeviceBackupFileIO implements BackupFileIO {
   Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
     try {
       return await _channel.invokeMethod<String>('openTextFile', {
+        'maxBytes': maxBytes,
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'TOO_LARGE') {
+        throw const FormatException('Backup file is too large');
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Uint8List?> openBinaryFile({
+    int maxBytes = maxBackupFileLength,
+  }) async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('openBinaryFile', {
         'maxBytes': maxBytes,
       });
     } on PlatformException catch (e) {

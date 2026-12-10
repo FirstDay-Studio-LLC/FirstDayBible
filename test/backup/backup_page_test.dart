@@ -1,5 +1,8 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:firstday_bible/src/annotations/annotations.dart';
 import 'package:firstday_bible/src/annotations/label.dart';
 import 'package:firstday_bible/src/annotations/study_pad.dart';
@@ -27,6 +30,7 @@ class _FakeBackupFileIO implements BackupFileIO {
   String? sharedContent;
 
   String? nextOpenText;
+  Uint8List? nextOpenBytes;
   Exception? openError;
 
   @override
@@ -54,6 +58,14 @@ class _FakeBackupFileIO implements BackupFileIO {
   Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
     if (openError != null) throw openError!;
     return nextOpenText;
+  }
+
+  @override
+  Future<Uint8List?> openBinaryFile({
+    int maxBytes = maxBackupFileLength,
+  }) async {
+    if (openError != null) throw openError!;
+    return nextOpenBytes;
   }
 }
 
@@ -301,5 +313,71 @@ void main() {
       findsNothing,
     );
     expect(readAnnotationsFile(brokenStore.written!).marks.keys, {_john316});
+  });
+
+  testWidgets('imports synthetic AndBible .abdb with preview and notices', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO()
+      ..nextOpenBytes = File(
+        'test/backup/fixtures/synthetic_andbible.abdb.zip',
+      ).readAsBytesSync();
+    final annotations = MemoryAnnotationStore();
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        annotationStore: annotations,
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('import-andbible-button')),
+    );
+
+    expect(find.byKey(const ValueKey('backup-preview-dialog')), findsOneWidget);
+    expect(find.text('AndBible backup preview'), findsOneWidget);
+    expect(find.byKey(const ValueKey('backup-import-notices')), findsOneWidget);
+    expect(find.textContaining('y1_mcheyne'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('backup-merge-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup merged.'), findsOneWidget);
+    final saved = readAnnotationsFile(annotations.text!);
+    expect(saved.marks.keys, containsAll([_gen11, _john316]));
+    expect(saved.pads.single.title, 'Promises');
+  });
+
+  testWidgets('refuses AndBible .abmd modules backup with clear message', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO()
+      ..nextOpenBytes = File(
+        'test/backup/fixtures/synthetic_andbible.abmd.zip',
+      ).readAsBytesSync();
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('import-andbible-button')),
+    );
+
+    expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
+    expect(find.textContaining('.abmd'), findsOneWidget);
   });
 }

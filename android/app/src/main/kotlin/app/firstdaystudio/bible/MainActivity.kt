@@ -29,7 +29,11 @@ class MainActivity : FlutterActivity() {
                 }
                 "openTextFile" -> {
                     val maxBytes = call.argument<Int>("maxBytes") ?: DEFAULT_MAX_BYTES
-                    startOpenTextFile(maxBytes, result)
+                    startOpenFile(maxBytes, REQUEST_OPEN_FILE, textOnly = true, result = result)
+                }
+                "openBinaryFile" -> {
+                    val maxBytes = call.argument<Int>("maxBytes") ?: DEFAULT_MAX_BYTES
+                    startOpenFile(maxBytes, REQUEST_OPEN_BINARY_FILE, textOnly = false, result = result)
                 }
                 else -> result.notImplemented()
             }
@@ -62,7 +66,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startOpenTextFile(maxBytes: Int, result: MethodChannel.Result) {
+    private fun startOpenFile(
+        maxBytes: Int,
+        requestCode: Int,
+        textOnly: Boolean,
+        result: MethodChannel.Result,
+    ) {
         if (pendingResult != null) {
             result.error("BUSY", "Another file picker is already open.", null)
             return
@@ -72,14 +81,16 @@ class MainActivity : FlutterActivity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(
-                Intent.EXTRA_MIME_TYPES,
-                arrayOf("application/json", "text/plain", "application/octet-stream"),
-            )
+            if (textOnly) {
+                putExtra(
+                    Intent.EXTRA_MIME_TYPES,
+                    arrayOf("application/json", "text/plain", "application/octet-stream"),
+                )
+            }
         }
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQUEST_OPEN_FILE)
+            startActivityForResult(intent, requestCode)
         } catch (e: Exception) {
             pendingResult = null
             result.error("UNAVAILABLE", "No file picker is available.", e.message)
@@ -91,7 +102,8 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             REQUEST_SAVE_FILE -> handleSaveResult(resultCode, data?.data)
-            REQUEST_OPEN_FILE -> handleOpenResult(resultCode, data?.data)
+            REQUEST_OPEN_FILE -> handleOpenResult(resultCode, data?.data, asText = true)
+            REQUEST_OPEN_BINARY_FILE -> handleOpenResult(resultCode, data?.data, asText = false)
         }
     }
 
@@ -119,7 +131,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun handleOpenResult(resultCode: Int, uri: Uri?) {
+    private fun handleOpenResult(resultCode: Int, uri: Uri?, asText: Boolean) {
         val result = pendingResult ?: return
         val maxBytes = pendingMaxBytes
         pendingResult = null
@@ -136,8 +148,12 @@ class MainActivity : FlutterActivity() {
                     }
                     return@execute
                 }
-                val text = bytes.toString(Charsets.UTF_8)
-                runOnUiThread { result.success(text) }
+                if (asText) {
+                    val text = bytes.toString(Charsets.UTF_8)
+                    runOnUiThread { result.success(text) }
+                } else {
+                    runOnUiThread { result.success(bytes) }
+                }
             } catch (e: Exception) {
                 runOnUiThread {
                     result.error("IO_ERROR", "Could not read backup file.", e.message)
@@ -171,6 +187,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_NAME = "app.firstdaystudio.bible/files"
         private const val REQUEST_SAVE_FILE = 4101
         private const val REQUEST_OPEN_FILE = 4102
+        private const val REQUEST_OPEN_BINARY_FILE = 4103
         private const val DEFAULT_MAX_BYTES = 48 * 1024 * 1024
     }
 }

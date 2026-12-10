@@ -8,8 +8,14 @@ import UserNotifications
   private static let fileChannelName = "app.firstdaystudio.bible/files"
   private static let defaultMaxBytes = 48 * 1024 * 1024
 
+  private enum PickerMode {
+    case save
+    case openText
+    case openBinary
+  }
+
   private var pendingFileResult: FlutterResult?
-  private var pendingPickerIsExport = false
+  private var pendingPickerMode: PickerMode = .openText
   private var pendingExportDir: URL?
   private var pendingMaxBytes = AppDelegate.defaultMaxBytes
 
@@ -42,7 +48,11 @@ import UserNotifications
       case "openTextFile":
         let args = call.arguments as? [String: Any]
         let maxBytes = args?["maxBytes"] as? Int ?? AppDelegate.defaultMaxBytes
-        self.startOpenTextFile(maxBytes: maxBytes, result: result)
+        self.startOpenFile(maxBytes: maxBytes, mode: .openText, result: result)
+      case "openBinaryFile":
+        let args = call.arguments as? [String: Any]
+        let maxBytes = args?["maxBytes"] as? Int ?? AppDelegate.defaultMaxBytes
+        self.startOpenFile(maxBytes: maxBytes, mode: .openBinary, result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -84,14 +94,14 @@ import UserNotifications
       return
     }
     pendingFileResult = result
-    pendingPickerIsExport = true
+    pendingPickerMode = .save
     pendingExportDir = tempDir
     let picker = UIDocumentPickerViewController(forExporting: [tempUrl], asCopy: true)
     picker.delegate = self
     presenter.present(picker, animated: true)
   }
 
-  private func startOpenTextFile(maxBytes: Int, result: @escaping FlutterResult) {
+  private func startOpenFile(maxBytes: Int, mode: PickerMode, result: @escaping FlutterResult) {
     guard pendingFileResult == nil else {
       result(FlutterError(code: "BUSY", message: "Another file picker is already open.", details: nil))
       return
@@ -101,10 +111,13 @@ import UserNotifications
       return
     }
     pendingFileResult = result
-    pendingPickerIsExport = false
+    pendingPickerMode = mode
     pendingMaxBytes = max(1, maxBytes)
+    let types: [UTType] = mode == .openText
+      ? [UTType.json, UTType.plainText, UTType.data]
+      : [UTType.zip, UTType.data]
     let picker = UIDocumentPickerViewController(
-      forOpeningContentTypes: [UTType.json, UTType.plainText, UTType.data],
+      forOpeningContentTypes: types,
       asCopy: false
     )
     picker.delegate = self
@@ -121,11 +134,10 @@ import UserNotifications
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
     let result = pendingFileResult
-    let isExport = pendingPickerIsExport
+    let mode = pendingPickerMode
     pendingFileResult = nil
-    pendingPickerIsExport = false
     cleanupExportTemp()
-    if isExport {
+    if mode == .save {
       result?(false)
     } else {
       result?(nil)
@@ -134,12 +146,11 @@ import UserNotifications
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
     let result = pendingFileResult
-    let isExport = pendingPickerIsExport
+    let mode = pendingPickerMode
     let maxBytes = pendingMaxBytes
     pendingFileResult = nil
-    pendingPickerIsExport = false
     cleanupExportTemp()
-    if isExport {
+    if mode == .save {
       result?(true)
       return
     }
@@ -153,7 +164,7 @@ import UserNotifications
         if accessed { url.stopAccessingSecurityScopedResource() }
       }
       var coordError: NSError?
-      var readResult: Result<String?, Error> = .success(nil)
+      var readResult: Result<Data, Error> = .success(Data())
       let coordinator = NSFileCoordinator()
       coordinator.coordinate(readingItemAt: url, options: [], error: &coordError) { coordinatedUrl in
         do {
@@ -166,13 +177,7 @@ import UserNotifications
             )
             return
           }
-          guard let text = String(data: data, encoding: .utf8) else {
-            readResult = .failure(
-              NSError(domain: "FirstDayBible", code: 400, userInfo: [NSLocalizedDescriptionKey: "Selected file is not UTF-8 text."])
-            )
-            return
-          }
-          readResult = .success(text)
+          readResult = .success(data)
         } catch {
           readResult = .failure(error)
         }
@@ -182,8 +187,14 @@ import UserNotifications
       }
       DispatchQueue.main.async {
         switch readResult {
-        case .success(let text):
-          result?(text)
+        case .success(let data):
+          if mode == .openBinary {
+            result?(FlutterStandardTypedData(bytes: data))
+          } else if let text = String(data: data, encoding: .utf8) {
+            result?(text)
+          } else {
+            result?(FlutterError(code: "IO_ERROR", message: "Selected file is not UTF-8 text.", details: nil))
+          }
         case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 413:
           result?(FlutterError(code: "TOO_LARGE", message: "Backup file is too large.", details: nil))
         case .failure(let error):

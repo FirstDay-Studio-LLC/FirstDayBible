@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../plans/plan_progress.dart' show dateCode;
+import 'andbible_import.dart';
 import 'backup.dart';
 import 'backup_files.dart';
 import 'backup_service.dart';
@@ -106,9 +107,49 @@ class _BackupPageState extends State<BackupPage> {
     }
 
     if (!mounted) return;
+    await _confirmAndApplyBackup(incoming, messenger: messenger);
+  }
+
+  Future<void> _importAndBible() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final AndBibleImportReport report;
+    try {
+      final bytes = await widget.fileIO.openBinaryFile();
+      if (bytes == null) return;
+      report = readAndBibleBackup(bytes);
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'AndBible backup file could not be read.');
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    if (!mounted) return;
+    await _confirmAndApplyBackup(
+      report.backup,
+      messenger: messenger,
+      title: 'AndBible backup preview',
+      notices: report.notices,
+    );
+  }
+
+  Future<void> _confirmAndApplyBackup(
+    Backup incoming, {
+    required ScaffoldMessengerState messenger,
+    String title = 'Backup preview',
+    List<String> notices = const [],
+  }) async {
     final mode = await showDialog<_ImportMode>(
       context: context,
-      builder: (_) => _BackupPreviewDialog(summary: incoming.summary),
+      builder: (_) => _BackupPreviewDialog(
+        title: title,
+        summary: incoming.summary,
+        notices: notices,
+      ),
     );
     if (mode == null || !mounted) return;
 
@@ -244,20 +285,30 @@ class _BackupPageState extends State<BackupPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Choose a FirstDay Bible backup file to preview what it '
-                  'holds, then merge it with your current data or replace '
-                  'everything on this device.',
+                  'Choose a FirstDay Bible backup file or an AndBible '
+                  'database backup (.abdb) to preview what it holds, then '
+                  'merge it with your current data or replace everything on '
+                  'this device.',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.tonalIcon(
-                    key: const ValueKey('import-backup-button'),
-                    onPressed: _busy ? null : _importBackup,
-                    icon: const Icon(Icons.file_open_outlined),
-                    label: const Text('Import backup'),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      key: const ValueKey('import-backup-button'),
+                      onPressed: _busy ? null : _importBackup,
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: const Text('Import backup'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('import-andbible-button'),
+                      onPressed: _busy ? null : _importAndBible,
+                      icon: const Icon(Icons.move_to_inbox_outlined),
+                      label: const Text('Import from AndBible'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -269,9 +320,15 @@ class _BackupPageState extends State<BackupPage> {
 }
 
 class _BackupPreviewDialog extends StatelessWidget {
-  const _BackupPreviewDialog({required this.summary});
+  const _BackupPreviewDialog({
+    required this.title,
+    required this.summary,
+    this.notices = const [],
+  });
 
+  final String title;
   final BackupSummary summary;
+  final List<String> notices;
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +336,7 @@ class _BackupPreviewDialog extends StatelessWidget {
     final savedOn = dateCode(summary.created.toLocal());
     return AlertDialog(
       key: const ValueKey('backup-preview-dialog'),
-      title: const Text('Backup preview'),
+      title: Text(title),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -288,6 +345,30 @@ class _BackupPreviewDialog extends StatelessWidget {
             Text('Saved on $savedOn', style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             _SummaryList(summary: summary),
+            if (notices.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Not imported',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Column(
+                key: const ValueKey('backup-import-notices'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final notice in notices)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '• $notice',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               'Merge keeps your current data and adds or updates items from '
