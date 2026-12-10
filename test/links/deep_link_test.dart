@@ -145,6 +145,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('menu-button')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('settings-tile')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-tile')));
       await tester.pumpAndSettle();
       expect(find.text('Settings'), findsOneWidget);
