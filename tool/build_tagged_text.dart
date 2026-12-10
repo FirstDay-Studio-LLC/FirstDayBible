@@ -73,6 +73,12 @@ Future<void> _build(Map<String, Object?> source, {required bool write}) async {
   final booksSeen = <String>{};
   for (final file in ZipDecoder().decodeBytes(bytes).files) {
     if (!file.isFile || !file.name.toLowerCase().endsWith('.usfm')) continue;
+    final debugText = utf8.decode(file.content);
+    if (debugText.contains(r'\id JHN')) {
+      final i = debugText.indexOf(r'\c 3');
+      final j = debugText.indexOf(r'\v 16 ', i);
+      stdout.writeln('DEBUG $abbreviation ${debugText.substring(j, j + 700)}');
+    }
     final book = taggedWordsInUsfmBook(utf8.decode(file.content));
     if (book == null) continue;
     for (final ref in book.keys) {
