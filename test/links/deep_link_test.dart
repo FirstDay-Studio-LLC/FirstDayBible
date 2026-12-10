@@ -86,10 +86,7 @@ void main() {
         note.toWebUri().toString(),
         'https://firstdaysites.com/bible/note/JHN.3.16',
       );
-      expect(
-        note.toAppUri().toString(),
-        'firstdaybible://bible/note/JHN.3.16',
-      );
+      expect(note.toAppUri().toString(), 'firstdaybible://bible/note/JHN.3.16');
     });
 
     test('rejects untrusted hosts, bad schemes, oversize and bad ids', () {
