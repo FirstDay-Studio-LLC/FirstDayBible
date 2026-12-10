@@ -231,49 +231,41 @@ class ReaderPage extends StatelessWidget {
                     ),
                   ),
             titleSpacing: drawer == null ? null : 0,
-            // The whole title, place and translation, is one big target
-            // that opens the book chooser. The translation is changed with
-            // the Bible button, so a tap near the small subtitle can't open
-            // the wrong chooser.
-            title: InkWell(
-              key: const ValueKey('passage-button'),
-              onTap: () => _pickPassage(context),
-              borderRadius: BorderRadius.circular(8),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: kToolbarHeight),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // The whole book name on one line: long names such as
-                    // "1 Thessalonians 5" shrink to fit instead of being
-                    // cut off or split.
-                    FittedBox(
-                      key: const ValueKey('passage-title'),
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 19,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      key: const ValueKey('translation-subtitle'),
+            // Only the place opens the book chooser. The translation name
+            // below it is just a label: the Bible button changes it.
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
+                  key: const ValueKey('passage-button'),
+                  onTap: () => _pickPassage(context),
+                  borderRadius: BorderRadius.circular(8),
+                  // The whole book name on one line: long names such as
+                  // "1 Thessalonians 5" shrink to fit instead of being cut
+                  // off or split.
+                  child: FittedBox(
+                    key: const ValueKey('passage-title'),
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      softWrap: false,
+                      style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                Text(
+                  subtitle,
+                  key: const ValueKey('translation-subtitle'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
             actions: [
               IconButton(
