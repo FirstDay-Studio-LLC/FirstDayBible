@@ -10,7 +10,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - [x] Daily reading: four length-balanced reading plans, calendar and catch-up modes, streaks, local daily reminders and share-as-image. (Chapter summaries, quizzes, map and timeline are built but turned off for 1.0.)
 - [x] Study tools: Strong's word lookup (including inline numbers and tapping a word in the reader), interlinear view, cross references, Easton's and Smith's dictionaries
 - [ ] Backup and import (backup file format done; backup/restore UI and AndBible restore in progress)
-- [ ] Deep links
+- [x] Deep links: `https://firstdaysites.com/bible/...` and `firstdaybible://bible/...` for passages (`?t=<translation>`), study pads (`/bible/pad/<id>`), notes (`/bible/note/<BOOK>.<ch>.<v>`), and `&church=<slug>` parameter support (cold and warm start; Android App Links and iOS `firstdaybible://` scheme configured; iOS Universal Links Associated Domains entitlement and `firstdaysites.com/.well-known/` files pending release setup)
 - [ ] Release preparation for 1.0
 
 ## 1.0: reader, daily reading and study tools

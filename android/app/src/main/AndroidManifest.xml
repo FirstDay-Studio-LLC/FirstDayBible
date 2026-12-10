@@ -25,9 +25,34 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="true"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- In-app deep links: firstdaybible://bible/... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="firstdaybible" android:host="bible"/>
+            </intent-filter>
+            <!-- Web App Links: https://firstdaysites.com/bible/... -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="firstdaysites.com"
+                    android:pathPrefix="/bible/"/>
+                <data
+                    android:scheme="https"
+                    android:host="www.firstdaysites.com"
+                    android:pathPrefix="/bible/"/>
             </intent-filter>
         </activity>
         <!-- Show the daily reading reminder and set it up again after a
