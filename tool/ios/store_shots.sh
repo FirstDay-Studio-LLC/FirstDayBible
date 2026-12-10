@@ -109,7 +109,12 @@ if [ "${UPLOAD:-0}" = 1 ]; then
   key=$(mktemp); trap 'rm -f "$key"' EXIT
   printf '%s' "$ASC_KEY_P8" > "$key"
   export ASC_KEY_P8_FILE="$key"
-  node tool/ios/asc.mjs screenshots "$BUNDLE" APP_IPHONE_67 $(ls "$OUT"/iphone69-*.png | sort)
-  node tool/ios/asc.mjs screenshots "$BUNDLE" APP_IPHONE_61 $(ls "$OUT"/iphone63-*.png | sort)
-  node tool/ios/asc.mjs screenshots "$BUNDLE" APP_IPAD_PRO_3GEN_129 $(ls "$OUT"/ipad13-*.png | sort)
+  # each size on its own: one refused upload doesn't stop the others; the run fails at the end if any did
+  failed=""
+  up() { local display=$1 size=$2; node tool/ios/asc.mjs screenshots "$BUNDLE" "$display" $(ls "$OUT"/$size-*.png | sort) ||
+    { echo "::error::upload of the $size screenshots ($display) failed (see above)"; failed="$failed $size"; }; }
+  up APP_IPHONE_67 iphone69
+  up APP_IPHONE_61 iphone63
+  up APP_IPAD_PRO_3GEN_129 ipad13
+  [ -z "$failed" ] || { echo "::error::not uploaded:$failed"; exit 1; }
 fi
