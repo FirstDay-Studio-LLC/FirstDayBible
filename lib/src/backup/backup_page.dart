@@ -7,6 +7,8 @@ import 'andbible_import.dart';
 import 'backup.dart';
 import 'backup_files.dart';
 import 'backup_service.dart';
+import 'google_drive_backup.dart';
+import 'google_drive_client.dart';
 
 /// Lets the reader save a backup file, share it, or import one after
 /// previewing its contents and choosing to merge or replace.
@@ -15,10 +17,12 @@ class BackupPage extends StatefulWidget {
     super.key,
     required this.service,
     this.fileIO = const DeviceBackupFileIO(),
+    this.driveBackup,
   });
 
   final BackupService service;
   final BackupFileIO fileIO;
+  final GoogleDriveBackup? driveBackup;
 
   @override
   State<BackupPage> createState() => _BackupPageState();
@@ -36,6 +40,7 @@ class _BackupPageState extends State<BackupPage> {
     widget.service.memory,
     widget.service.plans,
     widget.service.settings,
+    ?widget.driveBackup,
   ]);
 
   Rect? _originFor(GlobalKey key) {
@@ -179,6 +184,81 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
+  Future<void> _connectDrive(GoogleDriveBackup drive) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final connected = await drive.connect();
+      if (connected) {
+        _notify(messenger, 'Google Drive connected.');
+      }
+    } on GoogleDriveAuthException catch (e) {
+      _notify(messenger, e.message);
+    } on Object {
+      _notify(messenger, 'Could not connect to Google Drive.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _backupDriveNow(GoogleDriveBackup drive) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final ok = await drive.backupNow();
+      _notify(
+        messenger,
+        ok
+            ? 'Backed up to Google Drive.'
+            : (drive.lastError ?? 'Google Drive backup failed.'),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreFromDrive(GoogleDriveBackup drive) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final Backup? incoming;
+    try {
+      incoming = await drive.downloadBackup();
+    } on GoogleDriveAuthException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'Could not read backup from Google Drive.');
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    if (!mounted) return;
+    if (incoming == null) {
+      _notify(messenger, 'No FirstDay Bible backup found in Google Drive.');
+      return;
+    }
+    await _confirmAndApplyBackup(
+      incoming,
+      messenger: messenger,
+      title: 'Google Drive backup preview',
+    );
+  }
+
+  Future<void> _disconnectDrive(GoogleDriveBackup drive) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await drive.disconnect();
+      _notify(messenger, 'Google Drive disconnected.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -276,6 +356,20 @@ class _BackupPageState extends State<BackupPage> {
                 ),
                 const SizedBox(height: 24),
                 const Divider(),
+                if (widget.driveBackup case final drive?) ...[
+                  const SizedBox(height: 16),
+                  _GoogleDriveSection(
+                    drive: drive,
+                    busy: _busy || drive.isSyncing,
+                    onConnect: () => _connectDrive(drive),
+                    onToggleAuto: drive.setAutoBackupEnabled,
+                    onBackupNow: () => _backupDriveNow(drive),
+                    onRestore: () => _restoreFromDrive(drive),
+                    onDisconnect: () => _disconnectDrive(drive),
+                  ),
+                  const SizedBox(height: 24),
+                  const Divider(),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'Restore',
@@ -315,6 +409,138 @@ class _BackupPageState extends State<BackupPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _GoogleDriveSection extends StatelessWidget {
+  const _GoogleDriveSection({
+    required this.drive,
+    required this.busy,
+    required this.onConnect,
+    required this.onToggleAuto,
+    required this.onBackupNow,
+    required this.onRestore,
+    required this.onDisconnect,
+  });
+
+  final GoogleDriveBackup drive;
+  final bool busy;
+  final VoidCallback onConnect;
+  final ValueChanged<bool> onToggleAuto;
+  final VoidCallback onBackupNow;
+  final VoidCallback onRestore;
+  final VoidCallback onDisconnect;
+
+  String _formatTimestamp(DateTime utc) {
+    final local = utc.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '${dateCode(local)} $hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('google-drive-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Google Drive automatic backup',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!drive.isConfigured)
+          Text(
+            'Automatic Google Drive backup is not configured in this build. '
+            'You can still save and restore backup files to Google Drive '
+            'using the file picker above.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else if (!drive.isConnected) ...[
+          Text(
+            'Automatically back up your data to your own Google Drive. '
+            'FirstDay Bible can only see the backup files it creates.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (drive.lastError case final err?) ...[
+            const SizedBox(height: 8),
+            Text(
+              err,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('drive-connect-button'),
+              onPressed: busy ? null : onConnect,
+              icon: const Icon(Icons.cloud_outlined),
+              label: const Text('Connect Google Drive'),
+            ),
+          ),
+        ] else ...[
+          Text(
+            drive.lastBackupTime != null
+                ? 'Last backed up ${_formatTimestamp(drive.lastBackupTime!)}'
+                : 'Connected to Google Drive (not backed up yet).',
+            key: const ValueKey('drive-status-text'),
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (drive.lastError case final err?) ...[
+            const SizedBox(height: 6),
+            Text(
+              err,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+          SwitchListTile(
+            key: const ValueKey('drive-auto-switch'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Automatic backup'),
+            subtitle: const Text(
+              'Backs up to your Google Drive after changes and once a day.',
+            ),
+            value: drive.autoBackupEnabled,
+            onChanged: busy ? null : onToggleAuto,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                key: const ValueKey('drive-backup-now-button'),
+                onPressed: busy ? null : onBackupNow,
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: const Text('Back up now'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('drive-restore-button'),
+                onPressed: busy ? null : onRestore,
+                icon: const Icon(Icons.cloud_download_outlined),
+                label: const Text('Restore from Drive'),
+              ),
+              TextButton(
+                key: const ValueKey('drive-disconnect-button'),
+                onPressed: busy ? null : onDisconnect,
+                child: const Text('Disconnect'),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

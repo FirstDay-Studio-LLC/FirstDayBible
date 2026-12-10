@@ -1,19 +1,32 @@
 package app.firstdaystudio.bible
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.security.KeyStore
 import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingResult: MethodChannel.Result? = null
     private var pendingContent: String? = null
     private var pendingMaxBytes: Int = DEFAULT_MAX_BYTES
+
+    private var pendingAuthResult: MethodChannel.Result? = null
+    private var pendingCallbackScheme: String? = null
+    private var authPaused: Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -38,6 +51,152 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AUTH_CHANNEL_NAME,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "authorize" -> {
+                    val authUrl = call.argument<String>("authUrl") ?: ""
+                    val callbackScheme = call.argument<String>("callbackScheme") ?: ""
+                    startOAuthSession(authUrl, callbackScheme, result)
+                }
+                "readRefreshToken" -> result.success(readEncryptedToken())
+                "writeRefreshToken" -> {
+                    val token = call.argument<String>("token") ?: ""
+                    if (writeEncryptedToken(token)) {
+                        result.success(null)
+                    } else {
+                        result.error("STORAGE_ERROR", "Could not store Google Drive token.", null)
+                    }
+                }
+                "deleteRefreshToken" -> {
+                    deleteEncryptedToken()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun startOAuthSession(
+        authUrl: String,
+        callbackScheme: String,
+        result: MethodChannel.Result,
+    ) {
+        if (pendingAuthResult != null) {
+            result.error("BUSY", "Google sign-in is already open.", null)
+            return
+        }
+        if (authUrl.isBlank() || callbackScheme.isBlank()) {
+            result.error("INVALID_ARGS", "Missing authorization parameters.", null)
+            return
+        }
+        pendingAuthResult = result
+        pendingCallbackScheme = callbackScheme
+        authPaused = false
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))
+            startActivity(intent)
+        } catch (e: Exception) {
+            pendingAuthResult = null
+            pendingCallbackScheme = null
+            result.error("UNAVAILABLE", "No browser is available for sign-in.", e.message)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        val data = intent.data
+        val expectedScheme = pendingCallbackScheme
+        val authResult = pendingAuthResult
+        if (authResult != null && expectedScheme != null && data?.scheme == expectedScheme) {
+            pendingAuthResult = null
+            pendingCallbackScheme = null
+            authPaused = false
+            authResult.success(data.toString())
+            return
+        }
+        super.onNewIntent(intent)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (pendingAuthResult != null) {
+            authPaused = true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (authPaused && pendingAuthResult != null) {
+            val authResult = pendingAuthResult
+            pendingAuthResult = null
+            pendingCallbackScheme = null
+            authPaused = false
+            authResult?.success(null)
+        }
+    }
+
+    private fun getOrCreateAesKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
+            init(spec)
+            generateKey()
+        }
+    }
+
+    private fun writeEncryptedToken(token: String): Boolean {
+        return try {
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAesKey())
+            val iv = cipher.iv
+            val ciphertext = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+            val combined = ByteArray(iv.size + ciphertext.size)
+            System.arraycopy(iv, 0, combined, 0, iv.size)
+            System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
+            val encoded = Base64.encodeToString(combined, Base64.NO_WRAP)
+            getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(AUTH_TOKEN_KEY, encoded)
+                .apply()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun readEncryptedToken(): String? {
+        val encoded = getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
+            .getString(AUTH_TOKEN_KEY, null) ?: return null
+        return try {
+            val combined = Base64.decode(encoded, Base64.NO_WRAP)
+            if (combined.size <= GCM_IV_LENGTH) return null
+            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+            val ciphertext = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(128, iv))
+            cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun deleteEncryptedToken() {
+        getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(AUTH_TOKEN_KEY)
+            .apply()
     }
 
     private fun startSaveTextFile(
@@ -185,6 +344,13 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL_NAME = "app.firstdaystudio.bible/files"
+        private const val AUTH_CHANNEL_NAME = "app.firstdaystudio.bible/google_drive_auth"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "firstday_drive_token_key"
+        private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val GCM_IV_LENGTH = 12
+        private const val AUTH_PREFS = "firstday_drive_auth"
+        private const val AUTH_TOKEN_KEY = "refresh_token_enc"
         private const val REQUEST_SAVE_FILE = 4101
         private const val REQUEST_OPEN_FILE = 4102
         private const val REQUEST_OPEN_BINARY_FILE = 4103

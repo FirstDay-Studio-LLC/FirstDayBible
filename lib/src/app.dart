@@ -5,7 +5,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
+import 'backup/backup.dart';
 import 'backup/backup_files.dart';
+import 'backup/backup_service.dart';
+import 'backup/google_drive_backup.dart';
+import 'backup/google_drive_client.dart';
+import 'backup/google_drive_config.dart';
 import 'home_page.dart';
 import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
@@ -44,6 +49,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.reminderScheduler,
     this.initialLink,
     this.backupFileIO,
+    this.googleDriveClient,
   });
 
   /// Deep link opened when the app starts; null checks the platform's initial
@@ -52,6 +58,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// Saves, shares and reads backup files; null uses the device's file picker.
   final BackupFileIO? backupFileIO;
+
+  /// Optional Google Drive client; null uses the build's OAuth configuration.
+  final GoogleDriveClient? googleDriveClient;
 
   /// Shows the daily reading reminder; null only remembers it (for tests).
   final ReminderScheduler? reminderScheduler;
@@ -105,7 +114,27 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
   late final Annotations _annotations = Annotations(
     widget.annotationStore ?? MemoryAnnotationStore(),
   );
+  late final GoogleDriveBackup _driveBackup = GoogleDriveBackup(
+    client:
+        widget.googleDriveClient ??
+        GoogleDriveClient(config: GoogleDriveConfig.fromEnvironment()),
+    store: _store,
+    annotations: _annotations,
+    memory: _memory,
+    plans: _plans,
+    settings: _settings,
+    snapshotBuilder: _exportSnapshot,
+  );
   final DeepLinkController _deepLinks = DeepLinkController();
+
+  Backup _exportSnapshot() => BackupService(
+    store: _store,
+    settings: _settings,
+    annotations: _annotations,
+    memory: _memory,
+    plans: _plans,
+    reminder: _reminder,
+  ).exportSnapshot();
 
   AccentChoice? _cachedAccent;
   late ThemeData _lightTheme;
@@ -130,8 +159,15 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
           WidgetsBinding.instance.platformDispatcher.defaultRouteName,
     );
     if (initial != null) _deepLinks.dispatch(initial);
-    unawaited(_annotations.load());
+    unawaited(_annotations.load().then((_) => _driveBackup.init()));
     if (_reminder.enabled) unawaited(_reminder.sync());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_driveBackup.syncIfDue());
+    }
   }
 
   @override
@@ -147,6 +183,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _driveBackup.dispose();
     _deepLinks.dispose();
     _settings.dispose();
     _annotations.dispose();
@@ -165,6 +202,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     reminder: _reminder,
     deepLinks: _deepLinks,
     backupFileIO: widget.backupFileIO,
+    driveBackup: _driveBackup,
     bibleLoader: widget.bibleLoader,
     planLoader: widget.planLoader,
     lexiconLoader: widget.lexiconLoader,
