@@ -71,6 +71,7 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     fi
     grep -q 'STORE_SHOTS done' "$log" && break
     sleep 1; waited=$((waited + 1))
+    grep -q 'STORE_SHOTS done' "$log" && continue   # arrived during the sleep: take any last screen, then stop
     if [ "$waited" -ge 600 ] || grep -qE 'Some tests failed|EXCEPTION CAUGHT|Test failed' "$log"; then
       echo "::error::the screenshot run on $size failed or hung; its console:"
       grep -E 'flutter|STORE_SHOTS|EXCEPTION|Error|error' "$log" | tail -n 80
