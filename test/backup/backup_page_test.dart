@@ -27,7 +27,7 @@ class _FakeBackupFileIO implements BackupFileIO {
   String? sharedContent;
 
   String? nextOpenText;
-  Object? openError;
+  Exception? openError;
 
   @override
   Future<bool> saveTextFile(
