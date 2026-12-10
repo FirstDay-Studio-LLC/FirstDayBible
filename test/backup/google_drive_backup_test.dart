@@ -335,7 +335,7 @@ void main() {
 
   group('GoogleDriveBackup controller', () {
     test('connects, debounces edits, syncs daily and restores', () async {
-      var now = DateTime.utc(2026, 12, 10, 12);
+      var now = DateTime.utc(2026, 12, 10, 18, 10);
       final store = MemorySettingsStore();
       final settings = AppSettings(store);
       final annotations = Annotations(
