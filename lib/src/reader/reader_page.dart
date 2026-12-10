@@ -250,34 +250,7 @@ class ReaderPage extends StatelessWidget {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Material(
-                    key: const ValueKey('annotations-load-error'),
-                    color: theme.colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_outlined,
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Your saved bookmarks and notes could not be '
-                              'opened. Changes made now will not be saved.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _annotationsErrorBanner(theme),
                   Expanded(child: mainBody),
                 ],
               );
@@ -455,6 +428,32 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  Widget _annotationsErrorBanner(ThemeData theme) => Material(
+    key: const ValueKey('annotations-load-error'),
+    color: theme.colorScheme.errorContainer,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_outlined,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Your saved bookmarks and notes could not be opened. Changes '
+              'made now will not be saved.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onErrorContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   void _copyVerse(BuildContext context, VerseRef ref) {
     final bible = controller.text;
     if (bible == null) return;
@@ -463,9 +462,8 @@ class ReaderPage extends StatelessWidget {
     final formatted =
         '$text\n— ${ref.label} (${controller.translation.abbreviation})';
     unawaited(Clipboard.setData(ClipboardData(text: formatted)));
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Copied ${ref.label}')));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text('Copied ${ref.label}')));
   }
 
   void _shareVerse(BuildContext context, VerseRef ref) {

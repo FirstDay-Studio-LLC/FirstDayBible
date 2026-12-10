@@ -48,12 +48,12 @@ typedef StrongsDictionaryLoader = Future<Lexicon> Function(
 Future<Lexicon> loadBundledStrongsDictionary(
   StrongsDictionary dictionary,
   LexiconLanguage language,
-) => _dictionaries.putIfAbsent(
-  (dictionary, language),
-  () => _loadDictionaryOnce(dictionary, language),
-);
+) {
+  final key = (dictionary, language);
+  return _dictionaries.putIfAbsent(key, () => _loadOnce(dictionary, language));
+}
 
-Future<Lexicon> _loadDictionaryOnce(
+Future<Lexicon> _loadOnce(
   StrongsDictionary dictionary,
   LexiconLanguage language,
 ) async {
