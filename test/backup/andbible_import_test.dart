@@ -86,10 +86,11 @@ void main() {
       expect(genMark.bookmarked, isTrue);
       expect(genMark.highlight, HighlightColor.yellow);
       expect(genMark.note, 'In the beginning\nGod created & spoke.');
-      expect(
-        genMark.labels,
-        {labelIdByName['Yellow'], labelIdByName['Promises']},
-      );
+      final expectedLabels = {
+        labelIdByName['Yellow'],
+        labelIdByName['Promises'],
+      };
+      expect(genMark.labels, expectedLabels);
 
       // John 3:16-18 ranged bookmark: note on first verse, highlight on all 3.
       expect(backup.marks[_john316]!.note, 'Gospel summary');
@@ -128,15 +129,13 @@ void main() {
       expect(backup.plans.single.done[0], {0, 2});
 
       // Report lists everything that could not be imported.
+      final notices = report.notices;
       expect(report.hasNotices, isTrue);
-      expect(
-        report.notices,
-        anyElement(contains('outside the 66-book KJV canon')),
-      );
-      expect(report.notices, anyElement(contains('non-Bible bookmark')));
-      expect(report.notices, anyElement(contains('y1_mcheyne')));
-      expect(report.notices, anyElement(contains('My Documents')));
-      expect(report.notices, anyElement(contains('workspaces')));
+      expect(notices, anyElement(contains('outside the 66-book KJV canon')));
+      expect(notices, anyElement(contains('non-Bible bookmark')));
+      expect(notices, anyElement(contains('y1_mcheyne')));
+      expect(notices, anyElement(contains('My Documents')));
+      expect(notices, anyElement(contains('workspaces')));
 
       // Imported backup round-trips cleanly through FirstDay's own format.
       final roundTrip = readBackup(encodeBackup(backup));

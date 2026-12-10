@@ -118,6 +118,12 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 Future<void> _tapImport(WidgetTester tester) =>
     _tapVisible(tester, find.byKey(const ValueKey('import-backup-button')));
 
+Future<void> _tapImportAndBible(WidgetTester tester) =>
+    _tapVisible(tester, find.byKey(const ValueKey('import-andbible-button')));
+
+Uint8List _fixture(String name) =>
+    File('test/backup/fixtures/$name').readAsBytesSync();
+
 Future<void> _openBackupPage(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('menu-button')));
   await tester.pumpAndSettle();
@@ -319,9 +325,7 @@ void main() {
     tester,
   ) async {
     final fileIO = _FakeBackupFileIO()
-      ..nextOpenBytes = File(
-        'test/backup/fixtures/synthetic_andbible.abdb.zip',
-      ).readAsBytesSync();
+      ..nextOpenBytes = _fixture('synthetic_andbible.abdb.zip');
     final annotations = MemoryAnnotationStore();
     await tester.pumpWidget(
       FirstDayBibleApp(
@@ -335,10 +339,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openBackupPage(tester);
-    await _tapVisible(
-      tester,
-      find.byKey(const ValueKey('import-andbible-button')),
-    );
+    await _tapImportAndBible(tester);
 
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsOneWidget);
     expect(find.text('AndBible backup preview'), findsOneWidget);
@@ -358,9 +359,7 @@ void main() {
     tester,
   ) async {
     final fileIO = _FakeBackupFileIO()
-      ..nextOpenBytes = File(
-        'test/backup/fixtures/synthetic_andbible.abmd.zip',
-      ).readAsBytesSync();
+      ..nextOpenBytes = _fixture('synthetic_andbible.abmd.zip');
     await tester.pumpWidget(
       FirstDayBibleApp(
         store: MemorySettingsStore(),
@@ -372,10 +371,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openBackupPage(tester);
-    await _tapVisible(
-      tester,
-      find.byKey(const ValueKey('import-andbible-button')),
-    );
+    await _tapImportAndBible(tester);
 
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
     expect(find.textContaining('.abmd'), findsOneWidget);
