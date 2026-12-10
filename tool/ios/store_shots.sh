@@ -40,8 +40,18 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl ui "$udid" appearance light || true
   local dir="$OUT/raw-$size"; rm -rf "$dir"
-  SHOTS_DIR="$dir" flutter drive --driver=test_driver/integration_test.dart \
-    --target=integration_test/store_shots_test.dart -d "$udid" --no-pub
+  # at most 20 minutes per device (macOS has no `timeout`); on a hang, show what the simulator shows
+  local log="$OUT/drive-$size.log"
+  if ! SHOTS_DIR="$dir" perl -e 'alarm shift; exec @ARGV' 1200 flutter drive --verbose \
+      --driver=test_driver/integration_test.dart --target=integration_test/store_shots_test.dart \
+      -d "$udid" --no-pub > "$log" 2>&1; then
+    echo "::error::flutter drive failed or hung on $size; its last lines:"
+    grep -v '^\[ *+\?[0-9]* ms\] *$' "$log" | tail -n 120 || true
+    xcrun simctl io "$udid" screenshot "$OUT/hang-$size.png" >/dev/null 2>&1 && sips -Z 360 "$OUT/hang-$size.png" >/dev/null &&
+      { echo "STORESHOT hang-$size.png"; base64 -i "$OUT/hang-$size.png" | tr -d '\n'; echo; echo "STORESHOT end"; }
+    exit 1
+  fi
+  grep -E 'STORE_SHOTS|All tests passed|Some tests failed' "$log" || true
   xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid" || true
   local n=0
   for f in $(ls "$dir"/*.png | sort); do

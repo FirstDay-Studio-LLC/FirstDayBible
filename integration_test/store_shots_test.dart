@@ -25,11 +25,14 @@ void main() {
         }),
       ),
     );
+    debugPrint('STORE_SHOTS app started');
     await settle(tester);
 
     Future<void> shot(String name) async {
       await settle(tester);
+      debugPrint('STORE_SHOTS taking $name');
       await binding.takeScreenshot(name);
+      debugPrint('STORE_SHOTS took $name');
     }
 
     await shot('1-reader');
