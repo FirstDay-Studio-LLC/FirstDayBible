@@ -57,7 +57,8 @@ class AppSettings extends ChangeNotifier {
         _store.values[SettingKeys.recentBibles],
       ),
       _history = _readHistory(_store.values[SettingKeys.history]),
-      _pickVerse = _store.values[SettingKeys.pickVerse] == 1;
+      _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
+      _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
 
   final SettingsStore _store;
   ThemeMode _themeMode;
@@ -67,6 +68,18 @@ class AppSettings extends ChangeNotifier {
   List<BundledBible> _recentBibles;
   List<ChapterPlace> _history;
   bool _pickVerse;
+  bool _booksDownColumns;
+
+  /// Whether the book chooser lists books down each column (Genesis,
+  /// Exodus, Leviticus … going down) instead of across each row.
+  bool get booksDownColumns => _booksDownColumns;
+
+  set booksDownColumns(bool value) {
+    if (value == _booksDownColumns) return;
+    _booksDownColumns = value;
+    notifyListeners();
+    unawaited(_store.setInt(SettingKeys.booksDownColumns, value ? 1 : 0));
+  }
 
   /// Whether the book chooser asks for a verse after the chapter.
   bool get pickVerse => _pickVerse;

@@ -104,6 +104,7 @@ class ReaderPage extends StatelessWidget {
       context,
       current: controller.book,
       verses: settings.pickVerse ? _verseNumbers : null,
+      downColumns: settings.booksDownColumns,
     );
     if (choice == null) return;
     final verse = choice.verse;

@@ -98,6 +98,7 @@ const Set<String> settingKeys = {
   SettingKeys.recentBibles,
   SettingKeys.history,
   SettingKeys.pickVerse,
+  SettingKeys.booksDownColumns,
 };
 
 /// Names of the saved values.
@@ -116,4 +117,5 @@ abstract final class SettingKeys {
   static const String recentBibles = 'recent_bibles';
   static const String history = 'history';
   static const String pickVerse = 'pick_verse';
+  static const String booksDownColumns = 'books_down_columns';
 }
