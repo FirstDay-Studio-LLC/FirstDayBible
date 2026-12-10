@@ -111,8 +111,27 @@ class VerseActionsSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(ref.label, style: theme.textTheme.titleLarge),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ref.label,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      if (onCopy case final copy?)
+                        TextButton.icon(
+                          key: const ValueKey('copy-verse'),
+                          icon: const Icon(Icons.copy_outlined, size: 18),
+                          label: const Text('Copy'),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            copy();
+                          },
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ListTile(
@@ -214,16 +233,6 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       words();
-                    },
-                  ),
-                if (onCopy case final copy?)
-                  ListTile(
-                    key: const ValueKey('copy-verse'),
-                    leading: const Icon(Icons.copy_outlined),
-                    title: const Text('Copy verse'),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      copy();
                     },
                   ),
                 if (onShare case final share?)
