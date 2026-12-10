@@ -148,116 +148,119 @@ class _BackupPageState extends State<BackupPage> {
         builder: (context, _) {
           final summary = widget.service.exportSnapshot().summary;
           final hasLoadError = widget.service.annotations.loadError != null;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (hasLoadError)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    color: theme.colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Saved bookmarks and notes could not be read. '
-                              'Importing a backup will restore them.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onErrorContainer,
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hasLoadError)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Card(
+                      color: theme.colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Saved bookmarks and notes could not be read. '
+                                'Importing a backup will restore them.',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Card(
-                key: const ValueKey('device-backup-summary'),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'On this device',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      _SummaryList(summary: summary),
-                    ],
+                Card(
+                  key: const ValueKey('device-backup-summary'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'On this device',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        _SummaryList(summary: summary),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Back up',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Save a single backup file of your bookmarks, highlights, '
-                'notes, labels, study pads, memory verses, reading plans and '
-                'settings anywhere your file picker can reach, including '
-                'Google Drive and iCloud Drive. Backups work between Android '
-                'and iPhone.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    key: _saveButton,
-                    onPressed: _busy ? null : _saveBackup,
-                    icon: const Icon(Icons.save_alt),
-                    label: const Text('Save backup file'),
+                const SizedBox(height: 20),
+                Text(
+                  'Back up',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
                   ),
-                  OutlinedButton.icon(
-                    key: _shareButton,
-                    onPressed: _busy ? null : _shareBackup,
-                    icon: const Icon(Icons.share),
-                    label: const Text('Share backup'),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Save a single backup file of your bookmarks, highlights, '
+                  'notes, labels, study pads, memory verses, reading plans and '
+                  'settings anywhere your file picker can reach, including '
+                  'Google Drive and iCloud Drive. Backups work between Android '
+                  'and iPhone.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      key: _saveButton,
+                      onPressed: _busy ? null : _saveBackup,
+                      icon: const Icon(Icons.save_alt),
+                      label: const Text('Save backup file'),
+                    ),
+                    OutlinedButton.icon(
+                      key: _shareButton,
+                      onPressed: _busy ? null : _shareBackup,
+                      icon: const Icon(Icons.share),
+                      label: const Text('Share backup'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 16),
+                Text(
+                  'Restore',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
                   ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 16),
-              Text(
-                'Restore',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.primary,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Choose a FirstDay Bible backup file to preview what it '
-                'holds, then merge it with your current data or replace '
-                'everything on this device.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.tonalIcon(
-                  key: const ValueKey('import-backup-button'),
-                  onPressed: _busy ? null : _importBackup,
-                  icon: const Icon(Icons.file_open_outlined),
-                  label: const Text('Import backup'),
+                const SizedBox(height: 8),
+                Text(
+                  'Choose a FirstDay Bible backup file to preview what it '
+                  'holds, then merge it with your current data or replace '
+                  'everything on this device.',
+                  style: theme.textTheme.bodyMedium,
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('import-backup-button'),
+                    onPressed: _busy ? null : _importBackup,
+                    icon: const Icon(Icons.file_open_outlined),
+                    label: const Text('Import backup'),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),

@@ -257,6 +257,8 @@ void main() {
     fileIO.nextOpenText = 'not json';
     await _tapImport(tester);
     expect(find.text('Not a FirstDay Bible backup file'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     // Oversize file shows size error.
     fileIO
