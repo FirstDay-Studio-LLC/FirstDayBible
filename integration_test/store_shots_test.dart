@@ -4,9 +4,12 @@
 // original-language data) on an iOS simulator and opens each screen in turn.
 // tool/ios/store_shots.sh builds this file as the app, launches it on each
 // simulator, and takes the picture (`simctl io screenshot`) whenever a
-// "STORE_SHOTS ready <name>" line appears in the simulator's log; "STORE_SHOTS done" ends it. No
+// "STORE_SHOTS ready <name>" line appears in the simulator's log, then tells
+// the app to go on by writing <app tmp>/<name>.taken; "STORE_SHOTS done" ends it. No
 // `flutter drive`: it never found the app's VM service on the iOS 26.5
 // simulators of GitHub's Macs. Not part of `flutter test`.
+
+import 'dart:io';
 
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
@@ -32,14 +35,18 @@ void main() {
     print('STORE_SHOTS started');
     await settle(tester);
 
-    // Holds the screen still while the script takes its picture.
+    // Holds the screen still until the script has taken its picture: it
+    // writes <app tmp>/<name>.taken (at most 2 minutes per screen).
     Future<void> shot(String name) async {
       await settle(tester);
       // ignore: avoid_print
       print('STORE_SHOTS ready $name');
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(seconds: 8)),
-      );
+      final taken = File('${Directory.systemTemp.path}/$name.taken');
+      await tester.runAsync(() async {
+        for (var i = 0; i < 240 && !taken.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      });
     }
 
     await shot('1-reader');

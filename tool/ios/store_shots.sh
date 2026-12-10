@@ -54,16 +54,19 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   local pid=$! seen=0 waited=0
   sleep 2
   xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
-  # take a picture at each "ready" line (the test holds each screen 8 seconds); at most 10 minutes in all.
+  # At each "ready" line take the picture, then write <app tmp>/<name>.taken so the app goes on to the next
+  # screen (one screen at a time, however late the log delivers its lines); at most 10 minutes in all.
   # Only a failure before "done" counts: Flutter's end-of-test checks can complain after the last screen.
+  local tmp; tmp="$(xcrun simctl get_app_container "$udid" "$BUNDLE" data)/tmp"
   while :; do
     local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}' || true)
     local count; count=$(printf '%s\n' "$names" | grep -c . || true)
     if [ "$count" -gt "$seen" ]; then
-      local name; name=$(printf '%s\n' "$names" | sed -n "${count}p")
-      sleep 3
+      local name; name=$(printf '%s\n' "$names" | sed -n "$((seen + 1))p")
+      sleep 2
       xcrun simctl io "$udid" screenshot "$dir/$name.png" >/dev/null
-      echo "took $name"; seen=$count
+      mkdir -p "$tmp"; touch "$tmp/$name.taken"
+      echo "took $name"; seen=$((seen + 1))
       continue
     fi
     grep -q 'STORE_SHOTS done' "$log" && break
