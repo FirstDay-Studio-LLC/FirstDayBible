@@ -13,7 +13,6 @@ on:
   pull_request:
     paths:
       - integration_test/**
-      - test_driver/**
       - tool/ios/store_shots.sh
       - .github/workflows/ios-store-shots.yml
 
@@ -31,7 +30,7 @@ jobs:
   shots:
     name: Screenshots
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

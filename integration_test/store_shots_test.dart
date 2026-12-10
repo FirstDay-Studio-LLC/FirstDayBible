@@ -1,9 +1,12 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 // App Store screenshots: runs the real app (bundled Bibles, plans and
-// original-language data) on an iOS simulator and saves a screenshot of each
-// screen. Run by tool/ios/store_shots.sh through `flutter drive`, which writes
-// the pictures (test_driver/integration_test.dart). Not part of `flutter test`.
+// original-language data) on an iOS simulator and opens each screen in turn.
+// tool/ios/store_shots.sh builds this file as the app, launches it on each
+// simulator, and takes the picture (`simctl io screenshot`) whenever a
+// "STORE_SHOTS ready <name>" line appears; "STORE_SHOTS done" ends it. No
+// `flutter drive`: it never found the app's VM service on the iOS 26.5
+// simulators of GitHub's Macs. Not part of `flutter test`.
 
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
@@ -12,7 +15,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('App Store screenshots', (tester) async {
     // John 3 in the KJV, kept in memory so nothing on the simulator matters.
@@ -25,14 +28,18 @@ void main() {
         }),
       ),
     );
-    debugPrint('STORE_SHOTS app started');
+    // ignore: avoid_print
+    print('STORE_SHOTS started');
     await settle(tester);
 
+    // Holds the screen still while the script takes its picture.
     Future<void> shot(String name) async {
       await settle(tester);
-      debugPrint('STORE_SHOTS taking $name');
-      await binding.takeScreenshot(name);
-      debugPrint('STORE_SHOTS took $name');
+      // ignore: avoid_print
+      print('STORE_SHOTS ready $name');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 8)),
+      );
     }
 
     await shot('1-reader');
@@ -54,6 +61,8 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('menu-today')));
     await shot('4-today');
+    // ignore: avoid_print
+    print('STORE_SHOTS done');
   });
 }
 

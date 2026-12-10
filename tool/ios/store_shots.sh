@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # App Store screenshots of FirstDay Bible on iOS simulators (macOS with Xcode and Flutter), for
-# .github/workflows/ios-store-shots.yml. Runs integration_test/store_shots_test.dart with `flutter drive` on:
+# .github/workflows/ios-store-shots.yml. Builds integration_test/store_shots_test.dart as the app and runs it on:
 #   iphone69  6.9" iPhone (Pro Max)  1320 x 2868  -> APP_IPHONE_67
 #   iphone63  6.3" iPhone (Pro)      1206 x 2622  -> APP_IPHONE_61
 #   ipad13    13" iPad Pro           2064 x 2752  -> APP_IPAD_PRO_3GEN_129
@@ -31,6 +31,11 @@ for n in sys.argv[1:]:
     if n in have: print(have[n]); break' "$@"
 }
 
+# The app with integration_test/store_shots_test.dart as its entry point, built once for every simulator
+flutter build ios --simulator --debug --no-pub -t integration_test/store_shots_test.dart
+APP=build/ios/iphonesimulator/Runner.app
+[ -d "$APP" ] || { echo "::error::no $APP after the build"; exit 1; }
+
 shoot() {   # shoot <size> <expected WxH> <device names...>
   local size=$1 want=$2; shift 2
   local t; t=$(devtype "$@")
@@ -39,19 +44,32 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   echo "== $size on $t ($udid)"
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl ui "$udid" appearance light || true
-  local dir="$OUT/raw-$size"; rm -rf "$dir"
-  # at most 20 minutes per device (macOS has no `timeout`); on a hang, show what the simulator shows
-  local log="$OUT/drive-$size.log"
-  if ! SHOTS_DIR="$dir" perl -e 'alarm shift; exec @ARGV' 1200 flutter drive --verbose \
-      --driver=test_driver/integration_test.dart --target=integration_test/store_shots_test.dart \
-      -d "$udid" --no-pub > "$log" 2>&1; then
-    echo "::error::flutter drive failed or hung on $size; its last lines:"
-    grep -v '^\[ *+\?[0-9]* ms\] *$' "$log" | tail -n 120 || true
-    xcrun simctl io "$udid" screenshot "$OUT/hang-$size.png" >/dev/null 2>&1 && sips -Z 360 "$OUT/hang-$size.png" >/dev/null &&
-      { echo "STORESHOT hang-$size.png"; base64 -i "$OUT/hang-$size.png" | tr -d '\n'; echo; echo "STORESHOT end"; }
-    exit 1
-  fi
-  grep -E 'STORE_SHOTS|All tests passed|Some tests failed' "$log" || true
+  xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+  xcrun simctl install "$udid" "$APP"
+  local dir="$OUT/raw-$size" log="$OUT/console-$size.log"; rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
+  xcrun simctl launch --console-pty --terminate-running-process "$udid" "$BUNDLE" > "$log" 2>&1 &
+  local pid=$! seen=0 waited=0
+  # take a picture at each "ready" line; at most 10 minutes in all
+  while ! grep -q 'STORE_SHOTS done' "$log"; do
+    local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}')
+    local count; count=$(printf '%s\n' "$names" | grep -c . || true)
+    if [ "$count" -gt "$seen" ]; then
+      local name; name=$(printf '%s\n' "$names" | sed -n "${count}p")
+      sleep 3
+      xcrun simctl io "$udid" screenshot "$dir/$name.png" >/dev/null
+      echo "took $name"; seen=$count
+    fi
+    sleep 1; waited=$((waited + 1))
+    if [ "$waited" -ge 600 ] || grep -qE 'Some tests failed|EXCEPTION CAUGHT|Test failed' "$log"; then
+      echo "::error::the screenshot run on $size failed or hung; its console:"
+      tail -n 80 "$log"
+      xcrun simctl io "$udid" screenshot "$OUT/hang-$size.png" >/dev/null 2>&1 && sips -Z 360 "$OUT/hang-$size.png" >/dev/null &&
+        { echo "STORESHOT hang-$size.png"; base64 -i "$OUT/hang-$size.png" | tr -d '\n'; echo; echo "STORESHOT end"; }
+      kill "$pid" 2>/dev/null || true; exit 1
+    fi
+  done
+  kill "$pid" 2>/dev/null || true
   xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid" || true
   local n=0
   for f in $(ls "$dir"/*.png | sort); do
@@ -70,8 +88,7 @@ ls -l "$OUT"
 
 if [ "${SHOTS_IN_LOG:-0}" = 1 ]; then
   for f in "$OUT"/*.png; do
-    sips -Z 360 "$f" --out "$RUNNER_TEMP/preview.png" >/dev/null 2>&1 || sips -Z 360 "$f" --out /tmp/preview.png >/dev/null
-    p="${RUNNER_TEMP:-/tmp}/preview.png"
+    p="${RUNNER_TEMP:-/tmp}/preview.png"; sips -Z 360 "$f" --out "$p" >/dev/null
     echo "STORESHOT $(basename "$f")"; base64 -i "$p" | tr -d '\n'; echo; echo "STORESHOT end"
   done
 fi
