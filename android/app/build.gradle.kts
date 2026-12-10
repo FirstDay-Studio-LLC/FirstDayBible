@@ -30,6 +30,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        val driveRedirectScheme = (project.findProperty("googleDriveRedirectScheme") as String?)
+            ?.takeIf { it.isNotBlank() }
+            ?: "app.firstdaystudio.bible"
+        manifestPlaceholders["googleDriveRedirectScheme"] = driveRedirectScheme
     }
 
     buildTypes {

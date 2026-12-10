@@ -3,6 +3,8 @@
          the phone needs to set it up again. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Used only when the reader turns on optional Google Drive backup. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="FirstDay Bible"
         android:name="${applicationName}"
@@ -53,6 +55,15 @@
                     android:scheme="https"
                     android:host="www.firstdaysites.com"
                     android:pathPrefix="/bible/"/>
+            </intent-filter>
+            <!-- OAuth 2.0 PKCE redirect for optional Google Drive backup. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="${googleDriveRedirectScheme}"
+                    android:path="/oauth2redirect"/>
             </intent-filter>
         </activity>
         <!-- Show the daily reading reminder and set it up again after a

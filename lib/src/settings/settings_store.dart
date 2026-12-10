@@ -118,6 +118,9 @@ const Set<String> settingKeys = {
   SettingKeys.swipeChapters,
   SettingKeys.strongsDictionary,
   SettingKeys.strongsDisplay,
+  SettingKeys.driveBackupEnabled,
+  SettingKeys.driveBackupFileId,
+  SettingKeys.driveBackupLastTime,
 };
 
 /// Names of the saved values.
@@ -140,4 +143,7 @@ abstract final class SettingKeys {
   static const String swipeChapters = 'swipe_chapters';
   static const String strongsDictionary = 'strongs_dictionary';
   static const String strongsDisplay = 'strongs_display';
+  static const String driveBackupEnabled = 'drive_backup_enabled';
+  static const String driveBackupFileId = 'drive_backup_file_id';
+  static const String driveBackupLastTime = 'drive_backup_last_time';
 }

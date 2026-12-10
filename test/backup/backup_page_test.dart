@@ -1,5 +1,6 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,6 +11,8 @@ import 'package:firstday_bible/src/annotations/verse_mark.dart';
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/backup/backup.dart';
 import 'package:firstday_bible/src/backup/backup_files.dart';
+import 'package:firstday_bible/src/backup/google_drive_client.dart';
+import 'package:firstday_bible/src/backup/google_drive_config.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/memorize/memory_verses.dart';
@@ -77,6 +80,79 @@ class _FailingAnnotationStore implements AnnotationStore {
 
   @override
   Future<void> write(String text) async => written = text;
+}
+
+class _StubDriveAuth implements GoogleDriveAuthBridge {
+  String? token;
+
+  @override
+  Future<String?> authorize({
+    required String authUrl,
+    required String callbackScheme,
+  }) async {
+    final state = Uri.parse(authUrl).queryParameters['state'];
+    return '$callbackScheme:/oauth2redirect?code=stub&state=$state';
+  }
+
+  @override
+  Future<String?> readRefreshToken() async => token;
+
+  @override
+  Future<void> writeRefreshToken(String value) async => token = value;
+
+  @override
+  Future<void> deleteRefreshToken() async => token = null;
+}
+
+class _StubDriveHttp implements DriveHttpClient {
+  _StubDriveHttp({this.remoteBackupJson});
+
+  String? remoteBackupJson;
+  String? remoteFileId;
+
+  @override
+  Future<DriveHttpResponse> send({
+    required String method,
+    required Uri uri,
+    Map<String, String> headers = const {},
+    String? body,
+  }) async {
+    if (uri.host == 'oauth2.googleapis.com' && uri.path == '/token') {
+      return DriveHttpResponse(
+        200,
+        jsonEncode({
+          'access_token': 'tok',
+          'refresh_token': 'ref',
+          'expires_in': 3600,
+        }),
+      );
+    }
+    if (uri.host == 'oauth2.googleapis.com' && uri.path == '/revoke') {
+      return const DriveHttpResponse(200, '');
+    }
+    if (uri.path == '/drive/v3/files') {
+      final files = remoteFileId == null
+          ? const <Object>[]
+          : [
+              {'id': remoteFileId, 'modifiedTime': '2026-12-10T18:00:00Z'},
+            ];
+      return DriveHttpResponse(200, jsonEncode({'files': files}));
+    }
+    if (uri.path.startsWith('/upload/drive/v3/files')) {
+      remoteFileId ??= 'file-1';
+      return DriveHttpResponse(
+        200,
+        jsonEncode({
+          'id': remoteFileId,
+          'modifiedTime': '2026-12-10T18:00:00Z',
+        }),
+      );
+    }
+    if (uri.queryParameters['alt'] == 'media' && remoteBackupJson != null) {
+      return DriveHttpResponse(200, remoteBackupJson!);
+    }
+    return const DriveHttpResponse(404, '');
+  }
 }
 
 final VerseRef _john316 = VerseRef(bookByCode('JHN')!, 3, 16);
@@ -375,5 +451,60 @@ void main() {
 
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
     expect(find.textContaining('.abmd'), findsOneWidget);
+  });
+
+  testWidgets('connects Google Drive, restores backup and disconnects', (
+    tester,
+  ) async {
+    final driveHttp = _StubDriveHttp(
+      remoteBackupJson: encodeBackup(_incomingBackup()),
+    )..remoteFileId = 'file-1';
+    final driveClient = GoogleDriveClient(
+      config: const GoogleDriveConfig(
+        clientId: '123-test.apps.googleusercontent.com',
+        redirectUri: 'com.googleusercontent.apps.123-test:/oauth2redirect',
+      ),
+      auth: _StubDriveAuth(),
+      http: driveHttp,
+    );
+    final annotations = MemoryAnnotationStore();
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        annotationStore: annotations,
+        googleDriveClient: driveClient,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('drive-connect-button')),
+    );
+    expect(find.byKey(const ValueKey('drive-auto-switch')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('drive-restore-button')),
+    );
+    expect(find.text('Google Drive backup preview'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('backup-merge-button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    final saved = readAnnotationsFile(annotations.text!);
+    expect(saved.marks.keys, contains(_john316));
+
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('drive-disconnect-button')),
+    );
+    expect(find.byKey(const ValueKey('drive-connect-button')), findsOneWidget);
   });
 }
