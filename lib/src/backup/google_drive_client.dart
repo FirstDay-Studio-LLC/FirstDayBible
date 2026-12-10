@@ -161,17 +161,16 @@ class GoogleDriveClient {
     GoogleDriveAuthBridge? auth,
     DriveHttpClient? http,
     DateTime Function()? clock,
-    Random? random,
+    this.random,
   }) : _auth = auth ?? const DeviceGoogleDriveAuthBridge(),
        _http = http ?? const IoDriveHttpClient(),
-       _clock = clock ?? DateTime.now,
-       _random = random;
+       _clock = clock ?? DateTime.now;
 
   final GoogleDriveConfig config;
   final GoogleDriveAuthBridge _auth;
   final DriveHttpClient _http;
   final DateTime Function() _clock;
-  final Random? _random;
+  final Random? random;
 
   String? _accessToken;
   DateTime? _accessTokenExpiry;
@@ -192,7 +191,7 @@ class GoogleDriveClient {
         'Google Drive backup is not configured in this build.',
       );
     }
-    final pkce = PkcePair.generate(_random);
+    final pkce = PkcePair.generate(random);
     final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
       'client_id': config.clientId,
       'redirect_uri': config.redirectUri,
@@ -349,7 +348,7 @@ class GoogleDriveClient {
   /// Downloads the latest backup JSON from Google Drive, or returns null if no
   /// backup file exists yet.
   Future<String?> downloadLatestBackup({String? preferredFileId}) async {
-    var fileId = preferredFileId;
+    final fileId = preferredFileId;
     if (fileId != null && fileId.isNotEmpty) {
       final text = await _downloadMedia(fileId);
       if (text != null) return text;
