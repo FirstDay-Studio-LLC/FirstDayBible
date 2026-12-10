@@ -1,0 +1,305 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'package:firstday_bible/src/annotations/annotations.dart';
+import 'package:firstday_bible/src/annotations/label.dart';
+import 'package:firstday_bible/src/annotations/study_pad.dart';
+import 'package:firstday_bible/src/annotations/verse_mark.dart';
+import 'package:firstday_bible/src/app.dart';
+import 'package:firstday_bible/src/backup/backup.dart';
+import 'package:firstday_bible/src/backup/backup_files.dart';
+import 'package:firstday_bible/src/bible/books.dart';
+import 'package:firstday_bible/src/bible/reference.dart';
+import 'package:firstday_bible/src/memorize/memory_verses.dart';
+import 'package:firstday_bible/src/plans/plan_progress.dart';
+import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../plans/fake_plans.dart';
+import '../reader/fake_bible.dart';
+
+class _FakeBackupFileIO implements BackupFileIO {
+  String? savedFileName;
+  String? savedContent;
+  bool saveResult = true;
+
+  String? sharedFileName;
+  String? sharedContent;
+
+  String? nextOpenText;
+  Exception? openError;
+
+  @override
+  Future<bool> saveTextFile(
+    String content, {
+    required String fileName,
+    Rect? origin,
+  }) async {
+    savedFileName = fileName;
+    savedContent = content;
+    return saveResult;
+  }
+
+  @override
+  Future<void> shareTextFile(
+    String content, {
+    required String fileName,
+    Rect? origin,
+  }) async {
+    sharedFileName = fileName;
+    sharedContent = content;
+  }
+
+  @override
+  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
+    if (openError != null) throw openError!;
+    return nextOpenText;
+  }
+}
+
+class _FailingAnnotationStore implements AnnotationStore {
+  String? written;
+
+  @override
+  Future<String?> read() async => throw const FormatException('corrupt');
+
+  @override
+  Future<void> write(String text) async => written = text;
+}
+
+final VerseRef _john316 = VerseRef(bookByCode('JHN')!, 3, 16);
+final VerseRef _gen11 = VerseRef(bookByCode('GEN')!, 1, 1);
+final DateTime _day1 = DateTime.utc(2026, 12, 1, 9);
+final DateTime _day2 = DateTime.utc(2026, 12, 2, 9);
+
+Backup _incomingBackup() => Backup(
+  created: _day2,
+  marks: {
+    _john316: VerseMark(
+      ref: _john316,
+      bookmarked: true,
+      highlight: HighlightColor.yellow,
+      note: 'Restored note',
+      labels: const ['love'],
+      created: _day2,
+    ),
+  },
+  labels: [Label(id: 'love', name: 'Love')],
+  pads: [StudyPad(id: 'pad1', title: 'Sermon', created: _day2)],
+  memory: [MemoryVerse(_john316, practiceCount: 4)],
+  plans: [PlanProgress(planId: 'nt-90', startDate: _day2)],
+  readingDates: [_day2],
+  settings: {
+    SettingKeys.themeMode: 'dark',
+    SettingKeys.book: 'JHN',
+    SettingKeys.chapter: 3,
+  },
+);
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapImport(WidgetTester tester) =>
+    _tapVisible(tester, find.byKey(const ValueKey('import-backup-button')));
+
+Future<void> _openBackupPage(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('menu-button')));
+  await tester.pumpAndSettle();
+  await _tapVisible(tester, find.byKey(const ValueKey('backup-tile')));
+}
+
+void main() {
+  testWidgets('saves and shares a valid backup file from the menu', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO();
+    final annotations = MemoryAnnotationStore(
+      encodeAnnotations([
+        VerseMark(ref: _gen11, bookmarked: true, created: _day1),
+      ]),
+    );
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore({SettingKeys.textSize: 22}),
+        annotationStore: annotations,
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    expect(find.text('Backup and restore'), findsOneWidget);
+    expect(find.text('Bookmarks'), findsOneWidget);
+
+    await _tapVisible(tester, find.text('Save backup file'));
+    expect(fileIO.savedFileName, endsWith('.fdbak.json'));
+    final parsed = readBackup(fileIO.savedContent!);
+    expect(parsed.marks[_gen11]?.bookmarked, isTrue);
+    expect(parsed.settings[SettingKeys.textSize], 22);
+    expect(find.text('Backup saved.'), findsOneWidget);
+
+    await _tapVisible(tester, find.text('Share backup'));
+    expect(fileIO.sharedFileName, endsWith('.fdbak.json'));
+    expect(readBackup(fileIO.sharedContent!).marks.keys, {_gen11});
+  });
+
+  testWidgets('import previews a backup and merges with current data', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO()
+      ..nextOpenText = encodeBackup(_incomingBackup());
+    final annotations = MemoryAnnotationStore(
+      encodeAnnotations([
+        VerseMark(ref: _gen11, bookmarked: true, created: _day1),
+      ]),
+    );
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore({SettingKeys.themeMode: 'light'}),
+        annotationStore: annotations,
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    await _tapImport(tester);
+
+    expect(find.byKey(const ValueKey('backup-preview-dialog')), findsOneWidget);
+    expect(find.text('Backup preview'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('backup-merge-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup merged.'), findsOneWidget);
+    final saved = readAnnotationsFile(annotations.text!);
+    expect(saved.marks.keys, {_gen11, _john316});
+    expect(saved.pads.single.title, 'Sermon');
+  });
+
+  testWidgets('import replace confirms, overwrites data and reloads theme', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO()
+      ..nextOpenText = encodeBackup(_incomingBackup());
+    final store = MemorySettingsStore({SettingKeys.themeMode: 'light'});
+    final annotations = MemoryAnnotationStore(
+      encodeAnnotations([
+        VerseMark(ref: _gen11, bookmarked: true, created: _day1),
+      ]),
+    );
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: store,
+        annotationStore: annotations,
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    await _tapImport(tester);
+
+    await tester.tap(find.byKey(const ValueKey('backup-replace-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('backup-replace-confirm-dialog')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('backup-confirm-replace-button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup restored.'), findsOneWidget);
+    final saved = readAnnotationsFile(annotations.text!);
+    expect(saved.marks.keys, {_john316});
+    final context = tester.element(find.byType(Scaffold).last);
+    expect(Theme.of(context).brightness, Brightness.dark);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('John 3'), findsOneWidget);
+  });
+
+  testWidgets('invalid, oversize and cancelled imports show clear feedback', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO();
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openBackupPage(tester);
+
+    // Cancelled picker does nothing.
+    fileIO.nextOpenText = null;
+    await _tapImport(tester);
+    expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
+
+    // Invalid file shows format error.
+    fileIO.nextOpenText = 'not json';
+    await _tapImport(tester);
+    expect(find.text('Not a FirstDay Bible backup file'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Oversize file shows size error.
+    fileIO
+      ..nextOpenText = null
+      ..openError = const FormatException('Backup file is too large');
+    await _tapImport(tester);
+    expect(find.text('Backup file is too large'), findsOneWidget);
+  });
+
+  testWidgets('importing a backup recovers from a corrupt annotations file', (
+    tester,
+  ) async {
+    final fileIO = _FakeBackupFileIO()
+      ..nextOpenText = encodeBackup(_incomingBackup());
+    final brokenStore = _FailingAnnotationStore();
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        annotationStore: brokenStore,
+        backupFileIO: fileIO,
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _openBackupPage(tester);
+    expect(
+      find.textContaining('Saved bookmarks and notes could not be read.'),
+      findsOneWidget,
+    );
+
+    await _tapImport(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-replace-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup restored.'), findsOneWidget);
+    expect(
+      find.textContaining('Saved bookmarks and notes could not be read.'),
+      findsNothing,
+    );
+    expect(readAnnotationsFile(brokenStore.written!).marks.keys, {_john316});
+  });
+}

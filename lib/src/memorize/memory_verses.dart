@@ -152,12 +152,27 @@ class MemoryVerses extends ChangeNotifier {
     _changed();
   }
 
+  /// Replaces every saved memory verse (such as when restoring a backup).
+  Future<void> replaceAll(Iterable<MemoryVerse> verses) {
+    _verses.clear();
+    for (final verse in verses) {
+      if (_verses.length >= maxMemoryVerses) break;
+      _verses.putIfAbsent(verse.ref, () => verse);
+    }
+    notifyListeners();
+    return _save();
+  }
+
   void _changed() {
     notifyListeners();
+    unawaited(_save());
+  }
+
+  Future<void> _save() {
     final text = jsonEncode({
       'v': 1,
       'verses': [for (final v in _verses.values) v.toJson()],
     });
-    unawaited(_store.setString(SettingKeys.memoryVerses, text));
+    return _store.setString(SettingKeys.memoryVerses, text);
   }
 }

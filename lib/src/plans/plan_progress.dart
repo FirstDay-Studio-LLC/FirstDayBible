@@ -405,13 +405,36 @@ class PlanProgressStore extends ChangeNotifier {
     _dates.removeAll(sorted.take(_dates.length - maxReadingDates));
   }
 
+  /// Replaces all active plans and reading dates (such as when restoring a
+  /// backup).
+  Future<void> replaceAll({
+    required Iterable<PlanProgress> plans,
+    required Iterable<DateTime> readingDates,
+  }) {
+    _plans.clear();
+    for (final plan in plans) {
+      if (_plans.length >= maxActivePlans) break;
+      _plans.putIfAbsent(plan.planId, () => plan);
+    }
+    _dates
+      ..clear()
+      ..addAll(readingDates.map(dateOnly));
+    _trimDates();
+    notifyListeners();
+    return _save();
+  }
+
   void _changed() {
     notifyListeners();
+    unawaited(_save());
+  }
+
+  Future<void> _save() {
     final text = jsonEncode({
       'v': 1,
       'plans': [for (final p in _plans.values) p.toJson()],
       'dates': [for (final d in (_dates.toList()..sort())) dateCode(d)],
     });
-    unawaited(_store.setString(SettingKeys.planProgress, text));
+    return _store.setString(SettingKeys.planProgress, text);
   }
 }

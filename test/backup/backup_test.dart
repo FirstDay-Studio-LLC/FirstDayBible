@@ -2,17 +2,22 @@
 
 import 'dart:convert';
 
+import 'package:firstday_bible/src/annotations/annotations.dart';
 import 'package:firstday_bible/src/annotations/label.dart';
 import 'package:firstday_bible/src/annotations/study_pad.dart';
 import 'package:firstday_bible/src/annotations/verse_mark.dart';
 import 'package:firstday_bible/src/backup/backup.dart';
+import 'package:firstday_bible/src/backup/backup_service.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/memorize/memory_text.dart';
 import 'package:firstday_bible/src/memorize/memory_verses.dart';
 import 'package:firstday_bible/src/plans/plan_progress.dart';
+import 'package:firstday_bible/src/reminder/daily_reminder.dart';
+import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 final VerseRef john316 = VerseRef(bookByCode('JHN')!, 3, 16);
 final VerseRef gen11 = VerseRef(bookByCode('GEN')!, 1, 1);
@@ -222,6 +227,109 @@ void main() {
       expect(merged.readingDates, hasLength(3));
       expect(merged.settings[SettingKeys.themeMode], 'dark');
       expect(merged.settings[SettingKeys.accent], 'teal');
+    });
+
+    test('a label with a clashing id and different name gets a fresh id', () {
+      final incoming = Backup(
+        created: day2,
+        labels: [Label(id: 'love', name: 'Hope')],
+        marks: {
+          gen11: VerseMark(ref: gen11, labels: const ['love'], created: day2),
+        },
+      );
+      final merged = mergeBackup(sample(), incoming);
+      final byName = {for (final l in merged.labels) l.name: l.id};
+      expect(byName.keys, containsAll(['Love', 'Hope']));
+      expect(byName['Love'], 'love');
+      expect(byName['Hope'], isNot('love'));
+      expect(isLabelId(byName['Hope']), isTrue);
+      expect(merged.marks[john316]!.labels, {'love'});
+      expect(merged.marks[gen11]!.labels, {byName['Hope']});
+      final back = readBackup(encodeBackup(merged));
+      expect(back.marks[gen11]!.labels, {byName['Hope']});
+    });
+
+    test('verse marks merge fields without wiping earlier highlights', () {
+      final incoming = Backup(
+        created: day2,
+        labels: [Label(id: 'grace', name: 'Grace')],
+        marks: {
+          john316: VerseMark(
+            ref: john316,
+            note: 'Updated note',
+            labels: const ['grace'],
+            created: day2,
+            updated: day2,
+          ),
+        },
+      );
+      final merged = mergeBackup(sample(), incoming);
+      final mark = merged.marks[john316]!;
+      expect(mark.note, 'Updated note');
+      expect(mark.bookmarked, isTrue);
+      expect(mark.highlight, HighlightColor.yellow);
+      expect(mark.labels, {'love', 'grace'});
+      expect(mark.created, day1);
+      expect(mark.updated, day2);
+    });
+  });
+
+  group('BackupService', () {
+    test('exports, merges and replaces stores and reloads settings', () async {
+      final store = MemorySettingsStore({
+        SettingKeys.themeMode: 'light',
+        SettingKeys.accent: 'teal',
+        SettingKeys.dailyReminder: '07:30',
+      });
+      final settings = AppSettings(store);
+      final annotations = Annotations(
+        MemoryAnnotationStore(),
+        clock: () => day1,
+      );
+      await annotations.load();
+      annotations.setBookmarked(gen11, bookmarked: true);
+      final memory = MemoryVerses(store, clock: () => day1)..add(gen11);
+      final plans = PlanProgressStore(store, clock: () => day1);
+      final scheduler = MemoryReminderScheduler();
+      final reminder = DailyReminder(store, scheduler);
+      var settingsReloaded = 0;
+      final service = BackupService(
+        store: store,
+        settings: settings,
+        annotations: annotations,
+        memory: memory,
+        plans: plans,
+        reminder: reminder,
+        onSettingsRestored: () => settingsReloaded++,
+        clock: () => day2,
+      );
+
+      final exported = service.exportSnapshot();
+      expect(exported.marks.keys, {gen11});
+      expect(exported.memory.single.ref, gen11);
+      expect(exported.settings[SettingKeys.accent], 'teal');
+
+      await service.applyBackup(sample(), replace: false);
+      expect(annotations[gen11]?.bookmarked, isTrue);
+      expect(annotations[john316]?.note, 'For God so loved');
+      expect(memory.contains(gen11), isTrue);
+      expect(memory.contains(john316), isTrue);
+      expect(plans.isFollowing('nt-90'), isTrue);
+      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.textSize, 20);
+      expect(settingsReloaded, 1);
+
+      await service.applyBackup(sample(), replace: true);
+      expect(annotations[gen11], isNull);
+      expect(annotations[john316]?.note, 'For God so loved');
+      expect(memory.contains(gen11), isFalse);
+      expect(memory.contains(john316), isTrue);
+      expect(settings.themeMode, ThemeMode.dark);
+      expect(settings.accent, AccentChoice.blue);
+      expect(store.values.containsKey(SettingKeys.accent), isFalse);
+      expect(reminder.enabled, isFalse);
+      expect(scheduler.scheduled, isNull);
+      expect(settingsReloaded, 2);
     });
   });
 }

@@ -233,9 +233,12 @@ Backup readBackup(String text) {
 
 /// Joins [incoming] into [current], for "merge" on import.
 ///
-/// - A verse marked in both keeps the more recently changed mark.
+/// - A verse marked in both keeps bookmarks and labels from either side,
+///   and keeps the more recently changed highlight or note (falling back to
+///   the other side if the newer mark left that field blank).
 /// - A label whose name is already used keeps the current label, and the
-///   imported verses are moved onto it.
+///   imported verses are moved onto it. A label whose id clashes with a
+///   different current label gets a fresh id so verses are never misattached.
 /// - A study pad in both keeps the more recently changed one.
 /// - A memorized verse in both keeps the one practised more often.
 /// - A reading plan in both keeps the current start date and mode, and
@@ -246,28 +249,42 @@ Backup mergeBackup(Backup current, Backup incoming) {
   final labels = {for (final l in current.labels) l.id: l};
   final byName = {for (final l in current.labels) l.name.toLowerCase(): l.id};
   final renamed = <String, String>{};
+  final droppedLabels = <String>{};
   for (final label in incoming.labels) {
     final sameName = byName[label.name.toLowerCase()];
     if (sameName != null) {
       if (sameName != label.id) renamed[label.id] = sameName;
       continue;
     }
-    if (labels.containsKey(label.id)) continue; // id clash, different name
-    if (labels.length >= maxLabelCount) continue;
+    if (labels.length >= maxLabelCount) {
+      droppedLabels.add(label.id);
+      continue;
+    }
+    if (labels.containsKey(label.id)) {
+      final freshId = _freshLabelId(label.id, labels.containsKey);
+      labels[freshId] = Label(id: freshId, name: label.name);
+      byName[label.name.toLowerCase()] = freshId;
+      renamed[label.id] = freshId;
+      continue;
+    }
     labels[label.id] = label;
     byName[label.name.toLowerCase()] = label.id;
   }
 
   final marks = Map<VerseRef, VerseMark>.of(current.marks);
   for (final mark in incoming.marks.values) {
-    final moved = renamed.isEmpty
-        ? mark
-        : mark.copyWith(
-            labels: [for (final id in mark.labels) renamed[id] ?? id],
-          );
+    final remappedLabels = <String>[];
+    for (final id in mark.labels) {
+      if (droppedLabels.contains(id)) continue;
+      final target = renamed[id] ?? id;
+      if (labels.containsKey(target)) remappedLabels.add(target);
+    }
+    final moved = mark.copyWith(labels: remappedLabels);
     final mine = marks[mark.ref];
-    if (mine == null || moved.updated.isAfter(mine.updated)) {
-      marks[mark.ref] = moved;
+    if (mine == null) {
+      if (!moved.isEmpty) marks[mark.ref] = moved;
+    } else {
+      marks[mark.ref] = _mergeMark(mine, moved);
     }
   }
 
@@ -340,3 +357,31 @@ Map<String, Object> _cleanSettings(Map<String, Object> settings) => {
                 (e.value as String).length <= maxBackupSettingLength)))
       e.key: e.value,
 };
+
+String _freshLabelId(String base, bool Function(String id) taken) {
+  final stem = base.length > 16 ? base.substring(0, 16) : base;
+  var n = 1;
+  String candidate;
+  do {
+    candidate = '$stem${n.toRadixString(36)}';
+    n++;
+  } while (taken(candidate) || !isLabelId(candidate));
+  return candidate;
+}
+
+VerseMark _mergeMark(VerseMark mine, VerseMark incoming) {
+  final incomingWins = incoming.updated.isAfter(mine.updated);
+  final newer = incomingWins ? incoming : mine;
+  final older = incomingWins ? mine : incoming;
+  return VerseMark(
+    ref: mine.ref,
+    bookmarked: mine.bookmarked || incoming.bookmarked,
+    highlight: newer.highlight ?? older.highlight,
+    note: newer.hasNote ? newer.note : older.note,
+    labels: {...mine.labels, ...incoming.labels},
+    created: incoming.created.isBefore(mine.created)
+        ? incoming.created
+        : mine.created,
+    updated: incomingWins ? incoming.updated : mine.updated,
+  );
+}

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'annotations/annotations.dart';
+import 'backup/backup_files.dart';
 import 'home_page.dart';
 import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
@@ -42,11 +43,15 @@ class FirstDayBibleApp extends StatefulWidget {
     this.speaker,
     this.reminderScheduler,
     this.initialLink,
+    this.backupFileIO,
   });
 
   /// Deep link opened when the app starts; null checks the platform's initial
   /// route. Tests pass a link string directly.
   final String? initialLink;
+
+  /// Saves, shares and reads backup files; null uses the device's file picker.
+  final BackupFileIO? backupFileIO;
 
   /// Shows the daily reading reminder; null only remembers it (for tests).
   final ReminderScheduler? reminderScheduler;
@@ -159,6 +164,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     plans: _plans,
     reminder: _reminder,
     deepLinks: _deepLinks,
+    backupFileIO: widget.backupFileIO,
     bibleLoader: widget.bibleLoader,
     planLoader: widget.planLoader,
     lexiconLoader: widget.lexiconLoader,

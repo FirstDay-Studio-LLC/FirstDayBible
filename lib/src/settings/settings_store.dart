@@ -15,6 +15,9 @@ abstract class SettingsStore {
 
   /// Saves [value] under [key].
   Future<void> setInt(String key, int value);
+
+  /// Removes any saved value under [key].
+  Future<void> remove(String key);
 }
 
 /// A store that keeps values in memory only. Used by tests.
@@ -29,6 +32,9 @@ class MemorySettingsStore implements SettingsStore {
 
   @override
   Future<void> setInt(String key, int value) async => values[key] = value;
+
+  @override
+  Future<void> remove(String key) async => values.remove(key);
 }
 
 /// Saves values with the phone's own preference storage
@@ -78,6 +84,16 @@ class DeviceSettingsStore implements SettingsStore {
       await _prefs.setInt(key, value);
     } on Object {
       // Kept in memory for this session.
+    }
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    values.remove(key);
+    try {
+      await _prefs.remove(key);
+    } on Object {
+      // Removed in memory for this session.
     }
   }
 }

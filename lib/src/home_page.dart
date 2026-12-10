@@ -9,6 +9,9 @@ import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
 import 'annotations/verse_actions.dart' show NoteDialog;
 import 'app_menu.dart';
+import 'backup/backup_files.dart';
+import 'backup/backup_page.dart';
+import 'backup/backup_service.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
@@ -50,6 +53,7 @@ class HomePage extends StatefulWidget {
     required this.plans,
     required this.reminder,
     this.deepLinks,
+    this.backupFileIO,
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
@@ -77,6 +81,9 @@ class HomePage extends StatefulWidget {
 
   /// Delivers incoming deep links.
   final DeepLinkController? deepLinks;
+
+  /// Saves, shares and reads backup files; null uses the device's file picker.
+  final BackupFileIO? backupFileIO;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -265,6 +272,16 @@ class _HomePageState extends State<HomePage> {
     unawaited(place.save(widget.store));
   }
 
+  void _reloadPlace() {
+    final place = ReadingPlace.load(widget.store);
+    if (place == null || place == _savedPlace) return;
+    _savedPlace = place;
+    _reader
+      ..setTranslation(place.translation)
+      ..setCompareWith(place.compareWith)
+      ..goTo(place.book, place.chapter);
+  }
+
   Future<void> _openMarks(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => MarksPage(
@@ -414,6 +431,26 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Future<void> _openBackup(BuildContext context) {
+    final service = BackupService(
+      store: widget.store,
+      settings: widget.settings,
+      annotations: widget.annotations,
+      memory: widget.memory,
+      plans: widget.plans,
+      reminder: widget.reminder,
+      onSettingsRestored: _reloadPlace,
+    );
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BackupPage(
+          service: service,
+          fileIO: widget.backupFileIO ?? const DeviceBackupFileIO(),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openSettings(BuildContext context) => Navigator.of(context)
       .push(
         MaterialPageRoute<void>(
@@ -458,6 +495,7 @@ class _HomePageState extends State<HomePage> {
       onDailyReading: () => go(_openToday),
       onStudyTools: () => go(_openStudy),
       onHistory: () => go(_openHistory),
+      onBackup: () => go(_openBackup),
       onSettings: () => go(_openSettings),
       onDownloads: () => go(
         (context) => Navigator.of(context).push(
