@@ -287,6 +287,25 @@ class ReaderPage extends StatelessWidget {
                 icon: const Icon(Icons.menu_book),
                 onPressed: () => _pickBible(context),
               ),
+              if (biblesWithStrongs.contains(controller.translation))
+                IconButton(
+                  key: const ValueKey('strongs-button'),
+                  tooltip: "Strong's numbers: ${settings.strongsDisplay.label}",
+                  // The icon shows the current choice; dimmed when off.
+                  icon: Icon(
+                    switch (settings.strongsDisplay) {
+                      StrongsDisplay.numbers => Icons.tag,
+                      StrongsDisplay.words => Icons.format_underlined,
+                      StrongsDisplay.off => Icons.tag,
+                    },
+                    color: settings.strongsDisplay == StrongsDisplay.off
+                        ? theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.5,
+                          )
+                        : null,
+                  ),
+                  onPressed: () => unawaited(_pickStrongsDisplay(context)),
+                ),
               if (onStudy != null)
                 IconButton(
                   key: const ValueKey('study-button'),
@@ -324,8 +343,6 @@ class ReaderPage extends StatelessWidget {
                       unawaited(_openSearch(context));
                     case _ReaderAction.compare:
                       unawaited(_pickCompare(context));
-                    case _ReaderAction.strongs:
-                      unawaited(_pickStrongsDisplay(context));
                   }
                 },
                 itemBuilder: (context) => [
@@ -365,15 +382,6 @@ class ReaderPage extends StatelessWidget {
                       title: const Text('Split view'),
                     ),
                   ),
-                  if (biblesWithStrongs.contains(controller.translation))
-                    const PopupMenuItem(
-                      key: ValueKey('strongs-menu'),
-                      value: _ReaderAction.strongs,
-                      child: ListTile(
-                        leading: Icon(Icons.tag),
-                        title: Text("Strong's numbers"),
-                      ),
-                    ),
                 ],
               ),
             ],
@@ -684,7 +692,7 @@ class ReaderPage extends StatelessWidget {
 }
 
 /// Choices in the reader's overflow menu.
-enum _ReaderAction { readAloud, search, compare, strongs }
+enum _ReaderAction { readAloud, search, compare }
 
 /// Controls shown while a chapter is read aloud: what is being read,
 /// pause or go on, speed, and stop.

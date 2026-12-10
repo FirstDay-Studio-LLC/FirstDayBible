@@ -145,11 +145,9 @@ void main() {
     expect(find.byType(StrongDefinitionPage), findsNothing);
   });
 
-  testWidgets('the reader menu changes the setting', (tester) async {
+  testWidgets('the top bar button changes the setting', (tester) async {
     await start(tester, StrongsDisplay.off);
-    await tester.tap(find.byKey(const ValueKey('reader-more')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('strongs-menu')));
+    await tester.tap(find.byKey(const ValueKey('strongs-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('strongs-display-numbers')));
     await tester.pumpAndSettle();
