@@ -21,7 +21,7 @@ import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
 import '../study/lexicon.dart' show LexiconLoader;
 import '../study/study_page.dart' show FindVerses;
-import '../study/tagged_text.dart' show TaggedTextLoader;
+import '../study/tagged_text.dart' show TaggedTextLoader, biblesWithStrongs;
 import '../study/verse_words_page.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
@@ -45,7 +45,7 @@ class ReaderPage extends StatelessWidget {
     this.onOriginal,
     this.interlinearLoader,
     this.crossReferenceLoader,
-    this.kjvStrongsLoader,
+    this.strongsLoader,
     this.lexiconLoader,
     this.onFindVerses,
     this.drawer,
@@ -67,9 +67,8 @@ class ReaderPage extends StatelessWidget {
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
 
-  /// Loads the King James Version's Strong's numbers; null uses the
-  /// bundled file.
-  final TaggedTextLoader? kjvStrongsLoader;
+  /// Loads a translation's Strong's numbers; null uses the bundled files.
+  final TaggedTextLoader? strongsLoader;
 
   /// Loads a lexicon; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
@@ -449,8 +448,9 @@ class ReaderPage extends StatelessWidget {
   void _openWords(BuildContext context, VerseRef ref, {String? word}) {
     final page = VerseWordsPage(
       verse: ref,
+      bible: controller.translation,
       word: word,
-      loader: kjvStrongsLoader,
+      loader: strongsLoader,
       lexiconLoader: lexiconLoader,
       onFindVerses: onFindVerses,
     );
@@ -530,8 +530,8 @@ class ReaderPage extends StatelessWidget {
       focus: _focus,
       focusRequest: controller.focusRequest,
       onVerseTap: (number) => _verseActions(context, number),
-      // Only the King James Version has Strong's numbers to look a word up.
-      onWordTap: controller.translation == BundledBible.kjv
+      // Only translations with Strong's numbers can look a word up.
+      onWordTap: biblesWithStrongs.contains(controller.translation)
           ? (number, word) => _verseActions(context, number, word: word)
           : null,
       onPrevious: controller.hasPrevious ? controller.previous : null,

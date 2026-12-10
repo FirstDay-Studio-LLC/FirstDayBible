@@ -52,7 +52,7 @@ class HomePage extends StatefulWidget {
     this.lexiconLoader,
     this.interlinearLoader,
     this.crossReferenceLoader,
-    this.kjvStrongsLoader,
+    this.strongsLoader,
     this.dictionaryLoader,
     this.speaker,
   });
@@ -94,9 +94,8 @@ class HomePage extends StatefulWidget {
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
 
-  /// Loads the King James Version's Strong's numbers; null uses the
-  /// bundled file.
-  final TaggedTextLoader? kjvStrongsLoader;
+  /// Loads a translation's Strong's numbers; null uses the bundled files.
+  final TaggedTextLoader? strongsLoader;
 
   /// Loads the Bible dictionaries; null uses the bundled files.
   final DictionaryLoader? dictionaryLoader;
@@ -374,7 +373,7 @@ class _HomePageState extends State<HomePage> {
       onStudy: () => unawaited(_openStudy(context)),
       interlinearLoader: widget.interlinearLoader,
       crossReferenceLoader: widget.crossReferenceLoader,
-      kjvStrongsLoader: widget.kjvStrongsLoader,
+      strongsLoader: widget.strongsLoader,
       lexiconLoader: widget.lexiconLoader,
       onFindVerses: _findVerses,
       drawer: panel

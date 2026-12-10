@@ -25,8 +25,9 @@ import 'package:firstday_bible/src/study/tagged_text_format.dart';
 
 const int _maxDownloadBytes = 60 * 1024 * 1024;
 
-/// Fewer tagged verses than this means the source changed shape.
-const int _minVerses = 30000;
+/// Fewer tagged verses than this means the source changed shape. (The BSB
+/// download, the lowest, had 29,775 tagged verses in December 2026.)
+const int _minVerses = 29000;
 
 /// Builds every translation in tool/bible_sources.json marked
 /// `"strongs": true`. With `--survey`, also downloads the others and prints

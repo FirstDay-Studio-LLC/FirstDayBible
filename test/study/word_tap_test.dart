@@ -31,7 +31,7 @@ void main() {
         store: MemorySettingsStore(),
         bibleLoader: FakeBibleLoader().call,
         lexiconLoader: fakeLexiconLoader,
-        kjvStrongsLoader: () => Future.value(_tagged),
+        strongsLoader: (_) => Future.value(_tagged),
       ),
     );
     await tester.pumpAndSettle();

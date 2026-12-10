@@ -6,14 +6,16 @@
       "name": "Berean Standard Bible",
       "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
       "sha256": "6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564",
-      "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm"
+      "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm",
+      "strongs": true
     },
     {
       "abbreviation": "WEB",
       "name": "World English Bible",
       "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
       "sha256": "97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a",
-      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm"
+      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm",
+      "strongs": true
     },
     {
       "abbreviation": "KJV",
@@ -28,7 +30,8 @@
       "name": "American Standard Version (1901)",
       "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
       "sha256": "61922caa2ecb1c052314dfcc2ec57e49fe95dc9e5564e92c17d4ac2ac2a10f63",
-      "licence": "Public domain. https://ebible.org/eng-asv/"
+      "licence": "Public domain. https://ebible.org/eng-asv/",
+      "strongs": true
     }
   ]
 }

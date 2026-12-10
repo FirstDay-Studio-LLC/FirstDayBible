@@ -106,7 +106,8 @@ const List<LibraryDocument> bundledDocuments = [
         'the 1769 Oxford edition) is in the public domain in the United '
         'States and most of the world. In the United Kingdom the rights are '
         'held by the Crown and administered by the King\'s Printer '
-        'under letters patent.',
+        'under letters patent. Its Strong\'s numbers come from the same '
+        'eBible.org edition ("with Strong\'s numbers added").',
     source: 'https://ebible.org/eng-kjv2006/',
   ),
   LibraryDocument(
@@ -121,7 +122,8 @@ const List<LibraryDocument> bundledDocuments = [
     copyright:
         'The Holy Bible, Berean Standard Bible, BSB. The Berean Bible text '
         'was dedicated to the public domain (CC0) on April 30, 2023, and may '
-        'be freely used, copied and shared. See https://berean.bible/terms.htm',
+        'be freely used, copied and shared. See https://berean.bible/terms.htm '
+        "Its Strong's numbers come from the same eBible.org edition.",
     source: 'https://ebible.org/Scriptures/engbsb_usfm.zip',
   ),
   LibraryDocument(
@@ -135,7 +137,9 @@ const List<LibraryDocument> bundledDocuments = [
     copyright:
         'The World English Bible is in the public domain. "World English '
         'Bible" is a trademark of eBible.org, so the text is shown exactly '
-        'as published. See https://ebible.org/engwebp/copyright.htm',
+        'as published. See https://ebible.org/engwebp/copyright.htm '
+        "Its Strong's numbers come from the same eBible.org edition and are "
+        'shown apart from the text.',
     source: 'https://ebible.org/Scriptures/engwebp_usfm.zip',
   ),
   LibraryDocument(
@@ -148,7 +152,8 @@ const List<LibraryDocument> bundledDocuments = [
     licence: 'Public domain',
     copyright:
         'The American Standard Version was published in 1901 and is in the '
-        'public domain.',
+        "public domain. Its Strong's numbers come from the same eBible.org "
+        'edition.',
     source: 'https://ebible.org/eng-asv/',
   ),
   LibraryDocument(

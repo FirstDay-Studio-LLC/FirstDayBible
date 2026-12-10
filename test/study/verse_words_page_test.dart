@@ -2,6 +2,7 @@
 
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/bible/books.dart';
+import 'package:firstday_bible/src/bible/bundled_bibles.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:firstday_bible/src/study/lexicon.dart';
@@ -32,7 +33,7 @@ void main() {
         store: MemorySettingsStore(),
         bibleLoader: FakeBibleLoader().call,
         lexiconLoader: fakeLexiconLoader,
-        kjvStrongsLoader: () => Future.value(tagged),
+        strongsLoader: (_) => Future.value(tagged),
       ),
     );
     await tester.pumpAndSettle();
@@ -80,7 +81,7 @@ void main() {
       MaterialApp(
         home: VerseWordsPage(
           verse: VerseRef(bookByCode('JHN')!, 3, 16),
-          loader: () => Future.value(fakeTaggedText),
+          loader: (_) => Future.value(fakeTaggedText),
           lexiconLoader: fakeLexiconLoader,
         ),
       ),
@@ -89,6 +90,29 @@ void main() {
     expect(find.text('love word'), findsNWidgets(2));
     expect(find.textContaining('G5368  φιλέω'), findsOneWidget);
     expect(find.text('G9999'), findsOneWidget);
+  });
+
+  testWidgets('loads and credits the translation being read', (tester) async {
+    final asked = <BundledBible>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerseWordsPage(
+          verse: VerseRef(bookByCode('JHN')!, 3, 16),
+          bible: BundledBible.bsb,
+          loader: (bible) {
+            asked.add(bible);
+            return Future.value(fakeTaggedText);
+          },
+          lexiconLoader: fakeLexiconLoader,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(asked, [BundledBible.bsb]);
+    expect(
+      find.textContaining("Berean Standard Bible with Strong's numbers"),
+      findsOneWidget,
+    );
   });
 
   testWidgets('says when a verse has no numbers', (tester) async {

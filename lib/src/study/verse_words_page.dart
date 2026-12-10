@@ -5,23 +5,20 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../annotations/verse_actions.dart' show plainWord;
+import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import 'lexicon.dart';
 import 'study_page.dart';
 import 'tagged_text.dart';
 
-/// Credit for the tagged words.
-const String kjvStrongsCredit =
-    "King James Version with Strong's numbers from eBible.org "
-    '(public domain).';
-
-/// The words of one verse in the King James Version, each with the Hebrew
+/// The words of one verse in a bundled translation, each with the Hebrew
 /// or Greek word it translates: its Strong's number, the word and a short
 /// meaning. Tapping a word opens its lexicon entry.
 class VerseWordsPage extends StatefulWidget {
   const VerseWordsPage({
     super.key,
     required this.verse,
+    this.bible = BundledBible.kjv,
     this.word,
     this.loader,
     this.lexiconLoader,
@@ -29,6 +26,9 @@ class VerseWordsPage extends StatefulWidget {
   });
 
   final VerseRef verse;
+
+  /// The translation whose words are shown.
+  final BundledBible bible;
 
   /// The word tapped in the reader; only its Hebrew or Greek is shown, with
   /// a button for the rest of the verse. Null shows every word.
@@ -52,7 +52,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
   late bool _allWords = widget.word == null;
 
   Future<(TaggedText?, List<Lexicon>)> _load() async {
-    final tagged = await (widget.loader ?? loadBundledKjvStrongs)();
+    final tagged = await (widget.loader ?? loadBundledStrongs)(widget.bible);
     if (tagged == null) return (null, const <Lexicon>[]);
     final LexiconLoader load = widget.lexiconLoader ?? loadBundledLexicon;
     final lexicons = await Future.wait([
@@ -85,10 +85,10 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
           }
           final (tagged, lexicons) = snapshot.requireData;
           if (tagged == null) {
-            return const _Message(
-              key: ValueKey('words-missing'),
+            return _Message(
+              key: const ValueKey('words-missing'),
               text:
-                  "Strong's numbers for the King James Version are not "
+                  "Strong's numbers for the ${widget.bible.name} are not "
                   'included in this build of the app.',
             );
           }
@@ -107,7 +107,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     final credit = Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Text(
-        '$kjvStrongsCredit $lexiconCredit',
+        '${strongsCredit(widget.bible)} $lexiconCredit',
         key: const ValueKey('words-credit'),
         style: theme.textTheme.bodySmall,
       ),
