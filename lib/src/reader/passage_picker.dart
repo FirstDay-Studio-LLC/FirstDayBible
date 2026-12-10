@@ -55,10 +55,34 @@ String bookShortName(BibleBook book) {
   return digit ? '${code[0]} $word' : word;
 }
 
+/// The index in [bibleBooks] of the book in grid cell [cell] (counted
+/// across rows). Across, books go left to right then down; down, they go
+/// top to bottom then right. An index past the last book is an empty cell.
+int bookAtCell(
+  int cell, {
+  required int rows,
+  required int columns,
+  required bool downColumns,
+}) {
+  if (!downColumns) return cell;
+  final row = cell ~/ columns;
+  final column = cell % columns;
+  return column * rows + row;
+}
+
 /// Sheet that slides up over the text: a colour-grouped grid of books, then
 /// a grid of chapters. Pops with a [ChapterChoice], or null if closed.
 class PassagePicker extends StatefulWidget {
-  const PassagePicker({super.key, this.current, this.verses});
+  const PassagePicker({
+    super.key,
+    this.current,
+    this.verses,
+    this.downColumns = false,
+  });
+
+  /// Whether books run down each column of the grid (vertical order)
+  /// instead of across each row.
+  final bool downColumns;
 
   /// The book being read, shown outlined.
   final BibleBook? current;
@@ -72,6 +96,7 @@ class PassagePicker extends StatefulWidget {
     BuildContext context, {
     BibleBook? current,
     VerseNumbers? verses,
+    bool downColumns = false,
   }) => showModalBottomSheet<ChapterChoice>(
     context: context,
     isScrollControlled: true,
@@ -80,7 +105,11 @@ class PassagePicker extends StatefulWidget {
     constraints: BoxConstraints(
       maxHeight: MediaQuery.sizeOf(context).height * 0.92,
     ),
-    builder: (_) => PassagePicker(current: current, verses: verses),
+    builder: (_) => PassagePicker(
+      current: current,
+      verses: verses,
+      downColumns: downColumns,
+    ),
   );
 
   @override
@@ -218,9 +247,16 @@ class _PassagePickerState extends State<PassagePicker> {
             crossAxisSpacing: _spacing,
             childAspectRatio: tileWidth / tileHeight,
           ),
-          itemCount: bibleBooks.length,
+          itemCount: rows * _columns,
           itemBuilder: (context, i) {
-            final b = bibleBooks[i];
+            final index = bookAtCell(
+              i,
+              rows: rows,
+              columns: _columns,
+              downColumns: widget.downColumns,
+            );
+            if (index >= bibleBooks.length) return const SizedBox.shrink();
+            final b = bibleBooks[index];
             final selected = b == widget.current;
             final tint = Color.alphaBlend(
               bookGroup(b).hue.withValues(alpha: dark ? 0.30 : 0.16),

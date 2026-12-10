@@ -25,6 +25,7 @@ import '../study/tagged_text.dart' show TaggedTextLoader;
 import '../study/verse_words_page.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
+import 'chapter_pager.dart';
 import 'compare_layout.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
@@ -104,6 +105,7 @@ class ReaderPage extends StatelessWidget {
       context,
       current: controller.book,
       verses: settings.pickVerse ? _verseNumbers : null,
+      downColumns: settings.booksDownColumns,
     );
     if (choice == null) return;
     final verse = choice.verse;
@@ -230,6 +232,8 @@ class ReaderPage extends StatelessWidget {
                     ),
                   ),
             titleSpacing: drawer == null ? null : 0,
+            // Only the place opens the book chooser. The translation name
+            // below it is just a label: the Bible button changes it.
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -237,6 +241,7 @@ class ReaderPage extends StatelessWidget {
                 InkWell(
                   key: const ValueKey('passage-button'),
                   onTap: () => _pickPassage(context),
+                  borderRadius: BorderRadius.circular(8),
                   // The whole book name on one line: long names such as
                   // "1 Thessalonians 5" shrink to fit instead of being cut
                   // off or split.
@@ -252,16 +257,13 @@ class ReaderPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                InkWell(
+                Text(
+                  subtitle,
                   key: const ValueKey('translation-subtitle'),
-                  onTap: () => _pickBible(context),
-                  child: Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -488,65 +490,86 @@ class ReaderPage extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (compareWith != null) {
-      return CompareView(
-        key: ValueKey(
-          '${controller.translation.abbreviation} '
-          '${compareWith.abbreviation} '
-          '${controller.book.code} ${controller.chapter}',
+      return _paged(
+        CompareView(
+          key: ValueKey(
+            '${controller.translation.abbreviation} '
+            '${compareWith.abbreviation} '
+            '${controller.book.code} ${controller.chapter}',
+          ),
+          leftTitle: controller.translation.abbreviation,
+          rightTitle: compareWith.abbreviation,
+          rows: pairVerses(controller.items, controller.compareItems),
+          footer: '${controller.translation.name} · ${compareWith.name}',
+          textSize: settings.textSize,
+          focus: _focus,
+          focusRequest: controller.focusRequest,
+          onPrevious: controller.hasPrevious ? controller.previous : null,
+          onNext: controller.hasNext ? controller.next : null,
+          startAtEnd: controller.openAtEnd,
         ),
-        leftTitle: controller.translation.abbreviation,
-        rightTitle: compareWith.abbreviation,
-        rows: pairVerses(controller.items, controller.compareItems),
-        footer: '${controller.translation.name} · ${compareWith.name}',
-        textSize: settings.textSize,
-        focus: _focus,
-        focusRequest: controller.focusRequest,
-        onPrevious: controller.hasPrevious ? controller.previous : null,
-        onNext: controller.hasNext ? controller.next : null,
       );
     }
-    return ChapterView(
-      key: ValueKey(
-        '${controller.translation.abbreviation} '
-        '${controller.book.code} ${controller.chapter}',
-      ),
-      blocks: layoutChapter(controller.items),
-      footer: controller.translation.name,
-      textSize: settings.textSize,
-      marks: annotations.inChapter(controller.book, controller.chapter),
-      focus: _focus,
-      focusRequest: controller.focusRequest,
-      onVerseTap: (number) => showVerseActions(
-        context,
-        ref: VerseRef(controller.book, controller.chapter, verseStart(number)),
-        annotations: annotations,
-        onReadAloud: () => readAloud.start(fromVerse: verseStart(number)),
-        onMemorize: onMemorize == null
-            ? null
-            : () => onMemorize!(
-                VerseRef(
-                  controller.book,
-                  controller.chapter,
-                  verseStart(number),
+    return _paged(
+      ChapterView(
+        key: ValueKey(
+          '${controller.translation.abbreviation} '
+          '${controller.book.code} ${controller.chapter}',
+        ),
+        blocks: layoutChapter(controller.items),
+        footer: controller.translation.name,
+        textSize: settings.textSize,
+        marks: annotations.inChapter(controller.book, controller.chapter),
+        focus: _focus,
+        focusRequest: controller.focusRequest,
+        onVerseTap: (number) => showVerseActions(
+          context,
+          ref: VerseRef(
+            controller.book,
+            controller.chapter,
+            verseStart(number),
+          ),
+          annotations: annotations,
+          onReadAloud: () => readAloud.start(fromVerse: verseStart(number)),
+          onMemorize: onMemorize == null
+              ? null
+              : () => onMemorize!(
+                  VerseRef(
+                    controller.book,
+                    controller.chapter,
+                    verseStart(number),
+                  ),
                 ),
-              ),
-        onShare: () => _shareVerse(
-          context,
-          VerseRef(controller.book, controller.chapter, verseStart(number)),
+          onShare: () => _shareVerse(
+            context,
+            VerseRef(controller.book, controller.chapter, verseStart(number)),
+          ),
+          onCrossReferences: () => _openCrossReferences(
+            context,
+            VerseRef(controller.book, controller.chapter, verseStart(number)),
+          ),
+          onWords: () => _openWords(
+            context,
+            VerseRef(controller.book, controller.chapter, verseStart(number)),
+          ),
         ),
-        onCrossReferences: () => _openCrossReferences(
-          context,
-          VerseRef(controller.book, controller.chapter, verseStart(number)),
-        ),
-        onWords: () => _openWords(
-          context,
-          VerseRef(controller.book, controller.chapter, verseStart(number)),
-        ),
+        onPrevious: controller.hasPrevious ? controller.previous : null,
+        onNext: controller.hasNext ? controller.next : null,
+        startAtEnd: controller.openAtEnd,
       ),
-      onPrevious: controller.hasPrevious ? controller.previous : null,
-      onNext: controller.hasNext ? controller.next : null,
     );
   }
+
+  /// Lets the reader pull past either end of [view], or swipe sideways,
+  /// to change chapter.
+  Widget _paged(Widget view) => ChapterPager(
+    swipe: settings.swipeChapters,
+    onPrevious: controller.hasPrevious
+        ? () => controller.previous(atEnd: true)
+        : null,
+    onNext: controller.hasNext ? controller.next : null,
+    child: view,
+  );
 }
 
 /// Choices in the reader's overflow menu.
@@ -639,7 +662,11 @@ class ChapterView extends StatefulWidget {
     this.onVerseTap,
     this.onPrevious,
     this.onNext,
+    this.startAtEnd = false,
   });
+
+  /// Opens scrolled to the end of the chapter.
+  final bool startAtEnd;
 
   final List<ChapterBlock> blocks;
 
@@ -674,7 +701,11 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
   @override
   void initState() {
     super.initState();
-    scrollToFocusAfterLayout();
+    if (widget.startAtEnd) {
+      scrollToEndAfterLayout();
+    } else {
+      scrollToFocusAfterLayout();
+    }
   }
 
   @override
@@ -801,6 +832,8 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     // once, which lets the reader scroll straight to any verse.
     return SingleChildScrollView(
       key: const ValueKey('chapter-scroll'),
+      controller: scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: MaxWidth(
         maxWidth: readingWidth,
@@ -834,7 +867,11 @@ class CompareView extends StatefulWidget {
     this.focusRequest = 0,
     this.onPrevious,
     this.onNext,
+    this.startAtEnd = false,
   });
+
+  /// Opens scrolled to the end of the chapter.
+  final bool startAtEnd;
 
   /// Short names of the two translations, shown above each column.
   final String leftTitle;
@@ -865,7 +902,11 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
   @override
   void initState() {
     super.initState();
-    scrollToFocusAfterLayout();
+    if (widget.startAtEnd) {
+      scrollToEndAfterLayout();
+    } else {
+      scrollToFocusAfterLayout();
+    }
   }
 
   @override
@@ -969,6 +1010,8 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
 
     return SingleChildScrollView(
       key: const ValueKey('compare-scroll'),
+      controller: scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       child: MaxWidth(
         maxWidth: compareWidth,
@@ -1006,6 +1049,23 @@ bool overlapsFocus(String number, (int, int) focus) {
 mixin _ScrollToFocus<T extends StatefulWidget> on State<T> {
   /// Put on the first verse of the focus.
   final GlobalKey focusAnchor = GlobalKey(debugLabel: 'focus verse');
+
+  /// Scrolls the chapter.
+  final ScrollController scroll = ScrollController();
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  /// After the next frame is laid out, jumps to the end of the chapter.
+  void scrollToEndAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+    });
+  }
 
   /// After the next frame is laid out, scrolls to [focusAnchor] if it was
   /// built.

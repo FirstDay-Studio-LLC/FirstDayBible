@@ -47,6 +47,21 @@ void main() {
     expect((c.book, c.chapter), (rev, 22));
   });
 
+  test('previous can open the chapter at its end', () {
+    final c = ReaderController(loader: FakeBibleLoader().call)..goTo(exo, 1);
+    c.previous(atEnd: true);
+    expect((c.book, c.chapter, c.openAtEnd), (gen, 50, true));
+    c.next();
+    expect(c.openAtEnd, isFalse);
+    c.previous();
+    expect(c.openAtEnd, isFalse);
+    // At Genesis 1 nothing changes.
+    c
+      ..goTo(gen, 1)
+      ..previous(atEnd: true);
+    expect(c.openAtEnd, isFalse);
+  });
+
   test('goTo keeps the chapter inside the book', () {
     final c = ReaderController(loader: FakeBibleLoader().call)..goTo(gen, 99);
     expect(c.chapter, 50);

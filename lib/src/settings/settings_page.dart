@@ -111,6 +111,36 @@ class SettingsPage extends StatelessWidget {
                 value: settings.pickVerse,
                 onChanged: (v) => settings.pickVerse = v,
               ),
+              SwitchListTile(
+                key: const ValueKey('swipe-chapters'),
+                title: const Text('Swipe to change chapter'),
+                subtitle: const Text(
+                  'Swipe left for the next chapter, right for the previous',
+                ),
+                value: settings.swipeChapters,
+                onChanged: (v) => settings.swipeChapters = v,
+              ),
+              ListTile(
+                title: const Text('Book order'),
+                subtitle: SegmentedButton<bool>(
+                  key: const ValueKey('book-order'),
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.east),
+                      label: Text('Across'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.south),
+                      label: Text('Down'),
+                    ),
+                  ],
+                  selected: {settings.booksDownColumns},
+                  onSelectionChanged: (v) =>
+                      settings.booksDownColumns = v.first,
+                ),
+              ),
               const _Header('Daily reminder'),
               ReminderSettings(reminder: reminder),
             ],
