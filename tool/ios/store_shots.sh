@@ -54,8 +54,9 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   local pid=$! seen=0 waited=0
   sleep 2
   xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
-  # take a picture at each "ready" line; at most 10 minutes in all
-  while ! grep -q 'STORE_SHOTS done' "$log"; do
+  # take a picture at each "ready" line (the test holds each screen 8 seconds); at most 10 minutes in all.
+  # Only a failure before "done" counts: Flutter's end-of-test checks can complain after the last screen.
+  while :; do
     local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}' || true)
     local count; count=$(printf '%s\n' "$names" | grep -c . || true)
     if [ "$count" -gt "$seen" ]; then
@@ -63,7 +64,9 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
       sleep 3
       xcrun simctl io "$udid" screenshot "$dir/$name.png" >/dev/null
       echo "took $name"; seen=$count
+      continue
     fi
+    grep -q 'STORE_SHOTS done' "$log" && break
     sleep 1; waited=$((waited + 1))
     if [ "$waited" -ge 600 ] || grep -qE 'Some tests failed|EXCEPTION CAUGHT|Test failed' "$log"; then
       echo "::error::the screenshot run on $size failed or hung; its console:"
@@ -81,7 +84,7 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     [ "$got" = "$want" ] || { echo "::error::$f is $got, Apple wants $want for $size"; exit 1; }
     cp "$f" "$OUT/$size-$(basename "$f")"; n=$((n+1))
   done
-  [ "$n" -ge 3 ] || { echo "::error::only $n screenshots for $size"; exit 1; }
+  [ "$n" -eq 4 ] || { echo "::error::$n screenshots for $size, expected 4"; exit 1; }
   rm -rf "$dir"
 }
 
