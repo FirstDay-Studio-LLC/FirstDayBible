@@ -20,7 +20,8 @@
       "name": "King James Version",
       "url": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
       "sha256": "78f16ccdd16a03866285e103a0bb147480efaab6466d345e6de26a6cf0486d92",
-      "licence": "Public domain in the United States. https://ebible.org/eng-kjv2006/"
+      "licence": "Public domain in the United States. https://ebible.org/eng-kjv2006/",
+      "strongs": true
     },
     {
       "abbreviation": "ASV",

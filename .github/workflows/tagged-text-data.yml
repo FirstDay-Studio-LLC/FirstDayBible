@@ -44,6 +44,6 @@ jobs:
       - name: Get packages
         run: flutter pub get --enforce-lockfile
       - name: Build Strong's tagged text
-        run: dart run tool/build_tagged_text.dart
+        run: dart run tool/build_tagged_text.dart --survey
       - name: Test with the real data
         run: flutter test test/study/tagged_text_data_test.dart
