@@ -106,7 +106,8 @@ const List<LibraryDocument> bundledDocuments = [
         'the 1769 Oxford edition) is in the public domain in the United '
         'States and most of the world. In the United Kingdom the rights are '
         'held by the Crown and administered by the King\'s Printer '
-        'under letters patent.',
+        'under letters patent. Its Strong\'s numbers come from the same '
+        'eBible.org edition ("with Strong\'s numbers added").',
     source: 'https://ebible.org/eng-kjv2006/',
   ),
   LibraryDocument(
@@ -121,7 +122,10 @@ const List<LibraryDocument> bundledDocuments = [
     copyright:
         'The Holy Bible, Berean Standard Bible, BSB. The Berean Bible text '
         'was dedicated to the public domain (CC0) on April 30, 2023, and may '
-        'be freely used, copied and shared. See https://berean.bible/terms.htm',
+        'be freely used, copied and shared. See https://berean.bible/terms.htm '
+        "Its Strong's numbers come from the Berean translation tables (also "
+        'public domain), as converted to USFM by BSB-publishing/bsb2usfm '
+        '(https://github.com/BSB-publishing/bsb2usfm, Unlicense).',
     source: 'https://ebible.org/Scriptures/engbsb_usfm.zip',
   ),
   LibraryDocument(
@@ -213,6 +217,41 @@ const List<LibraryDocument> bundledDocuments = [
         'STEPBible Data, credit STEP Bible (https://www.stepbible.org). '
         '$_ccBy\n\nChanges: HTML tags are removed.',
     source: 'https://github.com/STEPBible/STEPBible-Data',
+  ),
+  LibraryDocument(
+    id: 'StrongsGreek',
+    abbreviation: "Strong's Greek",
+    title: "Strong's Greek Dictionary (1890)",
+    type: DocumentType.dictionary,
+    language: DocumentLanguage.english,
+    publisher: 'Open Scriptures',
+    licence: 'Public domain',
+    copyright:
+        "Dictionary of Greek Words, from Strong's Exhaustive Concordance by "
+        'James Strong (1890). Public domain ("Public Domain -- Copy '
+        'Freely"). XML edition by Ulrik Petersen, from Open Scriptures '
+        '(https://github.com/openscriptures/strongs).\n\n'
+        'Changes: the XML is turned into plain text and the numbers it '
+        "links to are written as Strong's numbers.",
+    source: 'https://github.com/openscriptures/strongs',
+  ),
+  LibraryDocument(
+    id: 'StrongsHebrew',
+    abbreviation: "Strong's Hebrew",
+    title: "Strong's Hebrew Dictionary (1890)",
+    type: DocumentType.dictionary,
+    language: DocumentLanguage.english,
+    publisher: 'Open Scriptures Hebrew Bible Project',
+    licence: 'CC BY 4.0',
+    copyright:
+        "Hebrew and Chaldee Dictionary, from Strong's Exhaustive Concordance "
+        'by James Strong (1890); the text is in the public domain. '
+        'Electronic edition by the Open Scriptures Hebrew Bible Project '
+        '(https://github.com/openscriptures/HebrewLexicon). $_ccBy\n\n'
+        'Changes: the XML is turned into plain text, the numbers it links to '
+        "are written as Strong's numbers, and part of speech codes are "
+        'spelled out.',
+    source: 'https://github.com/openscriptures/HebrewLexicon',
   ),
   LibraryDocument(
     id: 'easton',

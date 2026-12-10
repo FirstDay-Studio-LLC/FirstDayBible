@@ -229,6 +229,43 @@ class LexiconEntryPage extends StatelessWidget {
   /// Used to open the numbers mentioned in the definition.
   final List<Lexicon> lexicons;
 
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(entry.key)),
+    body: LexiconEntryView(
+      entry: entry,
+      lexicons: lexicons,
+      onFindVerses: onFindVerses,
+    ),
+  );
+}
+
+/// The body of [LexiconEntryPage]: the word, its meaning and definition,
+/// and links to the numbers the definition mentions.
+class LexiconEntryView extends StatelessWidget {
+  const LexiconEntryView({
+    super.key,
+    required this.entry,
+    required this.lexicons,
+    this.onFindVerses,
+    this.onOpenRelated,
+    this.credit = lexiconCredit,
+  });
+
+  final LexiconEntry entry;
+
+  /// Lists the verses that use this word; null hides the button.
+  final FindVerses? onFindVerses;
+
+  /// Used to open the numbers mentioned in the definition.
+  final List<Lexicon> lexicons;
+
+  /// Opens a related word; null opens its [LexiconEntryPage].
+  final ValueChanged<LexiconEntry>? onOpenRelated;
+
+  /// Where the entry comes from, shown at the end.
+  final String credit;
+
   /// Entries for the Strong's numbers mentioned in the definition, in the
   /// order they first appear.
   List<LexiconEntry> get related {
@@ -250,68 +287,67 @@ class LexiconEntryPage extends StatelessWidget {
     final theme = Theme.of(context);
     final related = this.related;
     final kind = entry.wordKind;
-    return Scaffold(
-      appBar: AppBar(title: Text(entry.key)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          SelectableText(entry.lemma, style: theme.textTheme.displaySmall),
-          const SizedBox(height: 4),
-          Text(
-            entry.transliteration,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontStyle: FontStyle.italic,
-            ),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SelectableText(entry.lemma, style: theme.textTheme.displaySmall),
+        const SizedBox(height: 4),
+        Text(
+          entry.transliteration,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontStyle: FontStyle.italic,
           ),
+        ),
+        const SizedBox(height: 12),
+        Text(entry.gloss, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          ["Strong's ${entry.key}", if (kind.isNotEmpty) kind].join('  ·  '),
+          style: theme.textTheme.bodyMedium,
+        ),
+        if (onFindVerses case final find?) ...[
           const SizedBox(height: 12),
-          Text(entry.gloss, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            ["Strong's ${entry.key}", if (kind.isNotEmpty) kind].join('  ·  '),
-            style: theme.textTheme.bodyMedium,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('find-verses'),
+              icon: const Icon(Icons.manage_search),
+              label: const Text('Find verses with this word'),
+              onPressed: () => find(context, entry.key),
+            ),
           ),
-          if (onFindVerses case final find?) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                key: const ValueKey('find-verses'),
-                icon: const Icon(Icons.manage_search),
-                label: const Text('Find verses with this word'),
-                onPressed: () => find(context, entry.key),
-              ),
-            ),
-          ],
-          const Divider(height: 32),
-          SelectableText(entry.definition, style: theme.textTheme.bodyLarge),
-          if (related.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Text('Related words', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final other in related)
-                  ActionChip(
-                    key: ValueKey('related-${other.key}'),
-                    label: Text('${other.key} ${other.gloss}'),
-                    onPressed: () => unawaited(
-                      openLexiconEntry(
-                        context,
-                        other,
-                        lexicons: lexicons,
-                        onFindVerses: onFindVerses,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 24),
-          Text(lexiconCredit, style: theme.textTheme.bodySmall),
         ],
-      ),
+        const Divider(height: 32),
+        SelectableText(entry.definition, style: theme.textTheme.bodyLarge),
+        if (related.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text('Related words', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final other in related)
+                ActionChip(
+                  key: ValueKey('related-${other.key}'),
+                  label: Text('${other.key} ${other.gloss}'),
+                  onPressed: () => onOpenRelated != null
+                      ? onOpenRelated!(other)
+                      : unawaited(
+                          openLexiconEntry(
+                            context,
+                            other,
+                            lexicons: lexicons,
+                            onFindVerses: onFindVerses,
+                          ),
+                        ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 24),
+        Text(credit, style: theme.textTheme.bodySmall),
+      ],
     );
   }
 }

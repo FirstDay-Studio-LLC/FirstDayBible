@@ -21,7 +21,7 @@ import '../study/cross_references_page.dart';
 import '../study/interlinear.dart' show InterlinearLoader;
 import '../study/lexicon.dart' show LexiconLoader;
 import '../study/study_page.dart' show FindVerses;
-import '../study/tagged_text.dart' show TaggedTextLoader;
+import '../study/tagged_text.dart' show TaggedTextLoader, biblesWithStrongs;
 import '../study/verse_words_page.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
@@ -46,7 +46,7 @@ class ReaderPage extends StatelessWidget {
     this.onOriginal,
     this.interlinearLoader,
     this.crossReferenceLoader,
-    this.kjvStrongsLoader,
+    this.strongsLoader,
     this.lexiconLoader,
     this.onFindVerses,
     this.drawer,
@@ -68,9 +68,8 @@ class ReaderPage extends StatelessWidget {
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
 
-  /// Loads the King James Version's Strong's numbers; null uses the
-  /// bundled file.
-  final TaggedTextLoader? kjvStrongsLoader;
+  /// Loads a translation's Strong's numbers; null uses the bundled files.
+  final TaggedTextLoader? strongsLoader;
 
   /// Loads a lexicon; null uses the bundled files.
   final LexiconLoader? lexiconLoader;
@@ -436,11 +435,37 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
-  void _openWords(BuildContext context, VerseRef ref) {
+  void _verseActions(BuildContext context, String number, {String? word}) {
+    final ref = VerseRef(
+      controller.book,
+      controller.chapter,
+      verseStart(number),
+    );
+    showVerseActions(
+      context,
+      ref: ref,
+      annotations: annotations,
+      onReadAloud: () => readAloud.start(fromVerse: ref.verse),
+      onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
+      onShare: () => _shareVerse(context, ref),
+      onCrossReferences: () => _openCrossReferences(context, ref),
+      onWords: () => _openWords(context, ref),
+      word: word,
+      onWord: word == null ? null : () => _openWords(context, ref, word: word),
+    );
+  }
+
+  void _openWords(BuildContext context, VerseRef ref, {String? word}) {
     final page = VerseWordsPage(
       verse: ref,
-      loader: kjvStrongsLoader,
+      // Translations without Strong's numbers show the KJV's words.
+      bible: biblesWithStrongs.contains(controller.translation)
+          ? controller.translation
+          : BundledBible.kjv,
+      word: word,
+      loader: strongsLoader,
       lexiconLoader: lexiconLoader,
+      settings: settings,
       onFindVerses: onFindVerses,
     );
     if (_openInPane(context, page)) return;
@@ -522,37 +547,11 @@ class ReaderPage extends StatelessWidget {
         marks: annotations.inChapter(controller.book, controller.chapter),
         focus: _focus,
         focusRequest: controller.focusRequest,
-        onVerseTap: (number) => showVerseActions(
-          context,
-          ref: VerseRef(
-            controller.book,
-            controller.chapter,
-            verseStart(number),
-          ),
-          annotations: annotations,
-          onReadAloud: () => readAloud.start(fromVerse: verseStart(number)),
-          onMemorize: onMemorize == null
-              ? null
-              : () => onMemorize!(
-                  VerseRef(
-                    controller.book,
-                    controller.chapter,
-                    verseStart(number),
-                  ),
-                ),
-          onShare: () => _shareVerse(
-            context,
-            VerseRef(controller.book, controller.chapter, verseStart(number)),
-          ),
-          onCrossReferences: () => _openCrossReferences(
-            context,
-            VerseRef(controller.book, controller.chapter, verseStart(number)),
-          ),
-          onWords: () => _openWords(
-            context,
-            VerseRef(controller.book, controller.chapter, verseStart(number)),
-          ),
-        ),
+        onVerseTap: (number) => _verseActions(context, number),
+        // Only translations with Strong's numbers can look a word up.
+        onWordTap: biblesWithStrongs.contains(controller.translation)
+            ? (number, word) => _verseActions(context, number, word: word)
+            : null,
         onPrevious: controller.hasPrevious ? controller.previous : null,
         onNext: controller.hasNext ? controller.next : null,
         startAtEnd: controller.openAtEnd,
@@ -660,6 +659,7 @@ class ChapterView extends StatefulWidget {
     this.focus,
     this.focusRequest = 0,
     this.onVerseTap,
+    this.onWordTap,
     this.onPrevious,
     this.onNext,
     this.startAtEnd = false,
@@ -688,6 +688,10 @@ class ChapterView extends StatefulWidget {
   /// Called with the verse number (such as `16`) when a verse is tapped.
   final ValueChanged<String>? onVerseTap;
 
+  /// Called with the verse number and the word when a word is tapped; when
+  /// set, each word gets its own tap instead of the whole verse.
+  final void Function(String verse, String word)? onWordTap;
+
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
@@ -697,6 +701,7 @@ class ChapterView extends StatefulWidget {
 
 class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
   final Map<String, TapGestureRecognizer> _taps = {};
+  final Map<int, TapGestureRecognizer> _wordTaps = {};
 
   @override
   void initState() {
@@ -725,7 +730,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
 
   @override
   void dispose() {
-    for (final r in _taps.values) {
+    for (final r in [..._taps.values, ..._wordTaps.values]) {
       r.dispose();
     }
     super.dispose();
@@ -754,6 +759,36 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     // The first verse number in the focus gets the anchor to scroll to.
     var anchored = false;
     final focusColor = theme.colorScheme.secondaryContainer;
+    // Word taps are numbered through the chapter so each keeps its recognizer.
+    var wordIndex = 0;
+
+    TextStyle? textStyle(String? verse) => switch (markOf(verse)?.highlight) {
+      final c? => TextStyle(backgroundColor: c.background),
+      null when inFocus(verse) => TextStyle(backgroundColor: focusColor),
+      null => null,
+    };
+
+    InlineSpan textSpan(String text, String? verse) {
+      final onWordTap = widget.onWordTap;
+      if (onWordTap == null || verse == null) {
+        return TextSpan(
+          text: text,
+          recognizer: _tapFor(verse),
+          style: textStyle(verse),
+        );
+      }
+      return TextSpan(
+        style: textStyle(verse),
+        children: [
+          for (final part in splitWords(text))
+            TextSpan(
+              text: part,
+              recognizer: (_wordTaps[wordIndex++] ??= TapGestureRecognizer())
+                ..onTap = () => onWordTap(verse, part.trim()),
+            ),
+        ],
+      );
+    }
 
     InlineSpan numberSpan(String number) {
       final mark = markOf(number);
@@ -810,17 +845,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
               for (final piece in p.pieces)
                 switch (piece) {
                   VerseNumberPiece(:final number) => numberSpan(number),
-                  TextPiece(:final text, :final verse) => TextSpan(
-                    text: text,
-                    recognizer: _tapFor(verse),
-                    style: switch (markOf(verse)?.highlight) {
-                      final c? => TextStyle(backgroundColor: c.background),
-                      null when inFocus(verse) => TextStyle(
-                        backgroundColor: focusColor,
-                      ),
-                      null => null,
-                    },
-                  ),
+                  TextPiece(:final text, :final verse) => textSpan(text, verse),
                 },
             ],
           ),
@@ -1125,4 +1150,12 @@ class ChapterEnd extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Splits [text] into words, each with the spaces after it; leading spaces
+/// stay with the first word. Joined back together they give [text].
+List<String> splitWords(String text) {
+  final parts = RegExp(r'\s*\S+\s*').allMatches(text).map((m) => m[0]!);
+  final list = parts.toList();
+  return list.isEmpty ? [text] : list;
 }

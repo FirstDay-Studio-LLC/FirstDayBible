@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../reminder/daily_reminder.dart';
+import '../study/lexicon_format.dart' show StrongsDictionary;
 import 'app_settings.dart';
 
 /// Appearance settings (light/dark, accent colour and Bible text size) and
@@ -141,6 +142,18 @@ class SettingsPage extends StatelessWidget {
                       settings.booksDownColumns = v.first,
                 ),
               ),
+              const _Header("Strong's numbers"),
+              for (final d in StrongsDictionary.values)
+                ListTile(
+                  key: ValueKey('strongs-dictionary-${d.name}'),
+                  title: Text(d.label),
+                  subtitle: Text(d.description),
+                  trailing: settings.strongsDictionary == d
+                      ? const Icon(Icons.check)
+                      : null,
+                  selected: settings.strongsDictionary == d,
+                  onTap: () => settings.strongsDictionary = d,
+                ),
               const _Header('Daily reminder'),
               ReminderSettings(reminder: reminder),
             ],

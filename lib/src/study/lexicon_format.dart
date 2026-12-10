@@ -39,6 +39,29 @@ enum LexiconLanguage {
   String get assetPath => 'assets/lexicon/$id.fdl.gz';
 }
 
+/// Which dictionary a Strong's number is looked up in.
+enum StrongsDictionary {
+  /// STEPBible's brief lexicons (TBESG and TBESH), the default.
+  brief('Brief lexicon', 'STEPBible, based on Abbott-Smith and BDB'),
+
+  /// Strong's own Hebrew and Greek dictionaries (1890).
+  strongs("Strong's dictionary", 'James Strong, 1890');
+
+  const StrongsDictionary(this.label, this.description);
+
+  /// Name shown to people.
+  final String label;
+
+  /// Where it comes from, shown under the name.
+  final String description;
+
+  /// Asset path of this dictionary's compressed lexicon for [language].
+  String assetPath(LexiconLanguage language) => switch (this) {
+    brief => language.assetPath,
+    strongs => 'assets/lexicon/strongs-${language.id}.fdl.gz',
+  };
+}
+
 /// One lexicon entry: a Greek or Hebrew word with its Strong's number.
 class LexiconEntry {
   const LexiconEntry({

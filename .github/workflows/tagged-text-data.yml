@@ -1,8 +1,8 @@
 name: Strong's tagged text data
 
-# Builds the King James Version's Strong's numbers from the same pinned,
-# checksummed ebible.org download as the bundled KJV and runs the tests that
-# need the real file. The built file is not committed: release builds run
+# Builds the bundled Bibles' Strong's numbers from the same pinned,
+# checksummed ebible.org downloads as the bundled texts and runs the tests that
+# need the real files. The built files are not committed: release builds run
 # the same tool first. GitHub-hosted runner only.
 on:
   workflow_dispatch:

@@ -220,7 +220,13 @@ Map<VerseRef, List<TaggedWord>>? taggedWordsInUsfmBook(String usfm) {
       continue;
     }
     if (chapter == 0) continue;
-    if (marker != null && _headingMarker.hasMatch(marker)) continue;
+    // Headings are skipped, except a psalm title (`\d`) that starts a
+    // verse, as in `\d \v 1 A Psalm of David.`
+    if (marker != null &&
+        _headingMarker.hasMatch(marker) &&
+        !(marker == 'd' && _verseMarker.hasMatch('$rest '))) {
+      continue;
+    }
     // Split the line at each \v; text before the first belongs to the
     // verse already open.
     final text = '$line ';

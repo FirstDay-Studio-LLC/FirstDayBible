@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../reader/read_aloud.dart';
+import '../study/lexicon_format.dart' show StrongsDictionary;
 import '../theme.dart';
 import 'settings_store.dart';
 
@@ -59,7 +60,12 @@ class AppSettings extends ChangeNotifier {
       _history = _readHistory(_store.values[SettingKeys.history]),
       _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
       _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
-      _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0;
+      _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0,
+      _strongsDictionary = _readEnum(
+        _store.values[SettingKeys.strongsDictionary],
+        StrongsDictionary.values,
+        StrongsDictionary.brief,
+      );
 
   final SettingsStore _store;
   ThemeMode _themeMode;
@@ -71,6 +77,17 @@ class AppSettings extends ChangeNotifier {
   bool _pickVerse;
   bool _booksDownColumns;
   bool _swipeChapters;
+  StrongsDictionary _strongsDictionary;
+
+  /// Which dictionary a tapped Strong's number opens in.
+  StrongsDictionary get strongsDictionary => _strongsDictionary;
+
+  set strongsDictionary(StrongsDictionary value) {
+    if (value == _strongsDictionary) return;
+    _strongsDictionary = value;
+    notifyListeners();
+    unawaited(_store.setString(SettingKeys.strongsDictionary, value.name));
+  }
 
   /// Whether swiping left or right in the reader changes chapter. On
   /// unless turned off.
