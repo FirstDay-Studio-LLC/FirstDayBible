@@ -138,13 +138,15 @@ class ReaderController extends ChangeNotifier {
 
   /// Opens [chapter] of [book] at the top. The chapter is kept inside the
   /// book.
-  void goTo(BibleBook book, int chapter) {
+  void goTo(BibleBook book, int chapter) => _goTo(book, chapter);
+
+  void _goTo(BibleBook book, int chapter, {bool atEnd = false}) {
     final c = chapter.clamp(1, book.chapterCount);
     if (book == _book && c == _chapter && _focusStart == null) return;
     _book = book;
     _chapter = c;
     _focusStart = _focusEnd = null;
-    _openAtEnd = false;
+    _openAtEnd = atEnd;
     notifyListeners();
   }
 
@@ -188,14 +190,11 @@ class ReaderController extends ChangeNotifier {
   /// With [atEnd], the chapter opens scrolled to its end.
   void previous({bool atEnd = false}) {
     if (_chapter > 1) {
-      goTo(_book, _chapter - 1);
+      _goTo(_book, _chapter - 1, atEnd: atEnd);
     } else if (_book.index > 0) {
       final prev = bibleBooks[_book.index - 1];
-      goTo(prev, prev.chapterCount);
-    } else {
-      return;
+      _goTo(prev, prev.chapterCount, atEnd: atEnd);
     }
-    if (atEnd) _openAtEnd = true;
   }
 
   /// Tries again to load the translations that failed.

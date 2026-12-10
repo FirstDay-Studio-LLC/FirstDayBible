@@ -38,9 +38,18 @@ class DeviceSpeaker implements Speaker {
     }
   }
 
+  Future<void> _setUpOnce() async {
+    try {
+      await _setUp();
+    } catch (_) {
+      _setup = null;
+      rethrow;
+    }
+  }
+
   @override
   Future<void> speak(String text, {required double rate}) async {
-    await (_setup ??= _setUp());
+    await (_setup ??= _setUpOnce());
     await _tts.setSpeechRate(rate);
     await _tts.speak(text);
   }
@@ -153,11 +162,13 @@ class ReadAloud extends ChangeNotifier {
       final i = lines.indexWhere((l) => l.verse >= fromVerse);
       index = i < 0 ? 0 : i;
     }
+    final wasActive = isActive;
     _translation = _reader.translation;
     _book = _reader.book;
     _chapter = _reader.chapter;
     _lines = lines;
     _index = index;
+    if (wasActive) unawaited(_speaker.stop());
     _play();
   }
 

@@ -18,6 +18,7 @@ class VerseActionsSheet extends StatelessWidget {
     super.key,
     required this.ref,
     required this.annotations,
+    this.onCopy,
     this.onReadAloud,
     this.onMemorize,
     this.onShare,
@@ -29,6 +30,9 @@ class VerseActionsSheet extends StatelessWidget {
 
   final VerseRef ref;
   final Annotations annotations;
+
+  /// Copies the verse text to the clipboard; hidden when null.
+  final VoidCallback? onCopy;
 
   /// Starts reading aloud from [ref]; the item is hidden when null.
   final VoidCallback? onReadAloud;
@@ -56,6 +60,7 @@ class VerseActionsSheet extends StatelessWidget {
     BuildContext context, {
     required VerseRef ref,
     required Annotations annotations,
+    VoidCallback? onCopy,
     VoidCallback? onReadAloud,
     VoidCallback? onMemorize,
     VoidCallback? onShare,
@@ -70,6 +75,7 @@ class VerseActionsSheet extends StatelessWidget {
     builder: (_) => VerseActionsSheet(
       ref: ref,
       annotations: annotations,
+      onCopy: onCopy,
       onReadAloud: onReadAloud,
       onMemorize: onMemorize,
       onShare: onShare,
@@ -208,6 +214,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       words();
+                    },
+                  ),
+                if (onCopy case final copy?)
+                  ListTile(
+                    key: const ValueKey('copy-verse'),
+                    leading: const Icon(Icons.copy_outlined),
+                    title: const Text('Copy verse'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      copy();
                     },
                   ),
                 if (onShare case final share?)
@@ -365,6 +381,7 @@ void showVerseActions(
   BuildContext context, {
   required VerseRef ref,
   required Annotations annotations,
+  VoidCallback? onCopy,
   VoidCallback? onReadAloud,
   VoidCallback? onMemorize,
   VoidCallback? onShare,
@@ -377,6 +394,7 @@ void showVerseActions(
     context,
     ref: ref,
     annotations: annotations,
+    onCopy: onCopy,
     onReadAloud: onReadAloud,
     onMemorize: onMemorize,
     onShare: onShare,

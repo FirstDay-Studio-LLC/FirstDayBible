@@ -7,6 +7,7 @@ import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -176,5 +177,62 @@ void main() {
     await tester.pumpAndSettle();
     // The verse had only the label, so it is gone from the list.
     expect(find.text('Genesis 1:2'), findsNothing);
+  });
+
+  testWidgets('copy verse puts the text and reference on the clipboard', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await start(tester);
+    await tapVerse(tester, 'Gamma two.');
+    await tester.ensureVisible(find.byKey(const ValueKey('copy-verse')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('copy-verse')));
+    await tester.pumpAndSettle();
+
+    expect(copied, 'Beta two. Gamma two.\n— Genesis 1:2 (KJV)');
+    expect(find.text('Copied Genesis 1:2'), findsOneWidget);
+  });
+
+  testWidgets('a broken annotations file shows a warning banner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        annotationStore: MemoryAnnotationStore('{not valid json'),
+        bibleLoader: FakeBibleLoader().call,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('annotations-load-error')),
+      findsOneWidget,
+    );
+  });
+
+  test('dark theme highlights use a softer tint than light theme', () {
+    for (final c in HighlightColor.values) {
+      expect(
+        c.backgroundFor(Brightness.dark).a,
+        lessThan(c.backgroundFor(Brightness.light).a),
+      );
+    }
   });
 }

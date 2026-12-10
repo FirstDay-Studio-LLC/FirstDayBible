@@ -24,8 +24,13 @@ enum HighlightColor {
   /// and dark themes.
   final Color color;
 
-  /// The color as drawn behind verse text.
-  Color get background => color.withValues(alpha: 0.45);
+  /// The color as drawn behind verse text in light themes.
+  Color get background => backgroundFor(Brightness.light);
+
+  /// The color as drawn behind verse text for [brightness]. Dark mode uses a
+  /// softer tint so light text keeps readable contrast.
+  Color backgroundFor(Brightness brightness) =>
+      color.withValues(alpha: brightness == Brightness.dark ? 0.25 : 0.45);
 
   /// Looks up a color by its saved [name], or null if unknown.
   static HighlightColor? byName(String? name) {

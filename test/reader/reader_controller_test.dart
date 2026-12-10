@@ -49,8 +49,10 @@ void main() {
 
   test('previous can open the chapter at its end', () {
     final c = ReaderController(loader: FakeBibleLoader().call)..goTo(exo, 1);
+    bool? seenAtEnd;
+    c.addListener(() => seenAtEnd = c.openAtEnd);
     c.previous(atEnd: true);
-    expect((c.book, c.chapter, c.openAtEnd), (gen, 50, true));
+    expect((c.book, c.chapter, c.openAtEnd, seenAtEnd), (gen, 50, true, true));
     c.next();
     expect(c.openAtEnd, isFalse);
     c.previous();

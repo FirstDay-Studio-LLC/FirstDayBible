@@ -4,6 +4,7 @@
 // is in tagged_text_format.dart, which has no Flutter imports so the build
 // tool can use it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 
@@ -52,7 +53,16 @@ final Map<BundledBible, Future<TaggedText?>> _bundled = {};
 /// built by tool/build_tagged_text.dart, which release builds run first).
 Future<TaggedText?> loadBundledStrongs(BundledBible bible) {
   if (!biblesWithStrongs.contains(bible)) return Future.value();
-  return _bundled[bible] ??= _loadBundled(rootBundle, bible);
+  return _bundled.putIfAbsent(bible, () => _loadOnce(bible));
+}
+
+Future<TaggedText?> _loadOnce(BundledBible bible) async {
+  try {
+    return await _loadBundled(rootBundle, bible);
+  } catch (_) {
+    unawaited(_bundled.remove(bible)); // try again next time
+    rethrow;
+  }
 }
 
 Future<TaggedText?> _loadBundled(AssetBundle bundle, BundledBible bible) async {

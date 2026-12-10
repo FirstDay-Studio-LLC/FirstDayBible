@@ -20,7 +20,16 @@ class DeviceReminderScheduler implements ReminderScheduler {
       FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
 
-  Future<void> _init() => _ready ??= _setUp();
+  Future<void> _init() => _ready ??= _initOnce();
+
+  Future<void> _initOnce() async {
+    try {
+      await _setUp();
+    } catch (_) {
+      _ready = null;
+      rethrow;
+    }
+  }
 
   Future<void> _setUp() async {
     tz_data.initializeTimeZones();
@@ -52,7 +61,7 @@ class DeviceReminderScheduler implements ReminderScheduler {
           AndroidFlutterLocalNotificationsPlugin
         >();
     if (android != null) {
-      return await android.requestNotificationsPermission() ?? true;
+      return await android.requestNotificationsPermission() ?? false;
     }
     final ios = _plugin
         .resolvePlatformSpecificImplementation<

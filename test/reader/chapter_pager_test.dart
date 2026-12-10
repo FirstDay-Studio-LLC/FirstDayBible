@@ -3,6 +3,7 @@
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/bundled_bibles.dart';
+import 'package:firstday_bible/src/reader/reader_page.dart';
 import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,8 @@ void main() {
     await tester.fling(text, const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Genesis 1'), findsOneWidget);
+    final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
+    expect(reader.controller.openAtEnd, isFalse);
   });
 
   testWidgets('swiping can be turned off', (tester) async {

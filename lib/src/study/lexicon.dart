@@ -4,8 +4,10 @@
 // are in lexicon_format.dart, which has no Flutter imports so the build tool
 // can use it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
@@ -17,8 +19,8 @@ export 'lexicon_format.dart';
 Lexicon decodeBundledLexicon(List<int> gzipBytes) =>
     Lexicon.parse(utf8.decode(gzip.decode(gzipBytes)));
 
-/// Loads a bundled lexicon from the app's assets: STEPBible's brief
-/// lexicon unless another [dictionary] is asked for.
+/// Loads a bundled lexicon from the app's assets off the main isolate:
+/// STEPBible's brief lexicon unless another [dictionary] is asked for.
 Future<Lexicon> loadBundledLexicon(
   LexiconLanguage language, {
   StrongsDictionary dictionary = StrongsDictionary.brief,
@@ -27,9 +29,8 @@ Future<Lexicon> loadBundledLexicon(
   final data = await (bundle ?? rootBundle).load(
     dictionary.assetPath(language),
   );
-  return decodeBundledLexicon(
-    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-  );
+  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  return Isolate.run(() => decodeBundledLexicon(bytes));
 }
 
 /// Loads one lexicon. Tests pass a small fake; the app uses the bundled
@@ -47,10 +48,22 @@ typedef StrongsDictionaryLoader = Future<Lexicon> Function(
 Future<Lexicon> loadBundledStrongsDictionary(
   StrongsDictionary dictionary,
   LexiconLanguage language,
-) => _dictionaries[(dictionary, language)] ??= loadBundledLexicon(
-  language,
-  dictionary: dictionary,
+) => _dictionaries.putIfAbsent(
+  (dictionary, language),
+  () => _loadDictionaryOnce(dictionary, language),
 );
+
+Future<Lexicon> _loadDictionaryOnce(
+  StrongsDictionary dictionary,
+  LexiconLanguage language,
+) async {
+  try {
+    return await loadBundledLexicon(language, dictionary: dictionary);
+  } catch (_) {
+    unawaited(_dictionaries.remove((dictionary, language)));
+    rethrow;
+  }
+}
 
 final Map<(StrongsDictionary, LexiconLanguage), Future<Lexicon>> _dictionaries =
     {};

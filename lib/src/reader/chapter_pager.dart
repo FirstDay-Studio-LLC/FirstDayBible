@@ -23,14 +23,19 @@ class ChapterPager extends StatefulWidget {
     super.key,
     required this.child,
     this.onPrevious,
+    this.onSwipePrevious,
     this.onNext,
     this.swipe = true,
   });
 
   final Widget child;
 
-  /// Opens the previous chapter at its end; null at Genesis 1.
+  /// Opens the previous chapter at its end when pulled past the top; null at
+  /// Genesis 1.
   final VoidCallback? onPrevious;
+
+  /// Opens the previous chapter when swiped right; falls back to [onPrevious].
+  final VoidCallback? onSwipePrevious;
 
   /// Opens the next chapter; null at Revelation 22.
   final VoidCallback? onNext;
@@ -93,7 +98,9 @@ class _ChapterPagerState extends State<ChapterPager> {
         onHorizontalDragEnd: (details) {
           final speed = details.primaryVelocity ?? 0;
           if (speed <= -chapterSwipeSpeed) widget.onNext?.call();
-          if (speed >= chapterSwipeSpeed) widget.onPrevious?.call();
+          if (speed >= chapterSwipeSpeed) {
+            (widget.onSwipePrevious ?? widget.onPrevious)?.call();
+          }
         },
         child: child,
       );
