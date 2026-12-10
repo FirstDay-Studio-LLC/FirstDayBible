@@ -352,6 +352,42 @@ class Annotations extends ChangeNotifier {
     if (_marks.remove(ref) != null) _changed();
   }
 
+  /// Replaces all marks, labels and study pads (such as when restoring a
+  /// backup) and saves them. Clears any earlier [loadError].
+  Future<void> replaceAll({
+    required Map<VerseRef, VerseMark> marks,
+    required Iterable<Label> labels,
+    required Iterable<StudyPad> pads,
+  }) {
+    _loadError = null;
+    _loaded = true;
+    _dirty = false;
+    _labels.clear();
+    final names = <String>{};
+    for (final label in labels) {
+      if (_labels.length >= maxLabelCount) break;
+      if (_labels.containsKey(label.id)) continue;
+      if (!names.add(label.name.toLowerCase())) continue;
+      _labels[label.id] = label;
+    }
+    _pads.clear();
+    for (final pad in pads) {
+      if (_pads.length >= maxPadCount) break;
+      _pads.putIfAbsent(pad.id, () => pad);
+    }
+    _marks.clear();
+    for (final entry in marks.entries) {
+      var mark = entry.value;
+      if (mark.labels.any((id) => !_labels.containsKey(id))) {
+        mark = mark.copyWith(labels: mark.labels.where(_labels.containsKey));
+      }
+      if (!mark.isEmpty) _marks[mark.ref] = mark;
+    }
+    if (!_disposed) notifyListeners();
+    _save();
+    return _saving;
+  }
+
   void _update(VerseRef ref, VerseMark Function(VerseMark) change) {
     final now = _clock();
     final old = _marks[ref] ?? VerseMark(ref: ref, created: now);

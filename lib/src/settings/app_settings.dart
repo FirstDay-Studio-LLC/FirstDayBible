@@ -86,6 +86,42 @@ class AppSettings extends ChangeNotifier {
   StrongsDictionary _strongsDictionary;
   StrongsDisplay _strongsDisplay;
 
+  /// Re-reads every setting from the store (such as after restoring a backup).
+  void reload() {
+    _themeMode = _readEnum(
+      _store.values[SettingKeys.themeMode],
+      ThemeMode.values,
+      ThemeMode.system,
+    );
+    _accent = _readEnum(
+      _store.values[SettingKeys.accent],
+      AccentChoice.values,
+      AccentChoice.blue,
+    );
+    _textSize = _readTextSize(_store.values[SettingKeys.textSize]);
+    _readAloudSpeed = _readEnum(
+      _store.values[SettingKeys.readAloudSpeed],
+      ReadAloudSpeed.values,
+      ReadAloudSpeed.normal,
+    );
+    _recentBibles = _readRecentBibles(_store.values[SettingKeys.recentBibles]);
+    _history = _readHistory(_store.values[SettingKeys.history]);
+    _pickVerse = _store.values[SettingKeys.pickVerse] == 1;
+    _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
+    _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0;
+    _strongsDictionary = _readEnum(
+      _store.values[SettingKeys.strongsDictionary],
+      StrongsDictionary.values,
+      StrongsDictionary.brief,
+    );
+    _strongsDisplay = _readEnum(
+      _store.values[SettingKeys.strongsDisplay],
+      StrongsDisplay.values,
+      StrongsDisplay.off,
+    );
+    notifyListeners();
+  }
+
   /// How Strong's numbers show in the reading view (KJV and BSB).
   StrongsDisplay get strongsDisplay => _strongsDisplay;
 

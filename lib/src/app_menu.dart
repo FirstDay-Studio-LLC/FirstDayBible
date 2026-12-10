@@ -16,6 +16,7 @@ class AppMenu extends StatelessWidget {
     required this.onDailyReading,
     required this.onStudyTools,
     required this.onHistory,
+    required this.onBackup,
     required this.onSettings,
     required this.onDownloads,
     required this.onCopyrights,
@@ -35,6 +36,7 @@ class AppMenu extends StatelessWidget {
   final VoidCallback onDailyReading;
   final VoidCallback onStudyTools;
   final VoidCallback onHistory;
+  final VoidCallback onBackup;
   final VoidCallback onSettings;
   final VoidCallback onDownloads;
   final VoidCallback onCopyrights;
@@ -144,6 +146,12 @@ class AppMenu extends StatelessWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                    ),
+                    item(
+                      'backup-tile',
+                      Icons.backup_outlined,
+                      'Backup and restore',
+                      onBackup,
                     ),
                     item(
                       'settings-tile',

@@ -111,6 +111,17 @@ class DailyReminder extends ChangeNotifier {
   /// When the reminder shows (kept while it is off, for turning it back on).
   ReminderTime get time => _time;
 
+  /// Re-reads the saved reminder from the store (such as after restoring a
+  /// backup) and updates the phone's scheduled notification.
+  Future<void> reload() async {
+    final saved = _store.values[SettingKeys.dailyReminder];
+    final parsed = ReminderTime.parse(saved);
+    _time = parsed ?? defaultReminderTime;
+    _enabled = parsed != null;
+    notifyListeners();
+    await sync();
+  }
+
   /// Sets the reminder up again with the phone, for example after the app
   /// starts. Errors are ignored: the reminder is simply missing until the
   /// next change.

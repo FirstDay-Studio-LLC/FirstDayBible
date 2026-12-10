@@ -1,0 +1,396 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'package:material_ui/material_ui.dart';
+
+import '../plans/plan_progress.dart' show dateCode;
+import 'backup.dart';
+import 'backup_files.dart';
+import 'backup_service.dart';
+
+/// Lets the reader save a backup file, share it, or import one after
+/// previewing its contents and choosing to merge or replace.
+class BackupPage extends StatefulWidget {
+  const BackupPage({
+    super.key,
+    required this.service,
+    this.fileIO = const DeviceBackupFileIO(),
+  });
+
+  final BackupService service;
+  final BackupFileIO fileIO;
+
+  @override
+  State<BackupPage> createState() => _BackupPageState();
+}
+
+enum _ImportMode { merge, replace }
+
+class _BackupPageState extends State<BackupPage> {
+  final GlobalKey _saveButton = GlobalKey();
+  final GlobalKey _shareButton = GlobalKey();
+  bool _busy = false;
+
+  late final Listenable _dataChanges = Listenable.merge([
+    widget.service.annotations,
+    widget.service.memory,
+    widget.service.plans,
+    widget.service.settings,
+  ]);
+
+  Rect? _originFor(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+  }
+
+  void _notify(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _saveBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final origin = _originFor(_saveButton);
+    setState(() => _busy = true);
+    try {
+      final snapshot = widget.service.exportSnapshot();
+      final saved = await widget.fileIO.saveTextFile(
+        encodeBackup(snapshot),
+        fileName: widget.service.suggestedFileName(snapshot.created),
+        origin: origin,
+      );
+      if (saved) _notify(messenger, 'Backup saved.');
+    } on Object {
+      _notify(messenger, 'Backup could not be saved.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _shareBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final origin = _originFor(_shareButton);
+    setState(() => _busy = true);
+    try {
+      final snapshot = widget.service.exportSnapshot();
+      await widget.fileIO.shareTextFile(
+        encodeBackup(snapshot),
+        fileName: widget.service.suggestedFileName(snapshot.created),
+        origin: origin,
+      );
+    } on Object {
+      _notify(messenger, 'Backup could not be shared.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final Backup incoming;
+    try {
+      final text = await widget.fileIO.openTextFile();
+      if (text == null) return;
+      incoming = readBackup(text);
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'Backup file could not be read.');
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    if (!mounted) return;
+    final mode = await showDialog<_ImportMode>(
+      context: context,
+      builder: (_) => _BackupPreviewDialog(summary: incoming.summary),
+    );
+    if (mode == null || !mounted) return;
+
+    if (mode == _ImportMode.replace &&
+        !widget.service.exportSnapshot().summary.isEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => const _ConfirmReplaceDialog(),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await widget.service.applyBackup(
+        incoming,
+        replace: mode == _ImportMode.replace,
+      );
+      _notify(
+        messenger,
+        mode == _ImportMode.replace ? 'Backup restored.' : 'Backup merged.',
+      );
+    } on Object {
+      _notify(messenger, 'Backup could not be restored.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Backup and restore')),
+      body: ListenableBuilder(
+        listenable: _dataChanges,
+        builder: (context, _) {
+          final summary = widget.service.exportSnapshot().summary;
+          final hasLoadError = widget.service.annotations.loadError != null;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (hasLoadError)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    color: theme.colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Saved bookmarks and notes could not be read. '
+                              'Importing a backup will restore them.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Card(
+                key: const ValueKey('device-backup-summary'),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'On this device',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      _SummaryList(summary: summary),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Back up',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Save a single backup file of your bookmarks, highlights, '
+                'notes, labels, study pads, memory verses, reading plans and '
+                'settings anywhere your file picker can reach, including '
+                'Google Drive and iCloud Drive. Backups work between Android '
+                'and iPhone.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: _saveButton,
+                    onPressed: _busy ? null : _saveBackup,
+                    icon: const Icon(Icons.save_alt),
+                    label: const Text('Save backup file'),
+                  ),
+                  OutlinedButton.icon(
+                    key: _shareButton,
+                    onPressed: _busy ? null : _shareBackup,
+                    icon: const Icon(Icons.share),
+                    label: const Text('Share backup'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 16),
+              Text(
+                'Restore',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Choose a FirstDay Bible backup file to preview what it '
+                'holds, then merge it with your current data or replace '
+                'everything on this device.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('import-backup-button'),
+                  onPressed: _busy ? null : _importBackup,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('Import backup'),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BackupPreviewDialog extends StatelessWidget {
+  const _BackupPreviewDialog({required this.summary});
+
+  final BackupSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final savedOn = dateCode(summary.created.toLocal());
+    return AlertDialog(
+      key: const ValueKey('backup-preview-dialog'),
+      title: const Text('Backup preview'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Saved on $savedOn', style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            _SummaryList(summary: summary),
+            const SizedBox(height: 12),
+            Text(
+              'Merge keeps your current data and adds or updates items from '
+              'the backup. Replace overwrites everything on this device.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('backup-cancel-button'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey('backup-replace-button'),
+          onPressed: () => Navigator.of(context).pop(_ImportMode.replace),
+          child: const Text('Replace all'),
+        ),
+        FilledButton(
+          key: const ValueKey('backup-merge-button'),
+          onPressed: () => Navigator.of(context).pop(_ImportMode.merge),
+          child: const Text('Merge'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ConfirmReplaceDialog extends StatelessWidget {
+  const _ConfirmReplaceDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const ValueKey('backup-replace-confirm-dialog'),
+      title: const Text('Replace all current data?'),
+      content: const Text(
+        'This will replace your current bookmarks, highlights, notes, '
+        'labels, study pads, memory verses, reading plans and settings '
+        'with the chosen backup.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('backup-confirm-replace-button'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Replace'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryList extends StatelessWidget {
+  const _SummaryList({required this.summary});
+
+  final BackupSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = [
+      ('Bookmarks', summary.bookmarks),
+      ('Highlights', summary.highlights),
+      ('Notes', summary.notes),
+      ('Labels', summary.labels),
+      ('Study pads', summary.studyPads),
+      ('Memory verses', summary.memoryVerses),
+      ('Reading plans', summary.readingPlans),
+      ('Settings', summary.settings),
+    ];
+    final nonZero = rows.where((r) => r.$2 > 0).toList();
+    if (nonZero.isEmpty) {
+      return Text(
+        'No bookmarks, notes, plans or settings saved yet.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (label, count) in nonZero)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Expanded(child: Text(label)),
+                Text(
+                  '$count',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
