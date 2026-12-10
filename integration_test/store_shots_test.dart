@@ -4,7 +4,7 @@
 // original-language data) on an iOS simulator and opens each screen in turn.
 // tool/ios/store_shots.sh builds this file as the app, launches it on each
 // simulator, and takes the picture (`simctl io screenshot`) whenever a
-// "STORE_SHOTS ready <name>" line appears; "STORE_SHOTS done" ends it. No
+// "STORE_SHOTS ready <name>" line appears in the simulator's log; "STORE_SHOTS done" ends it. No
 // `flutter drive`: it never found the app's VM service on the iOS 26.5
 // simulators of GitHub's Macs. Not part of `flutter test`.
 
@@ -46,7 +46,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('passage-button')));
     await shot('2-books');
-    await tester.pageBack();
+    // the book chooser is a sheet, not a page with a back button
+    Navigator.of(tester.element(find.byKey(const ValueKey('book-grid')))).pop();
     await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('original-button')));

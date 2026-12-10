@@ -48,8 +48,12 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   xcrun simctl install "$udid" "$APP"
   local dir="$OUT/raw-$size" log="$OUT/console-$size.log"; rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
-  xcrun simctl launch --console-pty --terminate-running-process "$udid" "$BUNDLE" > "$log" 2>&1 &
+  # Dart's print goes to the simulator's unified log (not the launch console): follow the app's lines there
+  xcrun simctl spawn "$udid" log stream --style compact --level debug \
+    --predicate 'processImagePath ENDSWITH "/Runner"' > "$log" 2>&1 &
   local pid=$! seen=0 waited=0
+  sleep 2
+  xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
   # take a picture at each "ready" line; at most 10 minutes in all
   while ! grep -q 'STORE_SHOTS done' "$log"; do
     local names; names=$(grep -o 'STORE_SHOTS ready [A-Za-z0-9-]*' "$log" | awk '{print $3}' || true)
@@ -63,7 +67,7 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     sleep 1; waited=$((waited + 1))
     if [ "$waited" -ge 600 ] || grep -qE 'Some tests failed|EXCEPTION CAUGHT|Test failed' "$log"; then
       echo "::error::the screenshot run on $size failed or hung; its console:"
-      tail -n 80 "$log"
+      grep -E 'flutter|STORE_SHOTS|EXCEPTION|Error|error' "$log" | tail -n 80
       xcrun simctl io "$udid" screenshot "$OUT/hang-$size.png" >/dev/null 2>&1 && sips -Z 360 "$OUT/hang-$size.png" >/dev/null &&
         { echo "STORESHOT hang-$size.png"; base64 -i "$OUT/hang-$size.png" | tr -d '\n'; echo; echo "STORESHOT end"; }
       kill "$pid" 2>/dev/null || true; exit 1
