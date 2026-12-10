@@ -6,6 +6,7 @@
 
 import 'dart:convert';
 import 'dart:io' show gzip;
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
@@ -30,20 +31,29 @@ Future<List<BibleDictionary>>? _bundled;
 
 /// Loads the bundled dictionaries once and keeps them.
 Future<List<BibleDictionary>> loadBundledDictionaries() =>
-    _bundled ??= _load(rootBundle);
+    _bundled ??= _loadOnce();
+
+Future<List<BibleDictionary>> _loadOnce() async {
+  try {
+    return await _load(rootBundle);
+  } catch (_) {
+    _bundled = null; // try again next time
+    rethrow;
+  }
+}
 
 Future<List<BibleDictionary>> _load(AssetBundle bundle) async => [
   for (final id in bundledDictionaryIds)
     await loadBundledDictionary(id, bundle: bundle),
 ];
 
-/// Loads one bundled dictionary.
+/// Loads one bundled dictionary off the main isolate so the screen doesn't
+/// stutter.
 Future<BibleDictionary> loadBundledDictionary(
   String id, {
   AssetBundle? bundle,
 }) async {
   final data = await (bundle ?? rootBundle).load(dictionaryAsset(id));
-  return decodeBundledDictionary(
-    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-  );
+  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  return Isolate.run(() => decodeBundledDictionary(bytes));
 }

@@ -94,7 +94,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('scope-oldTestament')));
     await tester.pumpAndSettle();
     expect(find.textContaining('is not used here'), findsOneWidget);
+    expect(find.textContaining('Try Whole Bible.'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('search-clear')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Find verses that have all'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('search-field')), 'g2316');
     await tester.tap(find.byKey(const ValueKey('scope-wholeBible')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('John 3:16'));

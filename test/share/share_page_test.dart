@@ -126,6 +126,8 @@ void main() {
       paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('share-verse')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('share-verse')));
     await tester.pumpAndSettle();
     expect(find.byType(SharePreviewPage), findsOneWidget);

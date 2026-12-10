@@ -94,11 +94,25 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
     widget.annotationStore ?? MemoryAnnotationStore(),
   );
 
+  AccentChoice? _cachedAccent;
+  late ThemeData _lightTheme;
+  late ThemeData _darkTheme;
+
+  void _ensureThemes(AccentChoice accent) {
+    if (_cachedAccent == accent) return;
+    _cachedAccent = accent;
+    _lightTheme = buildTheme(
+      brightness: Brightness.light,
+      accent: accent.color,
+    );
+    _darkTheme = buildTheme(brightness: Brightness.dark, accent: accent.color);
+  }
+
   @override
   void initState() {
     super.initState();
     unawaited(_annotations.load());
-    unawaited(_reminder.sync());
+    if (_reminder.enabled) unawaited(_reminder.sync());
   }
 
   @override
@@ -115,35 +129,32 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _settings,
-      builder: (context, _) => MaterialApp(
-        title: appTitle,
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(
-          brightness: Brightness.light,
-          accent: _settings.accent.color,
-        ),
-        darkTheme: buildTheme(
-          brightness: Brightness.dark,
-          accent: _settings.accent.color,
-        ),
-        themeMode: _settings.themeMode,
-        home: HomePage(
-          store: _store,
-          settings: _settings,
-          annotations: _annotations,
-          memory: _memory,
-          plans: _plans,
-          reminder: _reminder,
-          bibleLoader: widget.bibleLoader,
-          planLoader: widget.planLoader,
-          lexiconLoader: widget.lexiconLoader,
-          interlinearLoader: widget.interlinearLoader,
-          crossReferenceLoader: widget.crossReferenceLoader,
-          strongsLoader: widget.strongsLoader,
-          dictionaryLoader: widget.dictionaryLoader,
-          speaker: widget.speaker,
-        ),
-      ),
+      builder: (context, _) {
+        _ensureThemes(_settings.accent);
+        return MaterialApp(
+          title: appTitle,
+          debugShowCheckedModeBanner: false,
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
+          themeMode: _settings.themeMode,
+          home: HomePage(
+            store: _store,
+            settings: _settings,
+            annotations: _annotations,
+            memory: _memory,
+            plans: _plans,
+            reminder: _reminder,
+            bibleLoader: widget.bibleLoader,
+            planLoader: widget.planLoader,
+            lexiconLoader: widget.lexiconLoader,
+            interlinearLoader: widget.interlinearLoader,
+            crossReferenceLoader: widget.crossReferenceLoader,
+            strongsLoader: widget.strongsLoader,
+            dictionaryLoader: widget.dictionaryLoader,
+            speaker: widget.speaker,
+          ),
+        );
+      },
     );
   }
 }

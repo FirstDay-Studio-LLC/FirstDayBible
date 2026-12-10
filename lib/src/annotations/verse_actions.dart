@@ -18,6 +18,7 @@ class VerseActionsSheet extends StatelessWidget {
     super.key,
     required this.ref,
     required this.annotations,
+    this.onCopy,
     this.onReadAloud,
     this.onMemorize,
     this.onShare,
@@ -29,6 +30,9 @@ class VerseActionsSheet extends StatelessWidget {
 
   final VerseRef ref;
   final Annotations annotations;
+
+  /// Copies the verse text to the clipboard; hidden when null.
+  final VoidCallback? onCopy;
 
   /// Starts reading aloud from [ref]; the item is hidden when null.
   final VoidCallback? onReadAloud;
@@ -56,6 +60,7 @@ class VerseActionsSheet extends StatelessWidget {
     BuildContext context, {
     required VerseRef ref,
     required Annotations annotations,
+    VoidCallback? onCopy,
     VoidCallback? onReadAloud,
     VoidCallback? onMemorize,
     VoidCallback? onShare,
@@ -70,6 +75,7 @@ class VerseActionsSheet extends StatelessWidget {
     builder: (_) => VerseActionsSheet(
       ref: ref,
       annotations: annotations,
+      onCopy: onCopy,
       onReadAloud: onReadAloud,
       onMemorize: onMemorize,
       onShare: onShare,
@@ -105,8 +111,31 @@ class VerseActionsSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(ref.label, style: theme.textTheme.titleLarge),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ref.label,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      if (onCopy case final copy?)
+                        TextButton.icon(
+                          key: const ValueKey('copy-verse'),
+                          style: TextButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          icon: const Icon(Icons.copy_outlined, size: 18),
+                          label: const Text('Copy'),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            copy();
+                          },
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ListTile(
@@ -365,6 +394,7 @@ void showVerseActions(
   BuildContext context, {
   required VerseRef ref,
   required Annotations annotations,
+  VoidCallback? onCopy,
   VoidCallback? onReadAloud,
   VoidCallback? onMemorize,
   VoidCallback? onShare,
@@ -377,6 +407,7 @@ void showVerseActions(
     context,
     ref: ref,
     annotations: annotations,
+    onCopy: onCopy,
     onReadAloud: onReadAloud,
     onMemorize: onMemorize,
     onShare: onShare,

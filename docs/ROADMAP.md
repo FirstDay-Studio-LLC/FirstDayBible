@@ -6,16 +6,16 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 
 ## Progress
 - [x] Foundation: Flutter app for Android and iPhone (app id `app.firstdaystudio.bible`), strict analysis, unit and widget tests, CI on GitHub-hosted runners (analyze, test, Android debug build, iOS build without signing), pinned Flutter version.
-- [x] Reader: BSB, WEB, KJV and ASV bundled; book, chapter and verse navigation; split view; word and phrase search; bookmarks, highlights, notes, labels and study pads; theme, accent color and text size; read aloud; verse memorizing. (Search by Strong's number is part of the study tools.)
-- [ ] Daily reading
-- [x] Study tools: Strong's word lookup (including tapping a word in the reader), interlinear view, cross references, Easton's and Smith's dictionaries
-- [ ] Backup and import (including restore from an AndBible backup)
+- [x] Reader: KJV (default), BSB, WEB and ASV bundled; book, chapter and verse navigation; tablet layout; split view; word and phrase search; bookmarks, highlights, notes, labels, copy verse and study pads; theme, accent color and text size; read aloud; verse memorizing. (Search by Strong's number is part of the study tools.)
+- [x] Daily reading: four length-balanced reading plans, calendar and catch-up modes, streaks, local daily reminders and share-as-image. (Chapter summaries, quizzes, map and timeline are built but turned off for 1.0.)
+- [x] Study tools: Strong's word lookup (including inline numbers and tapping a word in the reader), interlinear view, cross references, Easton's and Smith's dictionaries
+- [ ] Backup and import (backup file format done; backup/restore UI and AndBible restore in progress)
 - [ ] Deep links
 - [ ] Release preparation for 1.0
 
 ## 1.0: reader, daily reading and study tools
 **Reader**
-- Bundled public-domain translations: Berean Standard Bible (BSB, the default), World English Bible (WEB), King James Version (KJV) and American Standard Version (ASV).
+- Bundled public-domain translations: King James Version (KJV, the default), Berean Standard Bible (BSB), World English Bible (WEB) and American Standard Version (ASV).
 - Split view to compare two translations.
 - Search by words or by Strong's number.
 - Bookmarks, highlights, labels, notes and study pads (notes with linked verses).
@@ -49,7 +49,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - **Study guide for each day's reading:** a chapter summary, a short quiz, a map of the places in the reading and a timeline of its events. The screens are built but turned off in 1.0, because every summary, question, place and date must be reviewed by a person before it ships. They may come in a later release once that review is done.
 - Bundled public-domain commentaries (such as B. W. Johnson's People's New Testament) and the Chronological and M'Cheyne reading plans, if a source we can check and build from is found.
 - Two-way sync through your own Google Drive.
-- Audio Bible (public-domain recordings), a tablet layout, and a "follow along" mode during services.
+- Audio Bible (public-domain recordings) and a "follow along" mode during services.
 
 ## Deep links
 - Passage: `https://firstdaysites.com/bible/<BOOK>.<chapter>[.<verse>[-<verse>]]?t=<translation>`, using USFM book codes. Examples: `/bible/JHN.3.16-18?t=BSB` and `/bible/PSA.23`. A range can cross chapters, as in `ROM.8.28-ROM.9.5`.

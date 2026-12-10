@@ -6,6 +6,7 @@
 
 import 'dart:convert';
 import 'dart:io' show gzip;
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
@@ -31,7 +32,16 @@ Future<CrossReferences?>? _bundled;
 /// when the file is not in the app (it is built by
 /// tool/build_cross_references.dart, which release builds run first).
 Future<CrossReferences?> loadBundledCrossReferences() =>
-    _bundled ??= _loadBundled(rootBundle);
+    _bundled ??= _loadOnce();
+
+Future<CrossReferences?> _loadOnce() async {
+  try {
+    return await _loadBundled(rootBundle);
+  } catch (_) {
+    _bundled = null; // try again next time
+    rethrow;
+  }
+}
 
 Future<CrossReferences?> _loadBundled(AssetBundle bundle) async {
   final ByteData data;
@@ -40,7 +50,6 @@ Future<CrossReferences?> _loadBundled(AssetBundle bundle) async {
   } on FlutterError {
     return null;
   }
-  return decodeCrossReferences(
-    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-  );
+  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  return Isolate.run(() => decodeCrossReferences(bytes));
 }

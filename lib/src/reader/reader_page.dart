@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../annotations/annotations.dart';
@@ -230,6 +231,29 @@ class ReaderPage extends StatelessWidget {
         final pane = studyPane;
         final paneShown =
             pane != null && pane.isOpen && showsStudyPane(context);
+        final mainBody = paneShown
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _body(context)),
+                  const VerticalDivider(width: 1),
+                  SizedBox(
+                    key: const ValueKey('study-pane'),
+                    width: studyPaneWidth,
+                    child: StudyPaneView(pane: pane),
+                  ),
+                ],
+              )
+            : _body(context);
+        final bodyWithWarning = annotations.loadError == null
+            ? mainBody
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _annotationsErrorBanner(theme),
+                  Expanded(child: mainBody),
+                ],
+              );
         final scaffold = Scaffold(
           drawer: drawer,
           appBar: AppBar(
@@ -386,20 +410,7 @@ class ReaderPage extends StatelessWidget {
               ),
             ],
           ),
-          body: paneShown
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _body(context)),
-                    const VerticalDivider(width: 1),
-                    SizedBox(
-                      key: const ValueKey('study-pane'),
-                      width: studyPaneWidth,
-                      child: StudyPaneView(pane: pane),
-                    ),
-                  ],
-                )
-              : _body(context),
+          body: bodyWithWarning,
           bottomNavigationBar: readAloud.isActive
               ? ReadAloudBar(readAloud: readAloud, settings: settings)
               : null,
@@ -415,6 +426,44 @@ class ReaderPage extends StatelessWidget {
         );
       },
     );
+  }
+
+  Widget _annotationsErrorBanner(ThemeData theme) => Material(
+    key: const ValueKey('annotations-load-error'),
+    color: theme.colorScheme.errorContainer,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_outlined,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Your saved bookmarks and notes could not be opened. Changes '
+              'made now will not be saved.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onErrorContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  void _copyVerse(BuildContext context, VerseRef ref) {
+    final bible = controller.text;
+    if (bible == null) return;
+    final text = verseTextAt(bible, ref.book, ref.chapter, ref.verse);
+    if (text.isEmpty) return;
+    final formatted =
+        '$text\n— ${ref.label} (${controller.translation.abbreviation})';
+    unawaited(Clipboard.setData(ClipboardData(text: formatted)));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text('Copied ${ref.label}')));
   }
 
   void _shareVerse(BuildContext context, VerseRef ref) {
@@ -477,6 +526,7 @@ class ReaderPage extends StatelessWidget {
       context,
       ref: ref,
       annotations: annotations,
+      onCopy: () => _copyVerse(context, ref),
       onReadAloud: () => readAloud.start(fromVerse: ref.verse),
       onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
       onShare: () => _shareVerse(context, ref),
@@ -686,6 +736,7 @@ class ReaderPage extends StatelessWidget {
     onPrevious: controller.hasPrevious
         ? () => controller.previous(atEnd: true)
         : null,
+    onSwipePrevious: controller.hasPrevious ? controller.previous : null,
     onNext: controller.hasNext ? controller.next : null,
     child: view,
   );
@@ -900,7 +951,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     var wordIndex = 0;
 
     TextStyle? textStyle(String? verse) => switch (markOf(verse)?.highlight) {
-      final c? => TextStyle(backgroundColor: c.background),
+      final c? => TextStyle(backgroundColor: c.backgroundFor(theme.brightness)),
       null when inFocus(verse) => TextStyle(backgroundColor: focusColor),
       null => null,
     };
@@ -1008,7 +1059,9 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
             ),
           TextSpan(
             text: '$number ',
-            style: numberStyle,
+            style: inFocus(number)
+                ? numberStyle.copyWith(backgroundColor: focusColor)
+                : numberStyle,
             semanticsLabel: 'verse $number ',
           ),
         ],
@@ -1044,6 +1097,18 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
       ),
     };
 
+    final children = [
+      for (final block in blocks) blockWidget(block),
+      ChapterEnd(
+        footer: widget.footer,
+        onPrevious: widget.onPrevious,
+        onNext: widget.onNext,
+      ),
+    ];
+    for (final k in _wordTaps.keys.where((k) => k >= wordIndex).toList()) {
+      _wordTaps.remove(k)?.dispose();
+    }
+
     // A chapter is short enough (Psalm 119 is the longest) to build all at
     // once, which lets the reader scroll straight to any verse.
     return SingleChildScrollView(
@@ -1055,14 +1120,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
         maxWidth: readingWidth,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final block in blocks) blockWidget(block),
-            ChapterEnd(
-              footer: widget.footer,
-              onPrevious: widget.onPrevious,
-              onNext: widget.onNext,
-            ),
-          ],
+          children: children,
         ),
       ),
     );

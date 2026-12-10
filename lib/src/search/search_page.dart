@@ -156,6 +156,18 @@ class _SearchPageState extends State<SearchPage> {
     unawaited(_run());
   }
 
+  void _clear() {
+    _input.clear();
+    _runs++;
+    setState(() {
+      _results = null;
+      _strong = null;
+      _strongResults = null;
+      _strongFailed = false;
+      _busy = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final results = _results;
@@ -172,9 +184,17 @@ class _SearchPageState extends State<SearchPage> {
             border: InputBorder.none,
             counterText: '',
           ),
+          onChanged: (_) => setState(() {}),
           onSubmitted: (_) => unawaited(_run()),
         ),
         actions: [
+          if (_input.text.isNotEmpty)
+            IconButton(
+              key: const ValueKey('search-clear'),
+              tooltip: 'Clear search',
+              icon: const Icon(Icons.close),
+              onPressed: _clear,
+            ),
           IconButton(
             key: const ValueKey('search-go'),
             tooltip: 'Search',
@@ -228,6 +248,7 @@ class _SearchPageState extends State<SearchPage> {
         query: strong,
         results: found,
         bible: widget.bible,
+        scope: _scope,
         onTap: (hit) => _open(VerseRef(hit.book, hit.chapter, hit.openVerse)),
       );
     }
@@ -343,12 +364,14 @@ class _StrongResultList extends StatelessWidget {
     required this.query,
     required this.results,
     required this.bible,
+    required this.scope,
     required this.onTap,
   });
 
   final StrongQuery query;
   final StrongResults results;
   final BibleText bible;
+  final SearchScope scope;
   final void Function(StrongHit hit) onTap;
 
   @override
@@ -363,8 +386,14 @@ class _StrongResultList extends StatelessWidget {
     final language = query.testament == Testament.old
         ? 'Hebrew Old Testament'
         : 'Greek New Testament';
+    final wrongTestament =
+        (query.testament == Testament.old &&
+            scope == SearchScope.newTestament) ||
+        (query.testament == Testament.newTestament &&
+            scope == SearchScope.oldTestament);
     final summary = results.verseTotal == 0
         ? "Strong's ${query.label} is not used here in the $language."
+              '${wrongTestament ? ' Try Whole Bible.' : ''}'
         : "Strong's ${query.label}: used $times in $verses of the $language."
               '${results.isTruncated ? ' Showing the first '
                         '${results.hits.length} verses.' : ''}';
