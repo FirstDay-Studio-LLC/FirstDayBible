@@ -44,9 +44,7 @@ sealed class DeepLink {
   String get _biblePath;
 
   /// Query parameters for this link, or empty if none.
-  Map<String, String> get _queryParameters => {
-    if (church case final c?) 'church': c,
-  };
+  Map<String, String> get _queryParameters => {'church': ?church};
 
   /// Shareable web URL (`https://firstdaysites.com/bible/...`).
   Uri toWebUri() {
@@ -156,7 +154,7 @@ final class PassageDeepLink extends DeepLink {
 
   @override
   Map<String, String> get _queryParameters => {
-    if (translation case final t?) 't': t.abbreviation,
+    't': ?translation?.abbreviation,
     ...super._queryParameters,
   };
 
