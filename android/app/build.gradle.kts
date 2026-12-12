@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -18,10 +21,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.firstdaystudio.bible"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -36,11 +36,42 @@ android {
         manifestPlaceholders["googleDriveRedirectScheme"] = driveRedirectScheme
     }
 
+    signingConfigs {
+        val keyProperties = Properties().apply {
+            val f = rootProject.file("key.properties")
+            if (f.exists()) FileInputStream(f).use { load(it) }
+        }
+        fun releaseKeyValue(property: String, env: String): String? =
+            (keyProperties.getProperty(property) ?: providers.environmentVariable(env).orNull)
+                ?.takeIf { it.isNotBlank() }
+
+        val releaseStoreFile = releaseKeyValue("storeFile", "FIRSTDAY_BIBLE_ANDROID_KEYSTORE_FILE")
+        val releaseStorePassword = releaseKeyValue("storePassword", "FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD")
+        val releaseKeyAlias = releaseKeyValue("keyAlias", "FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS")
+        val releaseKeyPassword = releaseKeyValue("keyPassword", "FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD")
+
+        if (releaseStoreFile != null &&
+            (releaseStorePassword == null || releaseKeyAlias == null || releaseKeyPassword == null)
+        ) {
+            throw GradleException(
+                "Release signing: a keystore is given but its password, key alias or key password is missing.",
+            )
+        }
+
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val hasReleaseSigning = signingConfigs.findByName("release") != null
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
         }
     }
 }
