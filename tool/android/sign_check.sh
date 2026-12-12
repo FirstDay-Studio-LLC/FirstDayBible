@@ -29,9 +29,17 @@ bt=$( (ls -d "$sdk"/build-tools/*/ 2>/dev/null || true) | sort -V | tail -1)
 [ -n "$bt" ] && [ -f "$bt/lib/apksigner.jar" ] || { echo "::error::No apksigner in $sdk/build-tools."; exit 1; }
 jar="$bt/lib/apksigner.jar"
 if command -v cygpath >/dev/null 2>&1; then jar=$(cygpath -w "$jar"); fi
-out=$(java -jar "$jar" verify --print-certs "$apk")
-apk_fps=$(printf '%s\n' "$out" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest:[[:space:]]*//p' | norm)
-[ -n "$apk_fps" ] || { echo "::error::$apk: apksigner listed no signer."; exit 1; }
+if ! out=$(java -jar "$jar" verify --print-certs "$apk" 2>&1); then
+  printf '%s\n' "$out" >&2
+  echo "::error::$apk: apksigner verification failed."
+  exit 1
+fi
+apk_fps=$(printf '%s\n' "$out" | sed -n 's/^Signer.*certificate SHA-256 digest:[[:space:]]*//p' | norm)
+if [ -z "$apk_fps" ]; then
+  printf '%s\n' "$out" >&2
+  echo "::error::$apk: apksigner listed no signer."
+  exit 1
+fi
 
 bad=0
 while read -r fp; do
