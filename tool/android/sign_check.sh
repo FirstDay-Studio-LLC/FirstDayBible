@@ -34,7 +34,7 @@ if ! out=$(java -jar "$jar" verify --print-certs "$apk" 2>&1); then
   echo "::error::$apk: apksigner verification failed."
   exit 1
 fi
-apk_fps=$(printf '%s\n' "$out" | sed -n 's/^Signer.*certificate SHA-256 digest:[[:space:]]*//p' | norm)
+apk_fps=$(printf '%s\n' "$out" | sed -nE 's/^(V[0-9.]+ )?Signer.*certificate SHA-256 digest:[[:space:]]*//p' | norm)
 if [ -z "$apk_fps" ]; then
   printf '%s\n' "$out" >&2
   echo "::error::$apk: apksigner listed no signer."
