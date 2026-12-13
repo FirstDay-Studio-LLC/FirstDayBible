@@ -116,7 +116,9 @@ class SwordLicencePolicy {
       .toLowerCase()
       .replaceAll(RegExp(r'[;.,]+$'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+      .trim()
+      // "Creative Commons: BY-SA 4.0" reads as "cc by-sa 4.0".
+      .replaceFirst(RegExp(r'^creative commons:?\s*'), 'cc ');
 }
 
 /// Parsed metadata from a SWORD `mods.d/<module>.conf` descriptor.
@@ -217,6 +219,17 @@ class SwordConf {
     return p;
   }
 
+  /// True when module-relative path [rel] is one of this module's data
+  /// files: under the `DataPath` folder for Bibles and commentaries, or named
+  /// from the `DataPath` stem for dictionaries (`.../dict` holds `dict.idx`,
+  /// `dict.dat` and so on).
+  bool ownsDataPath(String rel) {
+    final prefix = normalizedDataPrefix;
+    if (prefix.isEmpty) return false;
+    if (rel == prefix || rel.startsWith('$prefix/')) return true;
+    return type == SwordModuleType.dictionary && rel.startsWith('$prefix.');
+  }
+
   /// Full licence notice shown before installing and in the Copyrights page.
   String get noticeText {
     final parts = <String>[
@@ -231,18 +244,17 @@ class SwordConf {
   }
 
   /// Converts this descriptor into a [LibraryDocument] entry for UI lists.
-  LibraryDocument toLibraryDocument({required bool installed}) {
+  LibraryDocument toLibraryDocument({
+    required bool installed,
+    bool recommended = false,
+  }) {
     final docType = switch (type) {
       SwordModuleType.bible => DocumentType.bible,
       SwordModuleType.commentary => DocumentType.commentary,
       SwordModuleType.dictionary => DocumentType.dictionary,
       SwordModuleType.unsupported => DocumentType.addOn,
     };
-    final lang = switch (languageCode) {
-      'grc' => DocumentLanguage.greek,
-      'hbo' || 'he' => DocumentLanguage.hebrew,
-      _ => DocumentLanguage.english,
-    };
+    final lang = DocumentLanguage.fromCode(languageCode);
     final decision = licenceDecision;
     return LibraryDocument(
       id: id,
@@ -255,6 +267,7 @@ class SwordConf {
       copyright: noticeText,
       source: sourceRepo.isEmpty ? 'SWORD module ($driver)' : sourceRepo,
       installed: installed,
+      recommended: recommended,
     );
   }
 

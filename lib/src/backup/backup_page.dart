@@ -1,6 +1,6 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
-import 'dart:typed_data';
+import 'dart:io' show File;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -124,72 +124,60 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _importAndBible() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
-    final Uint8List? bytes;
+    PickedFile? picked;
     try {
-      bytes = await widget.fileIO.openBinaryFile();
-      if (bytes == null) return;
+      picked = await widget.fileIO.openBinaryFileToDisk();
+      if (picked == null) return;
+      final path = picked.path;
+      final kind = await detectAndBibleBackupKindInFileInBackground(path);
+      if (kind == AndBibleBackupKind.modules) {
+        final report = await readAndBibleModulesBackupFileInBackground(path);
+        if (mounted) setState(() => _busy = false);
+        if (!mounted) return;
+        await _importAndBibleModules(
+          report,
+          archivePath: path,
+          messenger: messenger,
+        );
+        return;
+      }
+      if (picked.size > maxBackupFileLength) {
+        throw const FormatException(
+          'AndBible database backups larger than 48 MB cannot be imported.',
+        );
+      }
+      final bytes = await File(path).readAsBytes();
+      final report = readAndBibleBackup(bytes);
+      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      await _confirmAndApplyBackup(
+        report.backup,
+        messenger: messenger,
+        title: 'AndBible backup preview',
+        notices: report.notices,
+      );
     } on FormatException catch (e) {
       _notify(messenger, e.message);
-      return;
     } on Object {
       _notify(messenger, 'AndBible backup file could not be read.');
-      return;
     } finally {
       if (mounted) setState(() => _busy = false);
+      final path = picked?.path;
+      if (path != null) {
+        try {
+          await File(path).delete();
+        } on Object {
+          // The cache folder is cleared by the system too.
+        }
+      }
     }
-
-    final AndBibleBackupKind kind;
-    try {
-      kind = detectAndBibleBackupKind(bytes);
-    } on FormatException catch (e) {
-      _notify(messenger, e.message);
-      return;
-    } on Object {
-      _notify(messenger, 'AndBible backup file could not be read.');
-      return;
-    }
-
-    if (kind == AndBibleBackupKind.modules) {
-      await _importAndBibleModules(bytes, messenger: messenger);
-      return;
-    }
-
-    final AndBibleImportReport report;
-    try {
-      report = readAndBibleBackup(bytes);
-    } on FormatException catch (e) {
-      _notify(messenger, e.message);
-      return;
-    } on Object {
-      _notify(messenger, 'AndBible backup file could not be read.');
-      return;
-    }
-
-    if (!mounted) return;
-    await _confirmAndApplyBackup(
-      report.backup,
-      messenger: messenger,
-      title: 'AndBible backup preview',
-      notices: report.notices,
-    );
   }
 
   Future<void> _importAndBibleModules(
-    Uint8List bytes, {
+    AndBibleModulesReport report, {
+    required String archivePath,
     required ScaffoldMessengerState messenger,
   }) async {
-    final AndBibleModulesReport report;
-    try {
-      report = readAndBibleModulesBackup(bytes);
-    } on FormatException catch (e) {
-      _notify(messenger, e.message);
-      return;
-    } on Object {
-      _notify(messenger, 'AndBible modules backup could not be read.');
-      return;
-    }
-
-    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _AndBibleModulesPreviewDialog(report: report),
@@ -202,11 +190,34 @@ class _BackupPageState extends State<BackupPage> {
       return;
     }
 
+    final needed = report.installable.fold<int>(
+      0,
+      (sum, c) => sum + c.unpackedBytes,
+    );
+    final free = await widget.fileIO.freeSpaceBytes();
+    if (free != null && needed + _freeSpaceMargin > free) {
+      final mb = (needed / (1024 * 1024)).ceil();
+      _notify(
+        messenger,
+        'There is not enough free space. These modules need about $mb MB.',
+      );
+      return;
+    }
+    if (!mounted) return;
+
     setState(() => _busy = true);
     var installed = 0;
     try {
       for (final candidate in report.installable) {
-        await store.installFromFiles(candidate.conf, candidate.files);
+        if (candidate.archiveEntries.isNotEmpty) {
+          await store.installFromArchive(
+            candidate.conf,
+            archivePath,
+            candidate.archiveEntries,
+          );
+        } else {
+          await store.installFromFiles(candidate.conf, candidate.files);
+        }
         installed++;
       }
       _notify(
@@ -216,11 +227,20 @@ class _BackupPageState extends State<BackupPage> {
             : 'Installed $installed SWORD modules.',
       );
     } on Object {
-      _notify(messenger, 'Some SWORD modules could not be installed.');
+      _notify(
+        messenger,
+        installed == 0
+            ? 'The SWORD modules could not be installed.'
+            : 'Installed $installed SWORD modules. Some could not be '
+                  'installed.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// Space left free after installing modules.
+  static const int _freeSpaceMargin = 64 * 1024 * 1024;
 
   Future<void> _confirmAndApplyBackup(
     Backup incoming, {

@@ -24,6 +24,7 @@ import '../plans/fake_plans.dart';
 import '../reader/fake_bible.dart';
 import '../study/fake_interlinear.dart';
 import '../study/fake_lexicon.dart';
+import '../support/real_async.dart';
 
 class _FakeAbmdIO implements BackupFileIO {
   _FakeAbmdIO(this.bytes);
@@ -36,6 +37,16 @@ class _FakeAbmdIO implements BackupFileIO {
   }) async {
     return bytes;
   }
+
+  @override
+  Future<PickedFile?> openBinaryFileToDisk({
+    int maxBytes = maxModuleArchiveBytes,
+  }) async => pickedFileFor(bytes);
+
+  @override
+  Future<int?> freeSpaceBytes() async => freeSpace;
+
+  int? freeSpace;
 
   @override
   Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
@@ -265,18 +276,24 @@ DistributionLicense=Public Domain
       await tester.tap(find.byKey(const ValueKey('backup-tile')));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(
+      await tapAndWaitForRealWork(
+        tester,
         find.byKey(const ValueKey('import-andbible-button')),
+        done: () => find
+            .byKey(const ValueKey('abmd-preview-dialog'))
+            .evaluate()
+            .isNotEmpty,
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('import-andbible-button')));
-      await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('abmd-preview-dialog')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('abmd-install-button')));
-      await tester.pumpAndSettle();
+      await tapAndWaitForRealWork(
+        tester,
+        find.byKey(const ValueKey('abmd-install-button')),
+        done: () => swordStore.isInstalled('ImpBible'),
+      );
 
       expect(swordStore.isInstalled('ImpBible'), isTrue);
+      expect(find.text('Installed 1 SWORD module.'), findsOneWidget);
     });
   });
 }

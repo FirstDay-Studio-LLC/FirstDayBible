@@ -85,5 +85,33 @@ CipherKey=SECRET
         containsAll(['CopyrightMod', 'EncryptedMod']),
       );
     });
+    test('keeps dictionary files named from the DataPath stem', () {
+      final manifest = jsonEncode({
+        'backupType': 'MODULE_BACKUP',
+        'manifestVersion': 1,
+      });
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('AndBibleBackupManifest.json', manifest))
+        ..addFile(
+          ArchiveFile.string(
+            'mods.d/nave.conf',
+            '[Nave]\nDataPath=./modules/lexdict/rawld/nave/nave\n'
+                'ModDrv=RawLD\nDistributionLicense=Public Domain\n',
+          ),
+        )
+        ..addFile(
+          ArchiveFile.bytes('modules/lexdict/rawld/nave/nave.idx', [1, 2]),
+        )
+        ..addFile(
+          ArchiveFile.bytes('modules/lexdict/rawld/nave/nave.dat', [3, 4]),
+        );
+      final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      final candidate = readAndBibleModulesBackup(bytes).installable.single;
+      expect(candidate.files.keys, {
+        'modules/lexdict/rawld/nave/nave.idx',
+        'modules/lexdict/rawld/nave/nave.dat',
+      });
+      expect(candidate.unpackedBytes, 4);
+    });
   });
 }

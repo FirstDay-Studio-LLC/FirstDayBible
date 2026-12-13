@@ -44,6 +44,12 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   bool _loadingCatalog = false;
   String? _catalogError;
   List<SwordCatalogEntry>? _catalog;
+
+  /// True while [_catalog] holds only the FirstDay website's module list.
+  bool _catalogIsList = false;
+
+  late final SwordRepositoryClient _repository =
+      widget.repository ?? SwordRepositoryClient.standard();
   final TextEditingController _query = TextEditingController();
 
   @override
@@ -87,7 +93,10 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
         if (!seenIds.add(entry.conf.id)) continue;
         final isInst = store?.isInstalled(entry.conf.id) ?? false;
         items.add((
-          doc: entry.conf.toLibraryDocument(installed: isInst),
+          doc: entry.conf.toLibraryDocument(
+            installed: isInst,
+            recommended: entry.recommended,
+          ),
           catalogEntry: entry,
           installedConf: null,
         ));
@@ -110,17 +119,35 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     ];
   }
 
-  Future<void> _browseOnline() async {
+  /// Loads the FirstDay module list, or with [everything] (or when the list
+  /// can't be reached) the full CrossWire and eBible.org catalogues too.
+  Future<void> _browseOnline({bool everything = false}) async {
     setState(() {
       _loadingCatalog = true;
       _catalogError = null;
     });
     try {
-      final repo = widget.repository ?? SwordRepositoryClient();
-      final catalog = await repo.fetchCatalog();
+      final repo = _repository;
+      var list = const <SwordCatalogEntry>[];
+      if (repo.hasModuleList) {
+        try {
+          list = await repo.fetchModuleList();
+        } on Object {
+          // Fall back to the repositories below.
+        }
+      }
+      final fromListOnly = list.isNotEmpty && !everything;
+      final catalog = fromListOnly
+          ? list
+          : [
+              ...list,
+              for (final e in await repo.fetchCatalog())
+                if (!list.any((l) => l.conf.id == e.conf.id)) e,
+            ];
       if (!mounted) return;
       setState(() {
         _catalog = catalog;
+        _catalogIsList = fromListOnly;
         if (catalog.isEmpty) {
           _catalogError = 'No open-licensed SWORD modules were listed.';
         }
@@ -176,9 +203,8 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     required VoidCallback onFailure,
   }) async {
     try {
-      final repo = widget.repository ?? SwordRepositoryClient();
-      final files = await repo.downloadModuleFiles(entry);
-      await store.installFromFiles(entry.conf, files);
+      final module = await _repository.downloadModule(entry);
+      await store.installFromFiles(module.conf, module.files);
       if (sheetContext.mounted) Navigator.of(sheetContext).pop();
       messenger.showSnackBar(SnackBar(content: Text('Installed ${doc.id}.')));
     } on Object {
@@ -291,9 +317,9 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
       footerText = 'Everything above comes with the app and works offline.';
     } else {
       footerText =
-          'Browse CrossWire and eBible.org SWORD libraries to download '
-          'additional Bibles, commentaries and dictionaries. Only open '
-          'and public-domain modules are listed.';
+          'Download more Bibles, commentaries and dictionaries from the '
+          'FirstDay list, or from the CrossWire and eBible.org SWORD '
+          'libraries. Only open and public-domain modules are listed.';
     }
     final String browseLabel;
     if (_loadingCatalog) {
@@ -449,6 +475,16 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         icon: const Icon(Icons.cloud_download_outlined),
                         label: Text(browseLabel),
                       ),
+                      if (_catalogIsList && !_loadingCatalog) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          key: const ValueKey('browse-all-sword-button'),
+                          onPressed: () => _browseOnline(everything: true),
+                          child: const Text(
+                            'Show everything from CrossWire and eBible.org',
+                          ),
+                        ),
+                      ],
                       if (_catalogError != null) ...[
                         const SizedBox(height: 8),
                         Text(

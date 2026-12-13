@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../plans/fake_plans.dart';
 import '../reader/fake_bible.dart';
+import '../support/real_async.dart';
 
 class _FakeBackupFileIO implements BackupFileIO {
   String? savedFileName;
@@ -70,6 +71,18 @@ class _FakeBackupFileIO implements BackupFileIO {
     if (openError != null) throw openError!;
     return nextOpenBytes;
   }
+
+  @override
+  Future<PickedFile?> openBinaryFileToDisk({
+    int maxBytes = maxModuleArchiveBytes,
+  }) async {
+    if (openError != null) throw openError!;
+    final bytes = nextOpenBytes;
+    return bytes == null ? null : pickedFileFor(bytes);
+  }
+
+  @override
+  Future<int?> freeSpaceBytes() async => null;
 }
 
 class _FailingAnnotationStore implements AnnotationStore {
@@ -194,8 +207,13 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 Future<void> _tapImport(WidgetTester tester) =>
     _tapVisible(tester, find.byKey(const ValueKey('import-backup-button')));
 
-Future<void> _tapImportAndBible(WidgetTester tester) =>
-    _tapVisible(tester, find.byKey(const ValueKey('import-andbible-button')));
+Future<void> _tapImportAndBible(WidgetTester tester) => tapAndWaitForRealWork(
+  tester,
+  find.byKey(const ValueKey('import-andbible-button')),
+  done: () =>
+      find.byType(Dialog).evaluate().isNotEmpty ||
+      find.byType(SnackBar).evaluate().isNotEmpty,
+);
 
 Uint8List _fixture(String name) =>
     File('test/backup/fixtures/$name').readAsBytesSync();
@@ -422,8 +440,12 @@ void main() {
     expect(find.byKey(const ValueKey('backup-import-notices')), findsOneWidget);
     expect(find.textContaining('y1_mcheyne'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('backup-merge-button')));
-    await tester.pumpAndSettle();
+    // The import started real file work, so the merge finishes in real time.
+    await tapAndWaitForRealWork(
+      tester,
+      find.byKey(const ValueKey('backup-merge-button')),
+      done: () => find.text('Backup merged.').evaluate().isNotEmpty,
+    );
 
     expect(find.text('Backup merged.'), findsOneWidget);
     final saved = readAnnotationsFile(annotations.text!);

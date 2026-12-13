@@ -1,6 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../annotations/label.dart';
@@ -15,6 +16,7 @@ import '../plans/reading_plan.dart';
 import 'backup.dart';
 import 'kjv_ordinals.dart';
 import 'sqlite_reader.dart';
+import 'zip_file_reader.dart';
 import 'zip_reader.dart';
 
 /// Maximum verses expanded into individual marks for one ranged bookmark.
@@ -29,9 +31,35 @@ enum AndBibleBackupKind { database, modules }
 /// Inspects an AndBible ZIP archive's manifest and returns whether it is a
 /// database backup (`.abdb`) or a modules backup (`.abmd`). Throws
 /// [FormatException] if missing or unrecognized.
-AndBibleBackupKind detectAndBibleBackupKind(Uint8List bytes) {
-  final zip = ZipReader(bytes);
-  final manifestBytes = zip.readEntry('AndBibleBackupManifest.json');
+AndBibleBackupKind detectAndBibleBackupKind(Uint8List bytes) =>
+    _kindFromManifest(
+      ZipReader(bytes).readEntry('AndBibleBackupManifest.json'),
+    );
+
+/// Like [detectAndBibleBackupKind] for an archive on disk at [path], reading
+/// only its manifest. Synchronous: run it on a background isolate.
+AndBibleBackupKind detectAndBibleBackupKindInFile(String path) {
+  final ZipFileReader zip;
+  try {
+    zip = ZipFileReader.open(path);
+  } on FormatException {
+    throw const FormatException('Not an AndBible backup file');
+  }
+  try {
+    return _kindFromManifest(
+      zip.readSmall('AndBibleBackupManifest.json', maxBytes: 64 * 1024),
+    );
+  } finally {
+    zip.close();
+  }
+}
+
+/// Runs [detectAndBibleBackupKindInFile] on a background isolate.
+Future<AndBibleBackupKind> detectAndBibleBackupKindInFileInBackground(
+  String path,
+) => Isolate.run(() => detectAndBibleBackupKindInFile(path));
+
+AndBibleBackupKind _kindFromManifest(Uint8List? manifestBytes) {
   if (manifestBytes == null) {
     throw const FormatException('Not an AndBible backup file');
   }

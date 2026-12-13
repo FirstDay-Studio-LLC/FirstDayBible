@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -11,6 +12,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.KeyStore
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
@@ -23,6 +27,7 @@ class MainActivity : FlutterActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var pendingContent: String? = null
     private var pendingMaxBytes: Int = DEFAULT_MAX_BYTES
+    private var pendingCacheMaxBytes: Long = MAX_CACHE_FILE_BYTES
 
     private var pendingAuthResult: MethodChannel.Result? = null
     private var pendingCallbackScheme: String? = null
@@ -48,6 +53,12 @@ class MainActivity : FlutterActivity() {
                     val maxBytes = call.argument<Int>("maxBytes") ?: DEFAULT_MAX_BYTES
                     startOpenFile(maxBytes, REQUEST_OPEN_BINARY_FILE, textOnly = false, result = result)
                 }
+                "openBinaryFileToCache" -> {
+                    val maxBytes = call.argument<Number>("maxBytes")?.toLong() ?: MAX_CACHE_FILE_BYTES
+                    pendingCacheMaxBytes = maxBytes.coerceIn(1L, MAX_CACHE_FILE_BYTES)
+                    startOpenFile(Int.MAX_VALUE, REQUEST_OPEN_FILE_TO_CACHE, textOnly = false, result = result)
+                }
+                "freeSpaceBytes" -> result.success(filesDir.usableSpace)
                 else -> result.notImplemented()
             }
         }
@@ -263,6 +274,7 @@ class MainActivity : FlutterActivity() {
             REQUEST_SAVE_FILE -> handleSaveResult(resultCode, data?.data)
             REQUEST_OPEN_FILE -> handleOpenResult(resultCode, data?.data, asText = true)
             REQUEST_OPEN_BINARY_FILE -> handleOpenResult(resultCode, data?.data, asText = false)
+            REQUEST_OPEN_FILE_TO_CACHE -> handleOpenToCacheResult(resultCode, data?.data)
         }
     }
 
@@ -321,6 +333,90 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// Copies the picked file into cache/imports in 64 KB chunks, so files of
+    /// hundreds of megabytes never sit in memory. Answers {path, size}.
+    private fun handleOpenToCacheResult(resultCode: Int, uri: Uri?) {
+        val result = pendingResult ?: return
+        val maxBytes = pendingCacheMaxBytes
+        pendingResult = null
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        ioExecutor.execute {
+            val dir = File(cacheDir, "imports")
+            var target: File? = null
+            try {
+                dir.mkdirs()
+                // Earlier imports that were interrupted.
+                dir.listFiles()?.forEach { it.delete() }
+                val declared = declaredSize(uri)
+                if (declared != null && declared > maxBytes) {
+                    runOnUiThread { result.error("TOO_LARGE", "File is too large.", null) }
+                    return@execute
+                }
+                if (declared != null && declared + SPACE_MARGIN_BYTES > dir.usableSpace) {
+                    runOnUiThread { result.error("NO_SPACE", "Not enough free space.", null) }
+                    return@execute
+                }
+                val file = File(dir, "import-${System.currentTimeMillis()}.bin")
+                target = file
+                var total = 0L
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(file).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > maxBytes) {
+                                throw TooLargeException()
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.fd.sync()
+                    }
+                } ?: throw IllegalStateException("Could not open selected file.")
+                val size = total
+                val path = file.absolutePath
+                runOnUiThread { result.success(mapOf("path" to path, "size" to size)) }
+            } catch (e: TooLargeException) {
+                target?.delete()
+                runOnUiThread { result.error("TOO_LARGE", "File is too large.", null) }
+            } catch (e: IOException) {
+                target?.delete()
+                val noSpace = dir.usableSpace < SPACE_MARGIN_BYTES
+                runOnUiThread {
+                    if (noSpace) {
+                        result.error("NO_SPACE", "Not enough free space.", null)
+                    } else {
+                        result.error("IO_ERROR", "Could not read the file.", e.message)
+                    }
+                }
+            } catch (e: Exception) {
+                target?.delete()
+                runOnUiThread { result.error("IO_ERROR", "Could not read the file.", e.message) }
+            }
+        }
+    }
+
+    private fun declaredSize(uri: Uri): Long? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (column >= 0 && cursor.moveToFirst() && !cursor.isNull(column)) {
+                    cursor.getLong(column)
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private class TooLargeException : Exception()
+
     private fun readBounded(uri: Uri, maxBytes: Int): ByteArray? {
         contentResolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream()
@@ -354,6 +450,9 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_SAVE_FILE = 4101
         private const val REQUEST_OPEN_FILE = 4102
         private const val REQUEST_OPEN_BINARY_FILE = 4103
+        private const val REQUEST_OPEN_FILE_TO_CACHE = 4104
         private const val DEFAULT_MAX_BYTES = 48 * 1024 * 1024
+        private const val MAX_CACHE_FILE_BYTES = 512L * 1024 * 1024
+        private const val SPACE_MARGIN_BYTES = 64L * 1024 * 1024
     }
 }

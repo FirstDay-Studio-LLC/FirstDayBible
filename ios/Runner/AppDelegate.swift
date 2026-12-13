@@ -12,17 +12,21 @@ import UserNotifications
   private static let keychainService = "app.firstdaystudio.bible.google_drive"
   private static let keychainAccount = "refresh_token"
   private static let defaultMaxBytes = 48 * 1024 * 1024
+  private static let maxCacheFileBytes: Int64 = 512 * 1024 * 1024
+  private static let spaceMarginBytes: Int64 = 64 * 1024 * 1024
 
   private enum PickerMode {
     case save
     case openText
     case openBinary
+    case openToCache
   }
 
   private var pendingFileResult: FlutterResult?
   private var pendingPickerMode: PickerMode = .openText
   private var pendingExportDir: URL?
   private var pendingMaxBytes = AppDelegate.defaultMaxBytes
+  private var pendingCacheMaxBytes = AppDelegate.maxCacheFileBytes
   private var activeAuthSession: ASWebAuthenticationSession?
 
   override func application(
@@ -61,6 +65,13 @@ import UserNotifications
         let args = call.arguments as? [String: Any]
         let maxBytes = args?["maxBytes"] as? Int ?? AppDelegate.defaultMaxBytes
         self.startOpenFile(maxBytes: maxBytes, mode: .openBinary, result: result)
+      case "openBinaryFileToCache":
+        let args = call.arguments as? [String: Any]
+        let requested = (args?["maxBytes"] as? NSNumber)?.int64Value ?? AppDelegate.maxCacheFileBytes
+        self.pendingCacheMaxBytes = min(max(1, requested), AppDelegate.maxCacheFileBytes)
+        self.startOpenFile(maxBytes: Int.max - 1, mode: .openToCache, result: result)
+      case "freeSpaceBytes":
+        result(AppDelegate.freeSpaceBytes().map { NSNumber(value: $0) })
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -239,9 +250,11 @@ import UserNotifications
     let types: [UTType] = mode == .openText
       ? [UTType.json, UTType.plainText, UTType.data]
       : [UTType.zip, UTType.data]
+    // Large archives: let the picker copy the file into the app's own
+    // storage, then move it into the cache folder without reading it.
     let picker = UIDocumentPickerViewController(
       forOpeningContentTypes: types,
-      asCopy: false
+      asCopy: mode == .openToCache
     )
     picker.delegate = self
     picker.allowsMultipleSelection = false
@@ -279,6 +292,25 @@ import UserNotifications
     }
     guard let url = urls.first else {
       result?(nil)
+      return
+    }
+    if mode == .openToCache {
+      let limit = pendingCacheMaxBytes
+      DispatchQueue.global(qos: .userInitiated).async {
+        let outcome = AppDelegate.moveIntoCache(url, maxBytes: limit)
+        DispatchQueue.main.async {
+          switch outcome {
+          case .success(let (path, size)):
+            result?(["path": path, "size": NSNumber(value: size)])
+          case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 413:
+            result?(FlutterError(code: "TOO_LARGE", message: "File is too large.", details: nil))
+          case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 507:
+            result?(FlutterError(code: "NO_SPACE", message: "Not enough free space.", details: nil))
+          case .failure(let error):
+            result?(FlutterError(code: "IO_ERROR", message: "Could not read the file.", details: error.localizedDescription))
+          }
+        }
+      }
       return
     }
     DispatchQueue.global(qos: .userInitiated).async {
@@ -324,6 +356,53 @@ import UserNotifications
           result?(FlutterError(code: "IO_ERROR", message: "Could not read backup file.", details: error.localizedDescription))
         }
       }
+    }
+  }
+
+  /// Free bytes on the volume holding the app's files, or nil if unknown.
+  private static func freeSpaceBytes() -> Int64? {
+    let home = URL(fileURLWithPath: NSHomeDirectory())
+    if let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+       let capacity = values.volumeAvailableCapacityForImportantUsage {
+      return capacity
+    }
+    return nil
+  }
+
+  /// Moves a picked copy (made by the picker with asCopy) into
+  /// Caches/imports, checking its size and the free space. The file is never
+  /// read into memory.
+  private static func moveIntoCache(_ url: URL, maxBytes: Int64) -> Result<(String, Int64), Error> {
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: url) }
+    do {
+      let attributes = try fm.attributesOfItem(atPath: url.path)
+      let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+      if size > maxBytes {
+        return .failure(NSError(domain: "FirstDayBible", code: 413, userInfo: nil))
+      }
+      guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+        return .failure(NSError(domain: "FirstDayBible", code: 500, userInfo: nil))
+      }
+      let dir = caches.appendingPathComponent("imports", isDirectory: true)
+      // Earlier imports that were interrupted.
+      try? fm.removeItem(at: dir)
+      try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+      let target = dir.appendingPathComponent("import-\(UUID().uuidString).bin")
+      do {
+        try fm.moveItem(at: url, to: target)
+      } catch {
+        if let free = freeSpaceBytes(), free < size + spaceMarginBytes {
+          return .failure(NSError(domain: "FirstDayBible", code: 507, userInfo: nil))
+        }
+        try fm.copyItem(at: url, to: target)
+      }
+      return .success((target.path, size))
+    } catch {
+      if let free = freeSpaceBytes(), free < spaceMarginBytes {
+        return .failure(NSError(domain: "FirstDayBible", code: 507, userInfo: nil))
+      }
+      return .failure(error)
     }
   }
 }
