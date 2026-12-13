@@ -117,11 +117,12 @@ class SwordRepositoryClient {
       throw FormatException('Could not download SWORD catalogue: $lastError');
     }
 
-    final list = seen.values.toList()
-      ..sort(
-        (a, b) =>
-            a.conf.title.toLowerCase().compareTo(b.conf.title.toLowerCase()),
-      );
+    final list = seen.values.toList();
+    list.sort((a, b) {
+      final left = a.conf.title.toLowerCase();
+      final right = b.conf.title.toLowerCase();
+      return left.compareTo(right);
+    });
     return list;
   }
 

@@ -61,18 +61,21 @@ class BibleText {
     required String name,
     Map<String, String> meta = const {},
     required Map<String, List<List<ChapterItem>>> chapters,
-  }) => BibleText._(
-    abbreviation,
-    name,
-    Map<String, String>.unmodifiable(meta),
-    {
+  }) {
+    final frozen = <String, List<List<ChapterItem>>>{
       for (final entry in chapters.entries)
         entry.key: List<List<ChapterItem>>.unmodifiable([
           for (final chapter in entry.value)
             List<ChapterItem>.unmodifiable(chapter),
         ]),
-    },
-  );
+    };
+    return BibleText._(
+      abbreviation,
+      name,
+      Map<String, String>.unmodifiable(meta),
+      frozen,
+    );
+  }
 
   /// Short name such as `BSB`.
   final String abbreviation;

@@ -501,8 +501,7 @@ class SwordReader {
       if (block == null || block.length < 4) continue;
       final blockView = ByteData.sublistView(block);
       final entryCount = blockView.getUint32(0, Endian.little);
-      if (entryIndex >= entryCount ||
-          4 + entryCount * 8 > block.length) {
+      if (entryIndex >= entryCount || 4 + entryCount * 8 > block.length) {
         continue;
       }
       final eBase = 4 + entryIndex * 8;
@@ -628,10 +627,9 @@ List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
 int _lastVerseCount(int bookIndex) {
   final book = bibleBooks[bookIndex];
   var v = 1;
-  while (verseRefToKjvOrdinal(
-        VerseRef(book, book.chapterCount, v + 1),
-      ) !=
-      null) {
+  for (;;) {
+    final next = VerseRef(book, book.chapterCount, v + 1);
+    if (verseRefToKjvOrdinal(next) == null) break;
     v++;
   }
   return v;

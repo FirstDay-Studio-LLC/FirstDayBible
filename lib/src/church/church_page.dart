@@ -159,9 +159,10 @@ class _ChurchPageState extends State<ChurchPage> {
             ),
             FilledButton(
               key: const ValueKey('church-plan-save'),
-              onPressed: () =>
-                  Navigator.of(context).pop('${urlMode ? 'URL:' : 'RAW:'}'
-                      '${controller.text}'),
+              onPressed: () {
+                final prefix = urlMode ? 'URL:' : 'RAW:';
+                Navigator.of(context).pop('$prefix${controller.text}');
+              },
               child: const Text('Save'),
             ),
           ],
@@ -309,9 +310,9 @@ class _ChurchPageState extends State<ChurchPage> {
                             key: const ValueKey('church-disconnect-button'),
                             onPressed: _busy
                                 ? null
-                                : () => unawaited(
-                                    widget.churchStore.disconnect(),
-                                  ),
+                                : () {
+                                    unawaited(widget.churchStore.disconnect());
+                                  },
                             child: const Text('Disconnect'),
                           ),
                         ),
@@ -507,10 +508,12 @@ class SermonDetailPage extends StatefulWidget {
 
 class _SermonDetailPageState extends State<SermonDetailPage> {
   late final TextEditingController _note = TextEditingController(
-    text:
-        widget.sermonNotes.noteFor(widget.churchUrl, widget.sermon.id)?.body ??
-        '',
+    text: _initialNoteBody(),
   );
+
+  String _initialNoteBody() =>
+      widget.sermonNotes.noteFor(widget.churchUrl, widget.sermon.id)?.body ??
+      '';
 
   @override
   void dispose() {

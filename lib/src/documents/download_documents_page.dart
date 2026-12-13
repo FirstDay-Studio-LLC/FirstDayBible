@@ -287,6 +287,19 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final shown = _shown;
+    final footerText = widget.swordStore == null
+        ? 'Everything above comes with the app and works offline.'
+        : 'Browse CrossWire and eBible.org SWORD libraries to download '
+              'additional Bibles, commentaries and dictionaries. Only open '
+              'and public-domain modules are listed.';
+    final String browseLabel;
+    if (_loadingCatalog) {
+      browseLabel = 'Loading library...';
+    } else if (_catalog == null) {
+      browseLabel = 'Browse online modules';
+    } else {
+      browseLabel = 'Refresh library';
+    }
     return Scaffold(
       appBar: AppBar(
         title: _searching
@@ -419,13 +432,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            widget.swordStore == null
-                                ? 'Everything above comes with the app and '
-                                  'works offline.'
-                                : 'Browse CrossWire and eBible.org SWORD '
-                                  'libraries to download additional Bibles, '
-                                  'commentaries and dictionaries. Only open '
-                                  'and public-domain modules are listed.',
+                            footerText,
                             style: theme.textTheme.bodyMedium,
                           ),
                         ),
@@ -437,13 +444,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         key: const ValueKey('browse-sword-button'),
                         onPressed: _loadingCatalog ? null : _browseOnline,
                         icon: const Icon(Icons.cloud_download_outlined),
-                        label: Text(
-                          _loadingCatalog
-                              ? 'Loading library...'
-                              : _catalog == null
-                              ? 'Browse online modules'
-                              : 'Refresh library',
-                        ),
+                        label: Text(browseLabel),
                       ),
                       if (_catalogError != null) ...[
                         const SizedBox(height: 8),

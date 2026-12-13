@@ -16,9 +16,9 @@ import '../study/fake_lexicon.dart';
 
 void main() {
   group('My Church flow', () {
-    testWidgets(
-      'connects, saves sermon note, jumps to reader, adds plan',
-      (tester) async {
+    testWidgets('connects, saves sermon note, jumps to reader, adds plan', (
+      tester,
+    ) async {
       final client = ChurchClient(
         httpGet: (uri) async {
           if (uri.path.endsWith('/app/api/v1/home')) {
@@ -128,19 +128,20 @@ void main() {
     testWidgets(
       'deep link with church param offers non-silent connect prompt',
       (tester) async {
-      await tester.pumpWidget(
-        FirstDayBibleApp(
-          store: MemorySettingsStore(),
-          bibleLoader: FakeBibleLoader().call,
-          planLoader: fakePlanLoader,
-          lexiconLoader: fakeLexiconLoader,
-          interlinearLoader: fakeInterlinearLoader,
-          initialLink: 'https://firstdaysites.com/bible/GEN.1.1?church=grace',
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          FirstDayBibleApp(
+            store: MemorySettingsStore(),
+            bibleLoader: FakeBibleLoader().call,
+            planLoader: fakePlanLoader,
+            lexiconLoader: fakeLexiconLoader,
+            interlinearLoader: fakeInterlinearLoader,
+            initialLink: 'https://firstdaysites.com/bible/GEN.1.1?church=grace',
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Connect to church "grace"?'), findsOneWidget);
-    });
+        expect(find.text('Connect to church "grace"?'), findsOneWidget);
+      },
+    );
   });
 }

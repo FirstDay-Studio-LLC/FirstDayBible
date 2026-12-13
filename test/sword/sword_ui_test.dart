@@ -55,15 +55,15 @@ void main() {
     testWidgets(
       'browses, previews licence, installs, and removes SWORD module',
       (tester) async {
-      final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
-      final dat = utf8.encode('Downloaded synthetic text.');
-      final vss = ByteData((gen11 + 1) * 6)
-        ..setUint32(gen11 * 6, 0, Endian.little)
-        ..setUint16(gen11 * 6 + 4, dat.length, Endian.little);
+        final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
+        final dat = utf8.encode('Downloaded synthetic text.');
+        final vss = ByteData((gen11 + 1) * 6)
+          ..setUint32(gen11 * 6, 0, Endian.little)
+          ..setUint16(gen11 * 6 + 4, dat.length, Endian.little);
 
-      final tarArchive = Archive()
-        ..addFile(
-          ArchiveFile.string('mods.d/synremote.conf', '''
+        final tarArchive = Archive()
+          ..addFile(
+            ArchiveFile.string('mods.d/synremote.conf', '''
 [SynRemote]
 DataPath=./modules/texts/rawtext/synremote/
 ModDrv=RawText
@@ -71,73 +71,82 @@ Description=Synthetic Online Bible
 DistributionLicense=CC0
 Copyright=Public domain test fixture
 '''),
+          );
+        final tarGz = Uint8List.fromList(
+          gzip.encode(TarEncoder().encode(tarArchive)),
         );
-      final tarGz = Uint8List.fromList(
-        gzip.encode(TarEncoder().encode(tarArchive)),
-      );
-      final modZip = Archive()
-        ..addFile(ArchiveFile.bytes('modules/texts/rawtext/synremote/ot', dat))
-        ..addFile(
-          ArchiveFile.bytes(
-            'modules/texts/rawtext/synremote/ot.vss',
-            vss.buffer.asUint8List(),
+        final modZip = Archive()
+          ..addFile(
+            ArchiveFile.bytes('modules/texts/rawtext/synremote/ot', dat),
+          )
+          ..addFile(
+            ArchiveFile.bytes(
+              'modules/texts/rawtext/synremote/ot.vss',
+              vss.buffer.asUint8List(),
+            ),
+          );
+        final zipBytes = Uint8List.fromList(ZipEncoder().encode(modZip));
+
+        final repo = SwordRepositoryClient(
+          sources: const [
+            SwordRepositorySource(
+              name: 'Synthetic Repo',
+              baseUrl: 'https://example.org/sword',
+            ),
+          ],
+          httpGet: (uri) async =>
+              uri.path.endsWith('mods.d.tar.gz') ? tarGz : zipBytes,
+        );
+        final store = MemorySwordModuleStore();
+        await store.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DownloadDocumentsPage(swordStore: store, repository: repo),
           ),
         );
-      final zipBytes = Uint8List.fromList(ZipEncoder().encode(modZip));
+        await tester.tap(find.byKey(const ValueKey('browse-sword-button')));
+        await tester.pumpAndSettle();
 
-      final repo = SwordRepositoryClient(
-        sources: const [
-          SwordRepositorySource(
-            name: 'Synthetic Repo',
-            baseUrl: 'https://example.org/sword',
+        expect(
+          find.byKey(const ValueKey('document-SynRemote')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('document-SynRemote')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Licence: CC0 1.0'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('install-sword-SynRemote')));
+        await tester.pumpAndSettle();
+
+        expect(store.isInstalled('SynRemote'), isTrue);
+
+        await tester.pumpWidget(
+          MaterialApp(home: CopyrightsPage(swordStore: store)),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('copyright-SynRemote')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: DownloadDocumentsPage(swordStore: store, repository: repo),
           ),
-        ],
-        httpGet: (uri) async =>
-            uri.path.endsWith('mods.d.tar.gz') ? tarGz : zipBytes,
-      );
-      final store = MemorySwordModuleStore();
-      await store.load();
+        );
+        await tester.tap(find.byKey(const ValueKey('document-SynRemote')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('remove-sword-SynRemote')));
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DownloadDocumentsPage(swordStore: store, repository: repo),
-        ),
-      );
-      await tester.tap(find.byKey(const ValueKey('browse-sword-button')));
-      await tester.pumpAndSettle();
+        expect(store.isInstalled('SynRemote'), isFalse);
+      },
+    );
 
-      expect(find.byKey(const ValueKey('document-SynRemote')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('document-SynRemote')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Licence: CC0 1.0'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('install-sword-SynRemote')));
-      await tester.pumpAndSettle();
-
-      expect(store.isInstalled('SynRemote'), isTrue);
-
-      await tester.pumpWidget(
-        MaterialApp(home: CopyrightsPage(swordStore: store)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('copyright-SynRemote')), findsOneWidget);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DownloadDocumentsPage(swordStore: store, repository: repo),
-        ),
-      );
-      await tester.tap(find.byKey(const ValueKey('document-SynRemote')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('remove-sword-SynRemote')));
-      await tester.pumpAndSettle();
-
-      expect(store.isInstalled('SynRemote'), isFalse);
-    });
-
-    testWidgets(
-      'CommentaryPage shows installed zCom note and steps verse',
-      (tester) async {
+    testWidgets('CommentaryPage shows installed zCom note and steps verse', (
+      tester,
+    ) async {
       final store = MemorySwordModuleStore();
       await store.load();
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
@@ -184,9 +193,9 @@ Copyright=Public domain test fixture
       );
     });
 
-    testWidgets(
-      'BackupPage imports .abmd open module into store',
-      (tester) async {
+    testWidgets('BackupPage imports .abmd open module into store', (
+      tester,
+    ) async {
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
       final dat = utf8.encode('Imported via abmd flow.');
       final vss = ByteData((gen11 + 1) * 6)
