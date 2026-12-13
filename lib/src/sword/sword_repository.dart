@@ -33,9 +33,10 @@ class SwordRepositorySource {
   Uri packageUri(String moduleId) => _join('packages/rawzip/$moduleId.zip');
 
   Uri _join(String suffix) {
-    final trimmed = baseUrl.endsWith('/')
-        ? baseUrl.substring(0, baseUrl.length - 1)
-        : baseUrl;
+    var trimmed = baseUrl;
+    if (trimmed.endsWith('/')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
     final uri = Uri.parse('$trimmed/$suffix');
     if (uri.scheme != 'https' || uri.host.isEmpty) {
       throw FormatException('SWORD repositories must use HTTPS: $baseUrl');
@@ -95,15 +96,11 @@ class SwordRepositoryClient {
         for (final file in tar.entries.entries) {
           if (!file.key.toLowerCase().endsWith('.conf')) continue;
           try {
-            final conf = SwordConf.parseBytes(
-              file.value,
-              sourceRepo: source.name,
-            );
+            final repo = source.name;
+            final conf = SwordConf.parseBytes(file.value, sourceRepo: repo);
             if (!includeRestricted && !conf.licenceDecision.allowed) continue;
-            seen.putIfAbsent(
-              conf.id,
-              () => SwordCatalogEntry(conf: conf, source: source),
-            );
+            final entry = SwordCatalogEntry(conf: conf, source: source);
+            seen.putIfAbsent(conf.id, () => entry);
           } on FormatException {
             // Skip malformed .conf entries without breaking the catalog.
           }
@@ -143,11 +140,10 @@ class SwordRepositoryClient {
     for (final name in zip.names) {
       final clean = name.replaceAll('\\', '/');
       if (clean.toLowerCase().startsWith('mods.d/')) continue;
-      if (prefix.isNotEmpty &&
-          clean != prefix &&
-          !clean.startsWith('$prefix/')) {
-        // Keep files inside `modules/` when package layout differs slightly.
-        if (!clean.toLowerCase().startsWith('modules/')) continue;
+      final underPrefix =
+          prefix.isEmpty || clean == prefix || clean.startsWith('$prefix/');
+      if (!underPrefix && !clean.toLowerCase().startsWith('modules/')) {
+        continue;
       }
       final data = zip.readEntry(name);
       if (data != null && data.isNotEmpty) {
@@ -155,9 +151,8 @@ class SwordRepositoryClient {
       }
     }
     if (files.isEmpty) {
-      throw FormatException(
-        'Downloaded archive for ${entry.conf.id} contained no module files.',
-      );
+      final id = entry.conf.id;
+      throw FormatException('No module files found in archive for $id.');
     }
     return files;
   }
@@ -314,14 +309,17 @@ class MemorySwordModuleStore extends SwordModuleStore {
   }
 
   @override
-  Future<Map<String, Uint8List>> readModuleFiles(String id) async =>
-      _data[id] ?? const {};
+  Future<Map<String, Uint8List>> readModuleFiles(String id) async {
+    return _data[id] ?? const {};
+  }
 
   @override
   Future<void> writeModule(SwordConf conf, Map<String, Uint8List> files) async {
-    _data[conf.id] = {
-      for (final e in files.entries) e.key: Uint8List.fromList(e.value),
-    };
+    final copy = <String, Uint8List>{};
+    for (final e in files.entries) {
+      copy[e.key] = Uint8List.fromList(e.value);
+    }
+    _data[conf.id] = copy;
   }
 
   @override
@@ -342,9 +340,8 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   static Future<SwordModuleStore> openDefault() async {
     try {
       final dir = await getApplicationSupportDirectory();
-      final store = DeviceSwordModuleStore(
-        Directory('${dir.path}/sword_modules'),
-      );
+      final root = Directory('${dir.path}/sword_modules');
+      final store = DeviceSwordModuleStore(root);
       await store.load();
       return store;
     } on Object {
@@ -396,11 +393,9 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     final dir = _moduleDir(conf.id);
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
-    await File('${dir.path}/module.conf').writeAsString(
-      conf.toConfString(),
-      encoding: utf8,
-      flush: true,
-    );
+    final confFile = File('${dir.path}/module.conf');
+    final text = conf.toConfString();
+    await confFile.writeAsString(text, encoding: utf8, flush: true);
     for (final entry in files.entries) {
       final rel = _sanitizeRelativePath(entry.key);
       if (rel == null || rel == 'module.conf') continue;
