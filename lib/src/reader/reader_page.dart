@@ -37,6 +37,8 @@ import '../study/tagged_text.dart'
         biblesWithStrongs,
         loadBundledStrongs;
 import '../study/verse_words_page.dart';
+import '../sword/sword_conf.dart';
+import '../sword/sword_repository.dart';
 import 'bible_picker.dart';
 import 'chapter_layout.dart';
 import 'chapter_pager.dart';
@@ -58,6 +60,8 @@ class ReaderPage extends StatelessWidget {
     required this.readAloud,
     this.onMemorize,
     this.onOriginal,
+    this.onCommentaries,
+    this.swordStore,
     this.interlinearLoader,
     this.crossReferenceLoader,
     this.strongsLoader,
@@ -106,6 +110,12 @@ class ReaderPage extends StatelessWidget {
   /// Opens a chapter in Hebrew (Old Testament) or Greek (New Testament);
   /// null hides the button.
   final void Function(BibleBook book, int chapter)? onOriginal;
+
+  /// Opens installed commentaries for a verse; null hides the choice.
+  final ValueChanged<VerseRef>? onCommentaries;
+
+  /// Optional installed SWORD module store for Bibles in split/picker views.
+  final SwordModuleStore? swordStore;
 
   /// Bookmarks, highlights and notes shown on the text.
   final Annotations annotations;
@@ -156,16 +166,34 @@ class ReaderPage extends StatelessWidget {
   }
 
   Future<void> _pickBible(BuildContext context) async {
-    final choice = await BiblePicker.show(
+    final extras = swordStore?.installedBibles ?? const <SwordConf>[];
+    if (extras.isEmpty) {
+      final choice = await BiblePicker.show(
+        context,
+        current: controller.translation,
+        recent: settings.recentBibles,
+      );
+      if (choice != null) controller.setTranslation(choice);
+      return;
+    }
+    final choice = await BiblePicker.showWithExtras(
       context,
       current: controller.translation,
+      currentSwordId: controller.customTranslation?.id,
       recent: settings.recentBibles,
+      extraBibles: extras,
     );
-    if (choice != null) controller.setTranslation(choice);
+    if (choice == null) return;
+    if (choice.bundled case final b?) {
+      controller.setTranslation(b);
+    } else if (choice.sword case final s?) {
+      controller.setSwordTranslation(s);
+    }
   }
 
   Future<void> _pickCompare(BuildContext context) async {
-    // Values are BundledBible indexes; -1 turns split view off.
+    final extras = swordStore?.installedBibles ?? const <SwordConf>[];
+    // Values are bundled indexes >= 0, -1 for off, or <= -2 for SWORD modules.
     final choice = await showDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -176,21 +204,37 @@ class ReaderPage extends StatelessWidget {
             context,
             -1,
             'One translation',
-            controller.compareWith == null,
+            controller.compareWithId == null,
           ),
           for (final bible in BundledBible.values)
-            if (bible != controller.translation)
+            if (controller.customTranslation != null ||
+                bible != controller.translation)
               _compareOption(
                 context,
                 bible.index,
                 'Compare with ${bible.abbreviation}',
-                controller.compareWith == bible,
+                controller.customCompareWith == null &&
+                    controller.compareWith == bible,
+              ),
+          for (final (idx, conf) in extras.indexed)
+            if (controller.customTranslation?.id != conf.id)
+              _compareOption(
+                context,
+                -2 - idx,
+                'Compare with ${conf.id}',
+                controller.customCompareWith?.id == conf.id,
               ),
         ],
       ),
     );
     if (choice == null) return;
-    controller.setCompareWith(choice < 0 ? null : BundledBible.values[choice]);
+    if (choice == -1) {
+      controller.setCompareWith(null);
+    } else if (choice >= 0) {
+      controller.setCompareWith(BundledBible.values[choice]);
+    } else {
+      controller.setSwordCompareWith(extras[-choice - 2]);
+    }
   }
 
   Widget _compareOption(
@@ -223,10 +267,7 @@ class ReaderPage extends StatelessWidget {
       builder: (context, _) {
         final theme = Theme.of(context);
         final title = '${controller.book.name} ${controller.chapter}';
-        final subtitle = controller.compareWith == null
-            ? controller.translation.name
-            : '${controller.translation.abbreviation} · '
-                  '${controller.compareWith!.abbreviation}';
+        final subtitle = controller.subtitleLabel;
         final oldTestament = controller.book.testament == Testament.old;
         final pane = studyPane;
         final paneShown =
@@ -531,6 +572,9 @@ class ReaderPage extends StatelessWidget {
       onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
       onShare: () => _shareVerse(context, ref),
       onCrossReferences: () => _openCrossReferences(context, ref),
+      onCommentaries: onCommentaries == null
+          ? null
+          : () => onCommentaries!(ref),
       onWords: () => _openWords(context, ref),
       word: word,
       onWord: word == null ? null : () => _openWords(context, ref, word: word),

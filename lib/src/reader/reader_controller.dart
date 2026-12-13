@@ -9,9 +9,13 @@ import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
+import '../sword/sword_conf.dart';
 
 /// Loads the text of a bundled translation.
 typedef BibleLoader = Future<BibleText> Function(BundledBible bible);
+
+/// Loads the text of an installed SWORD Bible module by its [id].
+typedef InstalledBibleLoader = Future<BibleText> Function(String id);
 
 /// Loads a bundled translation, decompressing and parsing it off the main
 /// isolate so the screen doesn't stutter.
@@ -26,36 +30,64 @@ Future<BibleText> loadBundledBibleInBackground(BundledBible bible) async {
 class ReaderController extends ChangeNotifier {
   ReaderController({
     BibleLoader? loader,
+    this._installedLoader,
     this._translation = defaultBible,
+    this._customTranslation,
     BibleBook? book,
     this._chapter = 1,
     BundledBible? compareWith,
+    SwordConf? customCompareWith,
   }) : _loader = loader ?? loadBundledBibleInBackground,
        _book = book ?? bibleBooks.first {
     _chapter = _chapter.clamp(1, _book.chapterCount);
-    _load(_translation);
-    if (compareWith != null && compareWith != _translation) {
+    if (_customTranslation != null) {
+      _loadCustom(_customTranslation!);
+    } else {
+      _load(_translation);
+    }
+    if (customCompareWith != null &&
+        customCompareWith.id != _customTranslation?.id) {
+      _customCompare = customCompareWith;
+      _loadCustom(customCompareWith);
+    } else if (compareWith != null &&
+        (_customTranslation != null || compareWith != _translation)) {
       _compareWith = compareWith;
       _load(compareWith);
     }
   }
 
   final BibleLoader _loader;
+  final InstalledBibleLoader? _installedLoader;
   final Map<BundledBible, BibleText> _loaded = {};
   final Map<BundledBible, Object> _errors = {};
   final Set<BundledBible> _loading = {};
+  final Map<String, BibleText> _loadedCustom = {};
+  final Map<String, Object> _errorsCustom = {};
+  final Set<String> _loadingCustom = {};
   bool _disposed = false;
 
   BundledBible _translation;
+  SwordConf? _customTranslation;
   BibleBook _book;
   int _chapter;
   BundledBible? _compareWith;
+  SwordConf? _customCompare;
   int? _focusStart;
   int? _focusEnd;
   int _focusRequest = 0;
 
-  /// The translation being read.
+  /// The bundled translation fallback when reading a bundled Bible.
   BundledBible get translation => _translation;
+
+  /// Active installed SWORD translation, or null when reading a bundled Bible.
+  SwordConf? get customTranslation => _customTranslation;
+
+  /// Active translation identifier (`KJV` or SWORD module id).
+  String get translationId =>
+      _customTranslation?.id ?? _translation.abbreviation;
+
+  /// Active translation full title shown in the app bar.
+  String get translationName => _customTranslation?.title ?? _translation.name;
 
   /// The book being read.
   BibleBook get book => _book;
@@ -63,30 +95,51 @@ class ReaderController extends ChangeNotifier {
   /// The chapter being read, from 1.
   int get chapter => _chapter;
 
-  /// The text of [translation], or null while it loads or if it failed.
-  BibleText? get text => _loaded[_translation];
+  /// The text of the active translation, or null while loading or on error.
+  BibleText? get text => _customTranslation != null
+      ? _loadedCustom[_customTranslation!.id]
+      : _loaded[_translation];
 
-  /// Why [translation] failed to load, if it did.
-  Object? get error => _errors[_translation];
+  /// Why the active translation failed to load, if it did.
+  Object? get error => _customTranslation != null
+      ? _errorsCustom[_customTranslation!.id]
+      : _errors[_translation];
 
-  /// Whether [translation] is still loading.
-  bool get isLoading => _loading.contains(_translation);
+  /// Whether the active translation is still loading.
+  bool get isLoading => _customTranslation != null
+      ? _loadingCustom.contains(_customTranslation!.id)
+      : _loading.contains(_translation);
 
   /// Items of the current chapter, or an empty list while loading.
   List<ChapterItem> get items => text?.chapter(_book, _chapter) ?? const [];
 
-  /// The second translation shown in split view, or null when split view
-  /// is off.
+  /// The second bundled translation shown in split view, or null.
   BundledBible? get compareWith => _compareWith;
 
-  /// The text of [compareWith], or null while it loads, if it failed or
-  /// when split view is off.
-  BibleText? get compareText =>
-      _compareWith == null ? null : _loaded[_compareWith];
+  /// The second installed SWORD translation shown in split view, or null.
+  SwordConf? get customCompareWith => _customCompare;
 
-  /// Why [compareWith] failed to load, if it did.
-  Object? get compareError =>
-      _compareWith == null ? null : _errors[_compareWith];
+  /// Identifier of the comparison translation in split view, or null if off.
+  String? get compareWithId => _customCompare?.id ?? _compareWith?.abbreviation;
+
+  /// Human-readable subtitle for the reader bar (supports bundled and SWORD).
+  String get subtitleLabel => compareWithId == null
+      ? translationName
+      : '$translationId · $compareWithId';
+
+  /// The text of the comparison translation, or null when split view is off.
+  BibleText? get compareText {
+    if (_customCompare != null) return _loadedCustom[_customCompare!.id];
+    if (_compareWith != null) return _loaded[_compareWith!];
+    return null;
+  }
+
+  /// Why the comparison translation failed to load, if it did.
+  Object? get compareError {
+    if (_customCompare != null) return _errorsCustom[_customCompare!.id];
+    if (_compareWith != null) return _errors[_compareWith!];
+    return null;
+  }
 
   /// Items of the current chapter in [compareWith], or an empty list.
   List<ChapterItem> get compareItems =>
@@ -115,24 +168,58 @@ class ReaderController extends ChangeNotifier {
   bool get hasNext =>
       _book.index < bibleBooks.length - 1 || _chapter < _book.chapterCount;
 
-  /// Switches translation, keeping the book and chapter.
-  /// If [translation] is the one shown beside it in split view, the two
-  /// swap places.
+  /// Switches translation to a bundled Bible, keeping book and chapter.
   void setTranslation(BundledBible translation) {
-    if (translation == _translation) return;
-    if (translation == _compareWith) _compareWith = _translation;
+    if (_customTranslation == null && translation == _translation) return;
+    if (_customCompare == null && translation == _compareWith) {
+      if (_customTranslation != null) {
+        _customCompare = _customTranslation;
+        _compareWith = null;
+      } else {
+        _compareWith = _translation;
+      }
+    }
+    _customTranslation = null;
     _translation = translation;
     _load(translation);
     notifyListeners();
   }
 
-  /// Shows [other] beside the main translation, or turns split view off
-  /// when [other] is null or the main translation.
+  /// Switches translation to an installed SWORD Bible module.
+  void setSwordTranslation(SwordConf conf) {
+    if (_customTranslation?.id == conf.id) return;
+    if (_customCompare?.id == conf.id) {
+      if (_customTranslation != null) {
+        _customCompare = _customTranslation;
+      } else {
+        _customCompare = null;
+        _compareWith = _translation;
+      }
+    }
+    _customTranslation = conf;
+    _loadCustom(conf);
+    notifyListeners();
+  }
+
+  /// Shows [other] beside the main translation, or turns split view off.
   void setCompareWith(BundledBible? other) {
-    final value = other == _translation ? null : other;
-    if (value == _compareWith) return;
+    final sameMain = _customTranslation == null && other == _translation;
+    final value = sameMain ? null : other;
+    if (_customCompare == null && value == _compareWith) return;
+    _customCompare = null;
     _compareWith = value;
     if (value != null) _load(value);
+    notifyListeners();
+  }
+
+  /// Shows an installed SWORD Bible beside the main translation in split view.
+  void setSwordCompareWith(SwordConf? conf) {
+    final sameMain = _customTranslation?.id == conf?.id && conf != null;
+    final value = sameMain ? null : conf;
+    if (_customCompare?.id == value?.id && _compareWith == null) return;
+    _compareWith = null;
+    _customCompare = value;
+    if (value != null) _loadCustom(value);
     notifyListeners();
   }
 
@@ -199,11 +286,20 @@ class ReaderController extends ChangeNotifier {
 
   /// Tries again to load the translations that failed.
   void retry() {
-    final retrying = [_translation, ?_compareWith];
-    for (final bible in retrying) {
-      _errors.remove(bible);
+    if (_customTranslation case final custom?) {
+      _errorsCustom.remove(custom.id);
+      _loadCustom(custom);
+    } else {
+      _errors.remove(_translation);
+      _load(_translation);
     }
-    retrying.forEach(_load);
+    if (_customCompare case final customCmp?) {
+      _errorsCustom.remove(customCmp.id);
+      _loadCustom(customCmp);
+    } else if (_compareWith case final cmp?) {
+      _errors.remove(cmp);
+      _load(cmp);
+    }
     notifyListeners();
   }
 
@@ -228,8 +324,36 @@ class ReaderController extends ChangeNotifier {
     );
   }
 
+  void _loadCustom(SwordConf conf) {
+    final loader = _installedLoader;
+    if (loader == null ||
+        _loadedCustom.containsKey(conf.id) ||
+        _loadingCustom.contains(conf.id) ||
+        _errorsCustom.containsKey(conf.id)) {
+      return;
+    }
+    _loadingCustom.add(conf.id);
+    unawaited(
+      loader(conf.id).then(
+        (text) {
+          _loadedCustom[conf.id] = text;
+          _finishCustom(conf.id);
+        },
+        onError: (Object e) {
+          _errorsCustom[conf.id] = e;
+          _finishCustom(conf.id);
+        },
+      ),
+    );
+  }
+
   void _finish(BundledBible bible) {
     _loading.remove(bible);
+    if (!_disposed) notifyListeners();
+  }
+
+  void _finishCustom(String id) {
+    _loadingCustom.remove(id);
     if (!_disposed) notifyListeners();
   }
 

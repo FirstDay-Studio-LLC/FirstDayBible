@@ -1,9 +1,13 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../plans/plan_progress.dart' show dateCode;
+import '../sword/sword_repository.dart';
 import 'andbible_import.dart';
+import 'andbible_modules_import.dart';
 import 'backup.dart';
 import 'backup_files.dart';
 import 'backup_service.dart';
@@ -18,11 +22,13 @@ class BackupPage extends StatefulWidget {
     required this.service,
     this.fileIO = const DeviceBackupFileIO(),
     this.driveBackup,
+    this.swordStore,
   });
 
   final BackupService service;
   final BackupFileIO fileIO;
   final GoogleDriveBackup? driveBackup;
+  final SwordModuleStore? swordStore;
 
   @override
   State<BackupPage> createState() => _BackupPageState();
@@ -118,11 +124,10 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _importAndBible() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
-    final AndBibleImportReport report;
+    final Uint8List? bytes;
     try {
-      final bytes = await widget.fileIO.openBinaryFile();
+      bytes = await widget.fileIO.openBinaryFile();
       if (bytes == null) return;
-      report = readAndBibleBackup(bytes);
     } on FormatException catch (e) {
       _notify(messenger, e.message);
       return;
@@ -133,6 +138,33 @@ class _BackupPageState extends State<BackupPage> {
       if (mounted) setState(() => _busy = false);
     }
 
+    final AndBibleBackupKind kind;
+    try {
+      kind = detectAndBibleBackupKind(bytes);
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'AndBible backup file could not be read.');
+      return;
+    }
+
+    if (kind == AndBibleBackupKind.modules) {
+      await _importAndBibleModules(bytes, messenger: messenger);
+      return;
+    }
+
+    final AndBibleImportReport report;
+    try {
+      report = readAndBibleBackup(bytes);
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'AndBible backup file could not be read.');
+      return;
+    }
+
     if (!mounted) return;
     await _confirmAndApplyBackup(
       report.backup,
@@ -140,6 +172,54 @@ class _BackupPageState extends State<BackupPage> {
       title: 'AndBible backup preview',
       notices: report.notices,
     );
+  }
+
+  Future<void> _importAndBibleModules(
+    Uint8List bytes, {
+    required ScaffoldMessengerState messenger,
+  }) async {
+    final AndBibleModulesReport report;
+    try {
+      report = readAndBibleModulesBackup(bytes);
+    } on FormatException catch (e) {
+      _notify(messenger, e.message);
+      return;
+    } on Object {
+      _notify(messenger, 'AndBible modules backup could not be read.');
+      return;
+    }
+
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _AndBibleModulesPreviewDialog(report: report),
+    );
+    if (confirmed != true || !mounted || report.installable.isEmpty) return;
+
+    final store = widget.swordStore;
+    if (store == null) {
+      _notify(messenger, 'Module storage is not available.');
+      return;
+    }
+
+    setState(() => _busy = true);
+    var installed = 0;
+    try {
+      for (final candidate in report.installable) {
+        await store.installFromFiles(candidate.conf, candidate.files);
+        installed++;
+      }
+      _notify(
+        messenger,
+        installed == 1
+            ? 'Installed 1 SWORD module.'
+            : 'Installed $installed SWORD modules.',
+      );
+    } on Object {
+      _notify(messenger, 'Some SWORD modules could not be installed.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _confirmAndApplyBackup(
@@ -380,9 +460,8 @@ class _BackupPageState extends State<BackupPage> {
                 const SizedBox(height: 8),
                 Text(
                   'Choose a FirstDay Bible backup file or an AndBible '
-                  'database backup (.abdb) to preview what it holds, then '
-                  'merge it with your current data or replace everything on '
-                  'this device.',
+                  'database (.abdb) or modules (.abmd) backup to preview what '
+                  'it holds before importing.',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
@@ -699,6 +778,80 @@ class _SummaryList extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+      ],
+    );
+  }
+}
+
+class _AndBibleModulesPreviewDialog extends StatelessWidget {
+  const _AndBibleModulesPreviewDialog({required this.report});
+
+  final AndBibleModulesReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      key: const ValueKey('abmd-preview-dialog'),
+      title: const Text('AndBible modules preview'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (report.installable.isEmpty)
+              const Text(
+                'No open-licensed supported modules were found in this backup.',
+              )
+            else ...[
+              Text(
+                'Ready to install (${report.installable.length}):',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              for (final item in report.installable)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '• ${item.conf.id} '
+                    '(${item.conf.licenceDecision.shortLabel})',
+                  ),
+                ),
+            ],
+            if (report.skipped.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Skipped (${report.skipped.length}):',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final skip in report.skipped)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '• ${skip.moduleId}: ${skip.reason}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        if (report.installable.isNotEmpty)
+          FilledButton(
+            key: const ValueKey('abmd-install-button'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Install'),
           ),
       ],
     );

@@ -3,32 +3,81 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/bundled_bibles.dart';
+import '../sword/sword_conf.dart';
+
+/// Selection returned from [BiblePicker.showWithExtras].
+class BiblePickerChoice {
+  const BiblePickerChoice.bundled(BundledBible bible)
+    : bundled = bible,
+      sword = null;
+  const BiblePickerChoice.sword(SwordConf conf) : bundled = null, sword = conf;
+
+  final BundledBible? bundled;
+  final SwordConf? sword;
+}
 
 /// Sheet that slides up over the text to choose a Bible translation, with
 /// a Recent tab (newest first) and an All tab. Pops with the choice, or
 /// null if closed.
 class BiblePicker extends StatelessWidget {
-  const BiblePicker({super.key, required this.current, required this.recent});
+  const BiblePicker({
+    super.key,
+    required this.current,
+    required this.recent,
+    this.currentSwordId,
+    this.extraBibles = const [],
+  });
 
   /// The translation being read, shown selected.
   final BundledBible current;
 
+  /// Active installed SWORD Bible module id, if any.
+  final String? currentSwordId;
+
   /// Translations opened lately, newest first.
   final List<BundledBible> recent;
 
-  /// Opens the picker and returns the choice.
+  /// Installed open-licensed SWORD Bibles shown alongside bundled ones.
+  final List<SwordConf> extraBibles;
+
+  /// Opens the picker for bundled translations and returns the choice.
   static Future<BundledBible?> show(
     BuildContext context, {
     required BundledBible current,
     required List<BundledBible> recent,
-  }) => showModalBottomSheet<BundledBible>(
+  }) async {
+    final choice = await showModalBottomSheet<BiblePickerChoice>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+      ),
+      builder: (_) => BiblePicker(current: current, recent: recent),
+    );
+    return choice?.bundled;
+  }
+
+  /// Opens the picker supporting both bundled translations and [extraBibles].
+  static Future<BiblePickerChoice?> showWithExtras(
+    BuildContext context, {
+    required BundledBible current,
+    String? currentSwordId,
+    required List<BundledBible> recent,
+    List<SwordConf> extraBibles = const [],
+  }) => showModalBottomSheet<BiblePickerChoice>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     constraints: BoxConstraints(
       maxHeight: MediaQuery.sizeOf(context).height * 0.6,
     ),
-    builder: (_) => BiblePicker(current: current, recent: recent),
+    builder: (_) => BiblePicker(
+      current: current,
+      currentSwordId: currentSwordId,
+      recent: recent,
+      extraBibles: extraBibles,
+    ),
   );
 
   @override
@@ -63,8 +112,8 @@ class BiblePicker extends StatelessWidget {
           Flexible(
             child: TabBarView(
               children: [
-                _list(context, recentList),
-                _list(context, BundledBible.values),
+                _list(context, recentList, const []),
+                _list(context, BundledBible.values, extraBibles),
               ],
             ),
           ),
@@ -73,7 +122,11 @@ class BiblePicker extends StatelessWidget {
     );
   }
 
-  Widget _list(BuildContext context, List<BundledBible> bibles) {
+  Widget _list(
+    BuildContext context,
+    List<BundledBible> bibles,
+    List<SwordConf> swords,
+  ) {
     final theme = Theme.of(context);
     return ListView(
       shrinkWrap: true,
@@ -81,14 +134,18 @@ class BiblePicker extends StatelessWidget {
         for (final bible in bibles)
           ListTile(
             key: ValueKey('bible-${bible.abbreviation}'),
-            selected: bible == current,
+            selected: currentSwordId == null && bible == current,
             leading: Icon(
-              bible == current ? Icons.menu_book : Icons.menu_book_outlined,
+              currentSwordId == null && bible == current
+                  ? Icons.menu_book
+                  : Icons.menu_book_outlined,
             ),
             title: Text(
               bible.abbreviation,
               style: TextStyle(
-                fontWeight: bible == current ? FontWeight.bold : null,
+                fontWeight: currentSwordId == null && bible == current
+                    ? FontWeight.bold
+                    : null,
               ),
             ),
             subtitle: Text(bible.name),
@@ -97,7 +154,30 @@ class BiblePicker extends StatelessWidget {
               semanticsLabel: 'English',
               style: theme.textTheme.bodySmall,
             ),
-            onTap: () => Navigator.of(context).pop(bible),
+            onTap: () =>
+                Navigator.of(context).pop(BiblePickerChoice.bundled(bible)),
+          ),
+        for (final conf in swords)
+          ListTile(
+            key: ValueKey('bible-sword-${conf.id}'),
+            selected: currentSwordId == conf.id,
+            leading: Icon(
+              currentSwordId == conf.id
+                  ? Icons.menu_book
+                  : Icons.menu_book_outlined,
+            ),
+            title: Text(
+              conf.id,
+              style: TextStyle(
+                fontWeight: currentSwordId == conf.id ? FontWeight.bold : null,
+              ),
+            ),
+            subtitle: Text(
+              '${conf.title} (${conf.licenceDecision.shortLabel})',
+            ),
+            trailing: Text(conf.languageCode, style: theme.textTheme.bodySmall),
+            onTap: () =>
+                Navigator.of(context).pop(BiblePickerChoice.sword(conf)),
           ),
       ],
     );

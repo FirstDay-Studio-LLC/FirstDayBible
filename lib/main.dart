@@ -10,6 +10,7 @@ import 'src/annotations/annotations.dart';
 import 'src/app.dart';
 import 'src/reminder/device_reminder_scheduler.dart';
 import 'src/settings/settings_store.dart';
+import 'src/sword/sword_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,8 @@ Future<void> main() async {
       store: store,
       annotationStore: await _annotationStore(),
       reminderScheduler: DeviceReminderScheduler(),
+      swordStore: await DeviceSwordModuleStore.openDefault(),
+      swordRepository: SwordRepositoryClient(),
     ),
   );
 }

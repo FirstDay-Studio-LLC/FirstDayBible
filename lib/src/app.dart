@@ -11,6 +11,7 @@ import 'backup/backup_service.dart';
 import 'backup/google_drive_backup.dart';
 import 'backup/google_drive_client.dart';
 import 'backup/google_drive_config.dart';
+import 'church/church_client.dart';
 import 'home_page.dart';
 import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
@@ -26,6 +27,7 @@ import 'study/dictionary.dart' show DictionaryLoader;
 import 'study/interlinear.dart';
 import 'study/lexicon.dart';
 import 'study/tagged_text.dart' show TaggedTextLoader;
+import 'sword/sword_repository.dart';
 import 'theme.dart';
 
 /// The app's name as shown to people.
@@ -50,7 +52,19 @@ class FirstDayBibleApp extends StatefulWidget {
     this.initialLink,
     this.backupFileIO,
     this.googleDriveClient,
+    this.swordStore,
+    this.swordRepository,
+    this.churchClient,
   });
+
+  /// Installed SWORD modules store; null uses an empty in-memory store.
+  final SwordModuleStore? swordStore;
+
+  /// SWORD repository browser/installer client; null uses defaults.
+  final SwordRepositoryClient? swordRepository;
+
+  /// FirstDay Sites church client for sermons and reading plans.
+  final ChurchClient? churchClient;
 
   /// Deep link opened when the app starts; null checks the platform's initial
   /// route. Tests pass a link string directly.
@@ -125,6 +139,8 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     settings: _settings,
     snapshotBuilder: _exportSnapshot,
   );
+  late final SwordModuleStore _swordStore =
+      widget.swordStore ?? MemorySwordModuleStore();
   final DeepLinkController _deepLinks = DeepLinkController();
 
   Backup _exportSnapshot() => BackupService(
@@ -203,6 +219,9 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     deepLinks: _deepLinks,
     backupFileIO: widget.backupFileIO,
     driveBackup: _driveBackup,
+    swordStore: _swordStore,
+    swordRepository: widget.swordRepository,
+    churchClient: widget.churchClient,
     bibleLoader: widget.bibleLoader,
     planLoader: widget.planLoader,
     lexiconLoader: widget.lexiconLoader,

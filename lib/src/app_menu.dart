@@ -16,6 +16,7 @@ class AppMenu extends StatelessWidget {
     required this.onDailyReading,
     required this.onStudyTools,
     required this.onHistory,
+    this.onChurch,
     required this.onBackup,
     required this.onSettings,
     required this.onDownloads,
@@ -36,6 +37,7 @@ class AppMenu extends StatelessWidget {
   final VoidCallback onDailyReading;
   final VoidCallback onStudyTools;
   final VoidCallback onHistory;
+  final VoidCallback? onChurch;
   final VoidCallback onBackup;
   final VoidCallback onSettings;
   final VoidCallback onDownloads;
@@ -137,6 +139,13 @@ class AppMenu extends StatelessWidget {
                       onDownloads,
                     ),
                     item('menu-history', Icons.history, 'History', onHistory),
+                    if (onChurch case final church?)
+                      item(
+                        'menu-church',
+                        Icons.church_outlined,
+                        'My Church',
+                        church,
+                      ),
                     const Divider(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 16, 4),

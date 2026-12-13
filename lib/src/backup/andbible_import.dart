@@ -23,6 +23,38 @@ const int _maxVersesPerBookmark = 50;
 /// Maximum verses expanded for one ranged memorization target.
 const int _maxVersesPerMemoryTarget = 20;
 
+/// Backup kind stored in an AndBible archive manifest.
+enum AndBibleBackupKind { database, modules }
+
+/// Inspects an AndBible ZIP archive's manifest and returns whether it is a
+/// database backup (`.abdb`) or a modules backup (`.abmd`). Throws
+/// [FormatException] if missing or unrecognized.
+AndBibleBackupKind detectAndBibleBackupKind(Uint8List bytes) {
+  final zip = ZipReader(bytes);
+  final manifestBytes = zip.readEntry('AndBibleBackupManifest.json');
+  if (manifestBytes == null) {
+    throw const FormatException('Not an AndBible backup file');
+  }
+  final Object? manifestJson;
+  try {
+    manifestJson = jsonDecode(utf8.decode(manifestBytes));
+  } on FormatException {
+    throw const FormatException('Not an AndBible backup file');
+  }
+  if (manifestJson is! Map<String, Object?>) {
+    throw const FormatException('Not an AndBible backup file');
+  }
+  final manifestVersion = manifestJson['manifestVersion'];
+  if (manifestVersion != 1) {
+    throw const FormatException('Unsupported AndBible backup format');
+  }
+  return switch (manifestJson['backupType']) {
+    'DB_BACKUP' => AndBibleBackupKind.database,
+    'MODULE_BACKUP' => AndBibleBackupKind.modules,
+    _ => throw const FormatException('Unsupported AndBible backup format'),
+  };
+}
+
 /// Result of reading an AndBible database backup (`.abdb`).
 class AndBibleImportReport {
   AndBibleImportReport({
