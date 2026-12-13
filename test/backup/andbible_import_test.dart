@@ -143,14 +143,14 @@ void main() {
       expect(roundTrip.pads.single.entries, hasLength(3));
     });
 
-    test('refuses .abmd module backups with a clear message', () {
+    test('refuses module backups with a clear message', () {
       expect(
         () => readAndBibleBackup(_fixture('synthetic_andbible.abmd.zip')),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
             'message',
-            allOf(contains('.abmd'), contains('.abdb')),
+            allOf(contains('modules backup'), isNot(contains('AndBible'))),
           ),
         ),
       );

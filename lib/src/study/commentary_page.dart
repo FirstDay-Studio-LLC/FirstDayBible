@@ -117,8 +117,8 @@ class _CommentaryPageState extends State<CommentaryPage> {
                     const SizedBox(height: 8),
                     Text(
                       'Download openly licensed SWORD commentaries in '
-                      'Download Documents or import them from an AndBible '
-                      '.abmd backup.',
+                      'Download Documents or import a modules backup in '
+                      'Backup and restore.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,

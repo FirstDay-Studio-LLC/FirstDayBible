@@ -278,7 +278,7 @@ DistributionLicense=Public Domain
 
       await tapAndWaitForRealWork(
         tester,
-        find.byKey(const ValueKey('import-andbible-button')),
+        find.byKey(const ValueKey('import-backup-button')),
         done: () => find
             .byKey(const ValueKey('abmd-preview-dialog'))
             .evaluate()

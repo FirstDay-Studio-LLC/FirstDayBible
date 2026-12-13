@@ -25,6 +25,15 @@ const int _maxVersesPerBookmark = 50;
 /// Maximum verses expanded for one ranged memorization target.
 const int _maxVersesPerMemoryTarget = 20;
 
+/// Shown when a ZIP file is not a backup archive the app can read. These
+/// messages reach the reader, so they never name another app.
+const String unknownBackupArchiveMessage =
+    'This file is not a backup FirstDay Bible can import.';
+
+/// Shown when a backup archive uses a layout the app does not support.
+const String unsupportedBackupArchiveMessage =
+    'This backup uses a format FirstDay Bible does not support yet.';
+
 /// Backup kind stored in an AndBible archive manifest.
 enum AndBibleBackupKind { database, modules }
 
@@ -43,7 +52,7 @@ AndBibleBackupKind detectAndBibleBackupKindInFile(String path) {
   try {
     zip = ZipFileReader.open(path);
   } on FormatException {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   try {
     return _kindFromManifest(
@@ -61,25 +70,25 @@ Future<AndBibleBackupKind> detectAndBibleBackupKindInFileInBackground(
 
 AndBibleBackupKind _kindFromManifest(Uint8List? manifestBytes) {
   if (manifestBytes == null) {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   final Object? manifestJson;
   try {
     manifestJson = jsonDecode(utf8.decode(manifestBytes));
   } on FormatException {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   if (manifestJson is! Map<String, Object?>) {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   final manifestVersion = manifestJson['manifestVersion'];
   if (manifestVersion != 1) {
-    throw const FormatException('Unsupported AndBible backup format');
+    throw const FormatException(unsupportedBackupArchiveMessage);
   }
   return switch (manifestJson['backupType']) {
     'DB_BACKUP' => AndBibleBackupKind.database,
     'MODULE_BACKUP' => AndBibleBackupKind.modules,
-    _ => throw const FormatException('Unsupported AndBible backup format'),
+    _ => throw const FormatException(unsupportedBackupArchiveMessage),
   };
 }
 
@@ -115,27 +124,27 @@ AndBibleImportReport readAndBibleBackup(Uint8List bytes, {DateTime? now}) {
   final zip = ZipReader(bytes);
   final manifestBytes = zip.readEntry('AndBibleBackupManifest.json');
   if (manifestBytes == null) {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   final Object? manifestJson;
   try {
     manifestJson = jsonDecode(utf8.decode(manifestBytes));
   } on FormatException {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   if (manifestJson is! Map<String, Object?>) {
-    throw const FormatException('Not an AndBible backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   final backupType = manifestJson['backupType'];
   if (backupType == 'MODULE_BACKUP') {
     throw const FormatException(
-      'This is an AndBible modules backup (.abmd). Importing SWORD modules '
-      'comes in a later release; choose a database backup (.abdb) instead.',
+      'This is a modules backup. Import it from Backup and restore to install '
+      'its modules.',
     );
   }
   final manifestVersion = manifestJson['manifestVersion'];
   if (backupType != 'DB_BACKUP' || manifestVersion != 1) {
-    throw const FormatException('Unsupported AndBible backup format');
+    throw const FormatException(unsupportedBackupArchiveMessage);
   }
   final versionRaw = manifestJson['andBibleVersion'];
   final andBibleVersion = versionRaw is int ? versionRaw : null;
@@ -840,15 +849,13 @@ void _requireColumns(
 ) {
   final cols = db.tableColumns(table);
   if (cols == null) {
-    throw FormatException(
-      'Unsupported AndBible database layout: missing $table',
-    );
+    throw FormatException('Unsupported backup database layout: missing $table');
   }
   final set = cols.toSet();
   for (final col in requiredColumns) {
     if (!set.contains(col)) {
       throw FormatException(
-        'Unsupported AndBible database layout: missing $table.$col',
+        'Unsupported backup database layout: missing $table.$col',
       );
     }
   }

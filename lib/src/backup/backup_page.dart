@@ -11,6 +11,7 @@ import 'andbible_modules_import.dart';
 import 'backup.dart';
 import 'backup_files.dart';
 import 'backup_service.dart';
+import 'import_file_kind.dart';
 
 /// Lets the reader save a backup file, share it, or import one after
 /// previewing its contents and choosing to merge or replace.
@@ -94,29 +95,10 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
+  /// Imports whatever backup the reader picks: a FirstDay Bible backup, a
+  /// notes backup archive or a modules backup archive, told apart by the
+  /// file's contents rather than its name.
   Future<void> _importBackup() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    final Backup incoming;
-    try {
-      final text = await widget.fileIO.openTextFile();
-      if (text == null) return;
-      incoming = readBackup(text);
-    } on FormatException catch (e) {
-      _notify(messenger, e.message);
-      return;
-    } on Object {
-      _notify(messenger, 'Backup file could not be read.');
-      return;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-
-    if (!mounted) return;
-    await _confirmAndApplyBackup(incoming, messenger: messenger);
-  }
-
-  Future<void> _importAndBible() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     PickedFile? picked;
@@ -124,37 +106,44 @@ class _BackupPageState extends State<BackupPage> {
       picked = await widget.fileIO.openBinaryFileToDisk();
       if (picked == null) return;
       final path = picked.path;
-      final kind = await detectAndBibleBackupKindInFileInBackground(path);
-      if (kind == AndBibleBackupKind.modules) {
-        final report = await readAndBibleModulesBackupFileInBackground(path);
-        if (mounted) setState(() => _busy = false);
-        if (!mounted) return;
-        await _importAndBibleModules(
-          report,
-          archivePath: path,
-          messenger: messenger,
-        );
-        return;
+      switch (await detectImportFileKindInFileInBackground(path)) {
+        case ImportFileKind.modulesArchive:
+          final report = await readAndBibleModulesBackupFileInBackground(path);
+          if (mounted) setState(() => _busy = false);
+          if (!mounted) return;
+          await _installModules(
+            report,
+            archivePath: path,
+            messenger: messenger,
+          );
+        case ImportFileKind.notesArchive:
+          // Check the copy on disk, not the size the picker reported.
+          if (await File(path).length() > maxBackupFileLength) {
+            throw const FormatException(
+              'Backups larger than 48 MB cannot be imported.',
+            );
+          }
+          final report = readAndBibleBackup(await File(path).readAsBytes());
+          if (mounted) setState(() => _busy = false);
+          if (!mounted) return;
+          await _confirmAndApplyBackup(
+            report.backup,
+            messenger: messenger,
+            notices: report.notices,
+          );
+        case ImportFileKind.firstDayBackup:
+          if (await File(path).length() > maxBackupFileLength) {
+            throw const FormatException('Backup file is too large');
+          }
+          final incoming = readBackupBytes(await File(path).readAsBytes());
+          if (mounted) setState(() => _busy = false);
+          if (!mounted) return;
+          await _confirmAndApplyBackup(incoming, messenger: messenger);
       }
-      if (picked.size > maxBackupFileLength) {
-        throw const FormatException(
-          'AndBible database backups larger than 48 MB cannot be imported.',
-        );
-      }
-      final bytes = await File(path).readAsBytes();
-      final report = readAndBibleBackup(bytes);
-      if (mounted) setState(() => _busy = false);
-      if (!mounted) return;
-      await _confirmAndApplyBackup(
-        report.backup,
-        messenger: messenger,
-        title: 'AndBible backup preview',
-        notices: report.notices,
-      );
     } on FormatException catch (e) {
       _notify(messenger, e.message);
     } on Object {
-      _notify(messenger, 'AndBible backup file could not be read.');
+      _notify(messenger, 'Backup file could not be read.');
     } finally {
       if (mounted) setState(() => _busy = false);
       final path = picked?.path;
@@ -168,14 +157,14 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  Future<void> _importAndBibleModules(
+  Future<void> _installModules(
     AndBibleModulesReport report, {
     required String archivePath,
     required ScaffoldMessengerState messenger,
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => _AndBibleModulesPreviewDialog(report: report),
+      builder: (_) => _ModulesPreviewDialog(report: report),
     );
     if (confirmed != true || !mounted || report.installable.isEmpty) return;
 
@@ -385,29 +374,20 @@ class _BackupPageState extends State<BackupPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Choose a FirstDay Bible backup file or an AndBible '
-                  'database (.abdb) or modules (.abmd) backup to preview what '
-                  'it holds before importing.',
+                  'Choose a backup file to preview what it holds before '
+                  'importing. Backups of notes or Bible modules made by other '
+                  'Bible apps can be imported here too.',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      key: const ValueKey('import-backup-button'),
-                      onPressed: _busy ? null : _importBackup,
-                      icon: const Icon(Icons.file_open_outlined),
-                      label: const Text('Import backup'),
-                    ),
-                    OutlinedButton.icon(
-                      key: const ValueKey('import-andbible-button'),
-                      onPressed: _busy ? null : _importAndBible,
-                      icon: const Icon(Icons.move_to_inbox_outlined),
-                      label: const Text('Import from AndBible'),
-                    ),
-                  ],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('import-backup-button'),
+                    onPressed: _busy ? null : _importBackup,
+                    icon: const Icon(Icons.file_open_outlined),
+                    label: const Text('Import backup or modules'),
+                  ),
                 ),
               ],
             ),
@@ -578,8 +558,8 @@ class _SummaryList extends StatelessWidget {
   }
 }
 
-class _AndBibleModulesPreviewDialog extends StatelessWidget {
-  const _AndBibleModulesPreviewDialog({required this.report});
+class _ModulesPreviewDialog extends StatelessWidget {
+  const _ModulesPreviewDialog({required this.report});
 
   final AndBibleModulesReport report;
 
@@ -588,7 +568,7 @@ class _AndBibleModulesPreviewDialog extends StatelessWidget {
     final theme = Theme.of(context);
     return AlertDialog(
       key: const ValueKey('abmd-preview-dialog'),
-      title: const Text('AndBible modules preview'),
+      title: const Text('Modules in this backup'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

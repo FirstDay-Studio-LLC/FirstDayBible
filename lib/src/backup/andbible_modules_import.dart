@@ -5,6 +5,8 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../sword/sword_conf.dart';
+import 'andbible_import.dart'
+    show unknownBackupArchiveMessage, unsupportedBackupArchiveMessage;
 import 'zip_file_reader.dart';
 import 'zip_reader.dart';
 
@@ -113,20 +115,20 @@ AndBibleModulesReport _readModules({
 }) {
   final manifestBytes = readSmall('AndBibleBackupManifest.json');
   if (manifestBytes == null) {
-    throw const FormatException('Not an AndBible modules backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   final Object? manifestJson;
   try {
     manifestJson = jsonDecode(utf8.decode(manifestBytes));
   } on FormatException {
-    throw const FormatException('Not an AndBible modules backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   if (manifestJson is! Map<String, Object?>) {
-    throw const FormatException('Not an AndBible modules backup file');
+    throw const FormatException(unknownBackupArchiveMessage);
   }
   if (manifestJson['backupType'] != 'MODULE_BACKUP' ||
       manifestJson['manifestVersion'] != 1) {
-    throw const FormatException('Unsupported AndBible modules backup format');
+    throw const FormatException(unsupportedBackupArchiveMessage);
   }
   final versionRaw = manifestJson['andBibleVersion'];
   final andBibleVersion = versionRaw is int ? versionRaw : null;
@@ -147,7 +149,7 @@ AndBibleModulesReport _readModules({
     try {
       final confBytes = readSmall(name);
       if (confBytes == null) continue;
-      conf = SwordConf.parseBytes(confBytes, sourceRepo: 'AndBible backup');
+      conf = SwordConf.parseBytes(confBytes, sourceRepo: 'Imported backup');
     } on FormatException catch (e) {
       notices.add('Skipped invalid descriptor $normalized: ${e.message}');
       continue;
