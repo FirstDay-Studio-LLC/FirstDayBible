@@ -5,6 +5,13 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- **Clean-room SWORD module engine and repository browser**: Browse open-licensed CrossWire and eBible.org SWORD modules in Download Documents, preview each module's full licence and copyright notice before installing, and read installed public-domain or open-licensed SWORD Bibles, commentaries, and dictionaries offline.
+- **AndBible modules backup (`.abmd`) importer**: Import open-licensed modules from AndBible `.abmd` backups in Backup and restore, with a preview listing installable modules and clear licence/reason explanations for any skipped restricted modules.
+- **FirstDay Sites church connection**: Connect to a FirstDay Sites church under My Church to follow your church's `#FDPLAN1` reading plan in Daily Reading, browse and search church sermons with tappable passages into the reader, and save offline personal sermon notes.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

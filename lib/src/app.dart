@@ -11,6 +11,7 @@ import 'backup/backup_service.dart';
 import 'backup/google_drive_backup.dart';
 import 'backup/google_drive_client.dart';
 import 'backup/google_drive_config.dart';
+import 'church/church_client.dart';
 import 'home_page.dart';
 import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
@@ -53,6 +54,7 @@ class FirstDayBibleApp extends StatefulWidget {
     this.googleDriveClient,
     this.swordStore,
     this.swordRepository,
+    this.churchClient,
   });
 
   /// Installed SWORD modules store; null uses an empty in-memory store.
@@ -60,6 +62,9 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// SWORD repository browser/installer client; null uses defaults.
   final SwordRepositoryClient? swordRepository;
+
+  /// FirstDay Sites church client for sermons and reading plans.
+  final ChurchClient? churchClient;
 
   /// Deep link opened when the app starts; null checks the platform's initial
   /// route. Tests pass a link string directly.
@@ -216,6 +221,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     driveBackup: _driveBackup,
     swordStore: _swordStore,
     swordRepository: widget.swordRepository,
+    churchClient: widget.churchClient,
     bibleLoader: widget.bibleLoader,
     planLoader: widget.planLoader,
     lexiconLoader: widget.lexiconLoader,

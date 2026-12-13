@@ -16,14 +16,20 @@ import 'backup/google_drive_backup.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
+import 'church/church_client.dart';
+import 'church/church_connection.dart';
+import 'church/church_page.dart';
+import 'church/sermon_notes.dart';
 import 'documents/copyrights_page.dart';
 import 'documents/download_documents_page.dart';
 import 'layout.dart';
 import 'links/deep_link.dart';
 import 'memorize/memorize_page.dart';
 import 'memorize/memory_verses.dart';
+import 'plans/bundled_plans.dart';
 import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
+import 'plans/reading_plan.dart';
 import 'reader/bible_picker.dart';
 import 'reader/history_page.dart';
 import 'reader/read_aloud.dart';
@@ -61,6 +67,7 @@ class HomePage extends StatefulWidget {
     this.driveBackup,
     this.swordStore,
     this.swordRepository,
+    this.churchClient,
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
@@ -95,11 +102,15 @@ class HomePage extends StatefulWidget {
   /// Optional automatic Google Drive backup controller.
   final GoogleDriveBackup? driveBackup;
 
-  /// Optional SWORD module store for add-on Bibles, commentaries & dictionaries.
+  /// Optional SWORD module store for add-on Bibles, commentaries, and
+  /// dictionaries.
   final SwordModuleStore? swordStore;
 
   /// Optional SWORD repository client for browsing/downloading open modules.
   final SwordRepositoryClient? swordRepository;
+
+  /// Optional FirstDay Sites church client; null uses defaults.
+  final ChurchClient? churchClient;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -135,6 +146,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final ReaderController _reader = _openReader();
+  late final ChurchStore _churchStore = ChurchStore(widget.store);
+  late final SermonNotesStore _sermonNotes = SermonNotesStore(widget.store);
   final StudyPane _studyPane = StudyPane();
 
   /// Keeps the reader (and where it is scrolled to) when a tablet turns and
@@ -216,10 +229,15 @@ class _HomePageState extends State<HomePage> {
 
   void _openDeepLink(DeepLink link) {
     switch (link) {
-      case PassageDeepLink(:final passage, :final translation):
+      case PassageDeepLink(:final passage, :final translation, :final church):
         if (translation != null) _reader.setTranslation(translation);
         _reader.openPassage(passage);
         Navigator.of(context).popUntil((route) => route.isFirst);
+        if (church != null &&
+            _churchStore.connection?.input.toLowerCase() !=
+                church.toLowerCase()) {
+          _promptConnectChurch(church);
+        }
       case PadDeepLink(:final padId):
         if (!widget.annotations.isLoaded) {
           _waitingForAnnotations = link;
@@ -267,6 +285,23 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _promptConnectChurch(String slug) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Connect to church "$slug"?'),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () =>
+                unawaited(_openChurch(context, initialInput: slug)),
+          ),
+        ),
+      );
+  }
+
   Future<void> _openNoteDialog(VerseRef verse, String initial) async {
     final edited = await showDialog<String>(
       context: context,
@@ -291,6 +326,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _reloadPlace() {
+    _churchStore.reload();
+    _sermonNotes.reload();
     final place = ReadingPlace.load(widget.store);
     if (place == null || place == _savedPlace) return;
     _savedPlace = place;
@@ -389,17 +426,43 @@ class _HomePageState extends State<HomePage> {
     widget.annotations.removeListener(_handleWaitingAnnotationLink);
     _readAloud.dispose();
     _studyPane.dispose();
+    _churchStore.dispose();
+    _sermonNotes.dispose();
     _reader
       ..removeListener(_savePlace)
       ..dispose();
     super.dispose();
   }
 
+  Future<List<ReadingPlan>> _loadAllPlans() async {
+    final bundled = await (widget.planLoader ?? loadBundledPlans)();
+    final churchPlan = _churchStore.readingPlan;
+    if (churchPlan == null) return bundled;
+    return [
+      churchPlan,
+      for (final p in bundled)
+        if (p.id != churchPlan.id) p,
+    ];
+  }
+
+  Future<void> _openChurch(BuildContext context, {String? initialInput}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChurchPage(
+            churchStore: _churchStore,
+            sermonNotes: _sermonNotes,
+            client: widget.churchClient,
+            initialInput: initialInput,
+            onOpenPassage: _reader.openPassage,
+          ),
+        ),
+      );
+
   Future<void> _openToday(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => TodayPage(
         progress: widget.plans,
-        loader: widget.planLoader,
+        loader: _loadAllPlans,
         onOpen: (passage) {
           _reader.openPassage(passage);
           Navigator.of(context).popUntil((route) => route.isFirst);
@@ -558,6 +621,7 @@ class _HomePageState extends State<HomePage> {
       onDailyReading: () => go(_openToday),
       onStudyTools: () => go(_openStudy),
       onHistory: () => go(_openHistory),
+      onChurch: () => go(_openChurch),
       onBackup: () => go(_openBackup),
       onSettings: () => go(_openSettings),
       onDownloads: () => go(_openDownloads),
