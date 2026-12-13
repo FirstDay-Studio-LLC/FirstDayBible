@@ -1,0 +1,291 @@
+# Android release builds for FirstDay Bible on GitHub-hosted Ubuntu runners only:
+# builds signed AAB + APK packages, verifies every signer certificate SHA-256, and optionally
+# attaches to a GitHub release and/or uploads the bundle to Google Play's internal testing track.
+#
+# Pull requests changing the Android release pipeline build with a throwaway PKCS12 keystore
+# in $RUNNER_TEMP (no repository secrets read, nothing uploaded) and run play_upload unit tests.
+# Manual dispatch on main uses repository secrets:
+#   FIRSTDAY_BIBLE_ANDROID_KEYSTORE_BASE64, FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD,
+#   FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS, FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON (optional; skips Play upload with a notice when unset)
+# Optional repository variables (public values):
+#   GOOGLE_DRIVE_CLIENT_ID_ANDROID, ANDROID_UPLOAD_KEY_SHA256
+name: Android release
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - android/app/build.gradle.kts
+      - tool/android/**
+      - .github/workflows/android-release.yml
+      - CHANGELOG.md
+      - pubspec.yaml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (e.g. v1.0.0; attaches signed AAB and APK)'
+        required: false
+        default: ''
+      play:
+        description: 'Send the bundle to Google Play'
+        type: choice
+        options: [internal, none]
+        default: internal
+      status:
+        description: 'Play release status (draft required before first Store launch)'
+        type: choice
+        options: [draft, completed]
+        default: draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+  JAVA_VERSION: '17'
+
+jobs:
+  play-script-test:
+    name: Play upload script tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Play upload unit tests
+        run: |
+          node --version
+          node --test tool/android/play_upload.test.mjs
+
+  build:
+    name: Signed release AAB and APK
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.ver.outputs.sha }}
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Validate release tag format
+        if: env.TAG != ''
+        run: |
+          printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "::error::Tag '$TAG' must match vX.Y.Z (for example v1.0.0)."
+            exit 1
+          }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.tag != '' && 0 || 1 }}
+
+      - name: Check version and changelog
+        id: ver
+        run: |
+          if [ -n "$TAG" ] && git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            git checkout -q "refs/tags/$TAG"
+          fi
+          v=$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' pubspec.yaml | head -1)
+          [ -n "$v" ] || { echo "::error::No semantic version found in pubspec.yaml."; exit 1; }
+          grep -qF "## [$v]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for [$v]."; exit 1; }
+          if [ -n "$TAG" ]; then
+            [ "$TAG" = "v$v" ] || { echo "::error::Tag $TAG does not match pubspec.yaml version $v."; exit 1; }
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Get packages
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build data files that are not committed
+        run: |
+          dart run tool/build_cross_references.dart
+          dart run tool/build_tagged_text.dart
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_B64: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEYSTORE_BASE64 || '' }}
+          KS_PASS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS || '' }}
+          KEY_PASS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD || '' }}
+          PINNED_SHA256: ${{ vars.ANDROID_UPLOAD_KEY_SHA256 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/fdb-signing"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            KS="$RUNNER_TEMP/fdb-signing/throwaway.p12"
+            export KS_PASS="throwaway-pass"
+            export KEY_PASS="throwaway-pass"
+            KEY_ALIAS="throwaway"
+            keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+              -storepass:env KS_PASS -keypass:env KEY_PASS -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 2 \
+              -dname "CN=FirstDay Bible CI, O=FirstDay Studio LLC" >/dev/null 2>&1
+          else
+            missing=""
+            for v in KEYSTORE_B64 KS_PASS KEY_ALIAS KEY_PASS; do
+              [ -n "${!v}" ] || missing="$missing $v"
+            done
+            if [ -n "$missing" ]; then
+              echo "::error::Missing Android signing secret(s): FIRSTDAY_BIBLE_ANDROID_KEYSTORE_BASE64, FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD, FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS, FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD."
+              exit 1
+            fi
+            KS="$RUNNER_TEMP/fdb-signing/upload.p12"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KS"
+          fi
+          fp=$(keytool -list -v -keystore "$KS" -storepass:env KS_PASS -alias "$KEY_ALIAS" \
+            | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d ': \r\t' | tr 'A-F' 'a-f')
+          [[ "$fp" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Could not read certificate SHA-256 from keystore."; exit 1; }
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$PINNED_SHA256" ]; then
+            want=$(printf '%s' "$PINNED_SHA256" | tr -d ': \r\t' | tr 'A-F' 'a-f')
+            [ "$fp" = "$want" ] || { echo "::error::Keystore SHA-256 ($fp) does not match ANDROID_UPLOAD_KEY_SHA256 ($want)."; exit 1; }
+          fi
+          echo "FIRSTDAY_BIBLE_ANDROID_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+          echo "EXPECTED_SHA256=$fp" >> "$GITHUB_ENV"
+
+      - name: Build signed release AAB and APK
+        env:
+          FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD || 'throwaway-pass' }}
+          FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS || 'throwaway' }}
+          FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD || 'throwaway-pass' }}
+          GOOGLE_DRIVE_CLIENT_ID_ANDROID: ${{ github.event_name == 'workflow_dispatch' && vars.GOOGLE_DRIVE_CLIENT_ID_ANDROID || '' }}
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        run: |
+          extra_args=()
+          if [ -n "$GOOGLE_DRIVE_CLIENT_ID_ANDROID" ]; then
+            [[ "$GOOGLE_DRIVE_CLIENT_ID_ANDROID" =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] || {
+              echo "::error::GOOGLE_DRIVE_CLIENT_ID_ANDROID does not look like a Google OAuth client ID."
+              exit 1
+            }
+            drive_scheme="com.googleusercontent.apps.${GOOGLE_DRIVE_CLIENT_ID_ANDROID%.apps.googleusercontent.com}"
+            extra_args+=("--dart-define=GOOGLE_DRIVE_CLIENT_ID_ANDROID=$GOOGLE_DRIVE_CLIENT_ID_ANDROID")
+            extra_args+=("--android-project-arg=googleDriveRedirectScheme=$drive_scheme")
+          fi
+          flutter build appbundle --release --build-number="$GITHUB_RUN_NUMBER" "${extra_args[@]}"
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" "${extra_args[@]}"
+
+      - name: Verify AAB and APK signatures
+        run: |
+          bash tool/android/sign_check.sh \
+            build/app/outputs/bundle/release/app-release.aab \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$EXPECTED_SHA256"
+
+      - name: Stage release artifacts
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/bundle/release/app-release.aab "dist/FirstDayBible-android-$V.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/FirstDayBible-android-$V.apk"
+          (cd dist && sha256sum -b ./*.aab ./*.apk | tee SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: firstday-bible-android-release
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Remove signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/fdb-signing" dist
+
+  publish:
+    name: Publish release and upload to Play internal track
+    needs: [play-script-test, build]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.tag != '' || inputs.play != 'none')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      V: ${{ needs.build.outputs.version }}
+      SHA: ${{ needs.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: firstday-bible-android-release
+          path: dist
+
+      - name: Verify artifact checksums
+        run: (cd dist && sha256sum -c SHA256SUMS.txt)
+
+      - name: Attach binaries to GitHub release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=("dist/FirstDayBible-android-$V.aab" "dist/FirstDayBible-android-$V.apk")
+          awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            for f in "${files[@]}"; do
+              if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$(basename "$f")"; then
+                echo "::error::Release $TAG already has $(basename "$f"). Published files are not replaced; bump pubspec.yaml instead."
+                exit 1
+              fi
+            done
+            gh release upload "$TAG" "${files[@]}"
+          else
+            if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag -a "$TAG" "$SHA" -m "FirstDay Bible $V"
+              git push origin "refs/tags/$TAG"
+            fi
+            gh release create "$TAG" "${files[@]}" --verify-tag \
+              --title "FirstDay Bible $V" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+      - name: Upload bundle to Google Play (internal testing)
+        if: inputs.play != 'none'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE: app.firstdaystudio.bible
+          TRACK: internal
+          STATUS: ${{ inputs.status || 'draft' }}
+          RELEASE_NAME: ${{ needs.build.outputs.version }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set up in this repository; the bundle was built and signed but not sent to Google Play."
+            exit 0
+          fi
+          node --input-type=module -e \
+            'import fs from "node:fs"; import { notesFor } from "./tool/android/play_upload.mjs"; process.stdout.write(notesFor(fs.readFileSync("CHANGELOG.md", "utf8"), process.argv[1]))' \
+            "$V" > "$RUNNER_TEMP/play-notes.txt"
+          AAB="dist/FirstDayBible-android-$V.aab" NOTES_FILE="$RUNNER_TEMP/play-notes.txt" node tool/android/play_upload.mjs
+
+      - name: Clean up
+        if: always()
+        run: rm -rf dist "$RUNNER_TEMP/play-notes.txt" "$RUNNER_TEMP/release-notes.md"

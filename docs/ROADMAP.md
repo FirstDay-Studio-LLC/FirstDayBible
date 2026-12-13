@@ -11,7 +11,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - [x] Study tools: Strong's word lookup (including inline numbers and tapping a word in the reader), interlinear view, cross references, Easton's and Smith's dictionaries
 - [x] Backup and import: single-file backup/restore via native Android/iOS file picker and share sheet, clean-room AndBible `.abdb` importer with preview and unsupported-item report, and optional automatic Google Drive backup (`drive.file` scope with PKCE and Keychain/KeyStore token storage; release builds inject public OAuth client IDs per [docs/GOOGLE_DRIVE_BACKUP.md](GOOGLE_DRIVE_BACKUP.md))
 - [x] Deep links: `https://firstdaysites.com/bible/...` and `firstdaybible://bible/...` for passages (`?t=<translation>`), study pads (`/bible/pad/<id>`), notes (`/bible/note/<BOOK>.<ch>.<v>`), and `&church=<slug>` parameter support (cold and warm start; Android App Links and iOS `firstdaybible://` scheme configured; iOS Universal Links Associated Domains entitlement and `firstdaysites.com/.well-known/` files pending release setup)
-- [ ] Release preparation for 1.0
+- [ ] Release preparation for 1.0 (version `1.0.0+1`, [CHANGELOG.md](../CHANGELOG.md), release signing/upload workflows for iOS TestFlight/screenshots and Android AAB/APK + Play internal track, and optional Google Drive `--dart-define` wiring in place per [docs/RELEASE.md](RELEASE.md); pending signing secrets, Google Cloud OAuth client IDs, and store review/submission)
 
 ## 1.0: reader, daily reading and study tools
 **Reader**
