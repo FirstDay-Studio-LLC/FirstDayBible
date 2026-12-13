@@ -231,7 +231,7 @@ class SwordConf {
     return parts.isEmpty ? title : parts.join('\n\n');
   }
 
-  /// Converts this module descriptor into a [LibraryDocument] entry for UI lists.
+  /// Converts this descriptor into a [LibraryDocument] entry for UI lists.
   LibraryDocument toLibraryDocument({required bool installed}) {
     final docType = switch (type) {
       SwordModuleType.bible => DocumentType.bible,
@@ -282,7 +282,10 @@ class SwordConf {
 
   /// Parses `.conf` text into a [SwordConf].
   static SwordConf parse(String text, {String sourceRepo = ''}) {
-    final lines = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+    final lines = text
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n');
     String? section;
     final fields = <String, String>{};
     String? currentKey;

@@ -4,16 +4,34 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../sword/sword_conf.dart';
+import '../sword/sword_repository.dart';
 import 'copyrights_page.dart';
 import 'library.dart';
 
+typedef _DownloadItem = ({
+  LibraryDocument doc,
+  SwordCatalogEntry? catalogEntry,
+  SwordConf? installedConf,
+});
+
 /// The document library: every Bible, dictionary and add-on the app has,
 /// filtered by language and type and searchable by name. Installed ones
-/// are ticked. Downloading more documents comes with SWORD module support.
+/// are ticked. Public-domain and open-licensed SWORD modules can be browsed
+/// and installed from online repositories.
 class DownloadDocumentsPage extends StatefulWidget {
-  const DownloadDocumentsPage({super.key, this.documents = bundledDocuments});
+  const DownloadDocumentsPage({
+    super.key,
+    this.documents = bundledDocuments,
+    this.swordStore,
+    this.repository,
+    this.initialType,
+  });
 
   final List<LibraryDocument> documents;
+  final SwordModuleStore? swordStore;
+  final SwordRepositoryClient? repository;
+  final DocumentType? initialType;
 
   @override
   State<DownloadDocumentsPage> createState() => _DownloadDocumentsPageState();
@@ -21,29 +39,98 @@ class DownloadDocumentsPage extends StatefulWidget {
 
 class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   DocumentLanguage? _language = DocumentLanguage.english;
-  DocumentType? _type;
+  late DocumentType? _type = widget.initialType;
   bool _searching = false;
+  bool _loadingCatalog = false;
+  String? _catalogError;
+  List<SwordCatalogEntry>? _catalog;
   final TextEditingController _query = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.swordStore?.addListener(_onStoreChanged);
+  }
+
+  @override
   void dispose() {
+    widget.swordStore?.removeListener(_onStoreChanged);
     _query.dispose();
     super.dispose();
   }
 
-  List<LibraryDocument> get _shown {
-    final list = [
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  List<_DownloadItem> get _allEntries {
+    final store = widget.swordStore;
+    final seenIds = <String>{for (final d in widget.documents) d.id};
+    final items = <_DownloadItem>[
       for (final d in widget.documents)
-        if ((_language == null || d.language == _language) &&
-            (_type == null || d.type == _type) &&
-            d.matches(_query.text))
-          d,
+        (doc: d, catalogEntry: null, installedConf: null),
     ];
-    // Recommended first; otherwise keep the library's order.
+
+    if (store != null) {
+      for (final conf in store.installedModules) {
+        if (!seenIds.add(conf.id)) continue;
+        items.add((
+          doc: conf.toLibraryDocument(installed: true),
+          catalogEntry: null,
+          installedConf: conf,
+        ));
+      }
+    }
+
+    if (_catalog case final catalog?) {
+      for (final entry in catalog) {
+        if (!seenIds.add(entry.conf.id)) continue;
+        final isInst = store?.isInstalled(entry.conf.id) ?? false;
+        items.add((
+          doc: entry.conf.toLibraryDocument(installed: isInst),
+          catalogEntry: entry,
+          installedConf: null,
+        ));
+      }
+    }
+    return items;
+  }
+
+  List<_DownloadItem> get _shown {
+    final list = [
+      for (final item in _allEntries)
+        if ((_language == null || item.doc.language == _language) &&
+            (_type == null || item.doc.type == _type) &&
+            item.doc.matches(_query.text))
+          item,
+    ];
     return [
-      ...list.where((d) => d.recommended),
-      ...list.where((d) => !d.recommended),
+      ...list.where((d) => d.doc.recommended),
+      ...list.where((d) => !d.doc.recommended),
     ];
+  }
+
+  Future<void> _browseOnline() async {
+    setState(() {
+      _loadingCatalog = true;
+      _catalogError = null;
+    });
+    try {
+      final repo = widget.repository ?? SwordRepositoryClient();
+      final catalog = await repo.fetchCatalog();
+      if (!mounted) return;
+      setState(() {
+        _catalog = catalog;
+        if (catalog.isEmpty) {
+          _catalogError = 'No open-licensed SWORD modules were listed.';
+        }
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _catalogError = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingCatalog = false);
+    }
   }
 
   Future<void> _pickLanguage() async {
@@ -80,55 +167,119 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     setState(() => _type = choice < 0 ? null : DocumentType.values[choice]);
   }
 
-  void _showDetails(LibraryDocument doc) {
+  void _showDetails(
+    LibraryDocument doc, {
+    SwordCatalogEntry? catalogEntry,
+  }) {
+    final store = widget.swordStore;
+    final messenger = ScaffoldMessenger.of(context);
+    var working = false;
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (context) {
-          final theme = Theme.of(context);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(doc.title, style: theme.textTheme.titleLarge),
-                const SizedBox(height: 4),
-                Text(
-                  '${doc.type.label} · ${doc.language.label} · '
-                  '${doc.publisher}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            final theme = Theme.of(sheetContext);
+            final isInstalled =
+                store?.isInstalled(doc.id) ?? doc.installed;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(doc.title, style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${doc.type.label} · ${doc.language.label} · '
+                    '${doc.publisher}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text('Licence: ${doc.licence}'),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(
-                      doc.installed ? Icons.check_circle : Icons.download,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(doc.installed ? 'Installed' : 'Not installed'),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CopyrightDetailPage(document: doc),
-                        ),
+                  const SizedBox(height: 12),
+                  Text('Licence: ${doc.licence}'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(
+                        isInstalled ? Icons.check_circle : Icons.download,
+                        color: theme.colorScheme.primary,
                       ),
-                      child: const Text('Copyright'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+                      const SizedBox(width: 8),
+                      Text(isInstalled ? 'Installed' : 'Not installed'),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => Navigator.of(sheetContext).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CopyrightDetailPage(document: doc),
+                          ),
+                        ),
+                        child: const Text('Copyright'),
+                      ),
+                      if (store != null && !isInstalled && catalogEntry != null)
+                        FilledButton(
+                          key: ValueKey('install-sword-${doc.id}'),
+                          onPressed: working
+                              ? null
+                              : () async {
+                                  setSheetState(() => working = true);
+                                  try {
+                                    final repo =
+                                        widget.repository ??
+                                        SwordRepositoryClient();
+                                    final files = await repo
+                                        .downloadModuleFiles(catalogEntry);
+                                    await store.installFromFiles(
+                                      catalogEntry.conf,
+                                      files,
+                                    );
+                                    if (sheetContext.mounted) {
+                                      Navigator.of(sheetContext).pop();
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Installed ${doc.id}.'),
+                                      ),
+                                    );
+                                  } on Object {
+                                    setSheetState(() => working = false);
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Could not install ${doc.id}.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                          child: Text(working ? 'Installing...' : 'Install'),
+                        ),
+                      if (store != null &&
+                          isInstalled &&
+                          store.isInstalled(doc.id))
+                        TextButton(
+                          key: ValueKey('remove-sword-${doc.id}'),
+                          onPressed: working
+                              ? null
+                              : () async {
+                                  setSheetState(() => working = true);
+                                  await store.remove(doc.id);
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop();
+                                  }
+                                },
+                          child: const Text('Remove'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -195,14 +346,14 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
               ),
             ),
           ),
-          for (final doc in shown)
+          for (final item in shown)
             ListTile(
-              key: ValueKey('document-${doc.id}'),
+              key: ValueKey('document-${item.doc.id}'),
               leading: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(doc.type.icon),
-                  if (doc.recommended)
+                  Icon(item.doc.type.icon),
+                  if (item.doc.recommended)
                     Positioned(
                       right: -6,
                       bottom: -4,
@@ -216,30 +367,34 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                 ],
               ),
               title: Text(
-                doc.title.startsWith(doc.abbreviation)
-                    ? doc.title
-                    : '${doc.abbreviation} ${doc.title}',
+                item.doc.title.startsWith(item.doc.abbreviation)
+                    ? item.doc.title
+                    : '${item.doc.abbreviation} ${item.doc.title}',
               ),
               subtitle: Text.rich(
                 TextSpan(
                   children: [
-                    if (doc.recommended)
+                    if (item.doc.recommended)
                       const TextSpan(
                         text: 'Recommended! · ',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    TextSpan(text: '${doc.language.label} · ${doc.publisher}'),
+                    TextSpan(
+                      text: '${item.doc.language.label} · '
+                          '${item.doc.publisher}',
+                    ),
                   ],
                 ),
               ),
-              trailing: doc.installed
+              trailing: item.doc.installed
                   ? Icon(
                       Icons.check,
                       semanticLabel: 'installed',
                       color: theme.colorScheme.primary,
                     )
                   : const Icon(Icons.download_outlined),
-              onTap: () => _showDetails(doc),
+              onTap: () =>
+                  _showDetails(item.doc, catalogEntry: item.catalogEntry),
             ),
           if (shown.isEmpty)
             const Padding(
@@ -252,24 +407,55 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
               key: const ValueKey('downloads-coming'),
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.cloud_download_outlined,
-                      color: theme.colorScheme.primary,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.cloud_download_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            widget.swordStore == null
+                                ? 'Everything above comes with the app and '
+                                    'works offline.'
+                                : 'Browse CrossWire and eBible.org SWORD '
+                                    'libraries to download additional Bibles, '
+                                    'commentaries and dictionaries. Only open '
+                                    'and public-domain modules are listed.',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Everything above comes with the app and works '
-                        'offline. Downloading more Bibles, commentaries and '
-                        'dictionaries from online module libraries is coming '
-                        'in version 1.1. Only documents whose licence allows '
-                        'it will be offered.',
-                        style: theme.textTheme.bodyMedium,
+                    if (widget.swordStore != null) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('browse-sword-button'),
+                        onPressed: _loadingCatalog ? null : _browseOnline,
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: Text(
+                          _loadingCatalog
+                              ? 'Loading library...'
+                              : _catalog == null
+                              ? 'Browse online modules'
+                              : 'Refresh library',
+                        ),
                       ),
-                    ),
+                      if (_catalogError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _catalogError!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
               ),

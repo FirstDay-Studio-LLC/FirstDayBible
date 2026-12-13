@@ -2,17 +2,36 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../sword/sword_repository.dart';
 import 'library.dart';
 
 /// Lists every Bible and resource in the app with its copyright and
 /// licence; tapping one shows the full notice.
 class CopyrightsPage extends StatelessWidget {
-  const CopyrightsPage({super.key, this.documents = bundledDocuments});
+  const CopyrightsPage({
+    super.key,
+    this.documents = bundledDocuments,
+    this.swordStore,
+  });
 
   final List<LibraryDocument> documents;
+  final SwordModuleStore? swordStore;
 
   @override
   Widget build(BuildContext context) {
+    final store = swordStore;
+    if (store == null) return _buildContent(context, documents);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => _buildContent(context, [
+        ...documents,
+        for (final mod in store.installedModules)
+          mod.toLibraryDocument(installed: true),
+      ]),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, List<LibraryDocument> items) {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Copyrights')),
@@ -30,7 +49,7 @@ class CopyrightsPage extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          for (final doc in documents) ...[
+          for (final doc in items) ...[
             ListTile(
               key: ValueKey('copyright-${doc.id}'),
               title: Text(

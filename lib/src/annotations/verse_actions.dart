@@ -23,6 +23,7 @@ class VerseActionsSheet extends StatelessWidget {
     this.onMemorize,
     this.onShare,
     this.onCrossReferences,
+    this.onCommentaries,
     this.onWords,
     this.word,
     this.onWord,
@@ -46,6 +47,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the cross references for [ref]; hidden when null.
   final VoidCallback? onCrossReferences;
 
+  /// Opens installed commentaries for [ref]; hidden when null.
+  final VoidCallback? onCommentaries;
+
   /// Opens the verse's words with their Strong's numbers; hidden when null.
   final VoidCallback? onWords;
 
@@ -65,6 +69,7 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onMemorize,
     VoidCallback? onShare,
     VoidCallback? onCrossReferences,
+    VoidCallback? onCommentaries,
     VoidCallback? onWords,
     String? word,
     VoidCallback? onWord,
@@ -80,6 +85,7 @@ class VerseActionsSheet extends StatelessWidget {
       onMemorize: onMemorize,
       onShare: onShare,
       onCrossReferences: onCrossReferences,
+      onCommentaries: onCommentaries,
       onWords: onWords,
       word: word,
       onWord: onWord,
@@ -217,6 +223,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       crossReferences();
+                    },
+                  ),
+                if (onCommentaries case final commentaries?)
+                  ListTile(
+                    key: const ValueKey('verse-commentaries'),
+                    leading: const Icon(Icons.comment_outlined),
+                    title: const Text('Commentaries'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      commentaries();
                     },
                   ),
                 if ((word, onWord) case (final w?, final open?))
@@ -399,6 +415,7 @@ void showVerseActions(
   VoidCallback? onMemorize,
   VoidCallback? onShare,
   VoidCallback? onCrossReferences,
+  VoidCallback? onCommentaries,
   VoidCallback? onWords,
   String? word,
   VoidCallback? onWord,
@@ -412,6 +429,7 @@ void showVerseActions(
     onMemorize: onMemorize,
     onShare: onShare,
     onCrossReferences: onCrossReferences,
+    onCommentaries: onCommentaries,
     onWords: onWords,
     word: word,
     onWord: onWord,

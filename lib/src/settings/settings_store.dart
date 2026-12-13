@@ -121,6 +121,9 @@ const Set<String> settingKeys = {
   SettingKeys.driveBackupEnabled,
   SettingKeys.driveBackupFileId,
   SettingKeys.driveBackupLastTime,
+  SettingKeys.churchConnection,
+  SettingKeys.churchReadingPlan,
+  SettingKeys.sermonNotes,
 };
 
 /// Names of the saved values.
@@ -146,4 +149,7 @@ abstract final class SettingKeys {
   static const String driveBackupEnabled = 'drive_backup_enabled';
   static const String driveBackupFileId = 'drive_backup_file_id';
   static const String driveBackupLastTime = 'drive_backup_last_time';
+  static const String churchConnection = 'church_connection';
+  static const String churchReadingPlan = 'church_reading_plan';
+  static const String sermonNotes = 'sermon_notes';
 }

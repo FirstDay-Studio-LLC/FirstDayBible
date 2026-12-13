@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../sword/sword_repository.dart';
+import 'commentary_page.dart';
 import 'dictionary.dart';
 import 'dictionary_page.dart';
 import 'lexicon.dart';
@@ -22,6 +24,8 @@ class StudyPage extends StatefulWidget {
     this.onFindVerses,
     this.dictionaryLoader,
     this.onOpenPassage,
+    this.swordStore,
+    this.onOpenDownloads,
   });
 
   /// Loads a lexicon; null uses the bundled files.
@@ -35,6 +39,12 @@ class StudyPage extends StatefulWidget {
 
   /// Lists the verses that use a word; null hides the button.
   final FindVerses? onFindVerses;
+
+  /// Optional SWORD module store for installed dictionaries and commentaries.
+  final SwordModuleStore? swordStore;
+
+  /// Opens Download Documents when the reader wants to install commentaries.
+  final VoidCallback? onOpenDownloads;
 
   @override
   State<StudyPage> createState() => _StudyPageState();
@@ -55,7 +65,21 @@ class _StudyPageState extends State<StudyPage> {
         MaterialPageRoute<void>(
           builder: (_) => DictionaryPage(
             loader: widget.dictionaryLoader,
+            swordStore: widget.swordStore,
             onOpenPassage: widget.onOpenPassage,
+          ),
+        ),
+      );
+
+  Future<void> _openCommentaries(
+    BuildContext context,
+    SwordModuleStore store,
+  ) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CommentaryPage(
+            swordStore: store,
+            onOpenDownloads: widget.onOpenDownloads,
           ),
         ),
       );
@@ -138,11 +162,26 @@ class _StudyPageState extends State<StudyPage> {
           ),
           const SizedBox(height: 24),
           Center(
-            child: OutlinedButton.icon(
-              key: const ValueKey('dictionary-button'),
-              icon: const Icon(Icons.menu_book_outlined),
-              label: const Text('Bible dictionary'),
-              onPressed: () => unawaited(_openDictionary(context)),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('dictionary-button'),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('Bible dictionary'),
+                  onPressed: () => unawaited(_openDictionary(context)),
+                ),
+                if (widget.swordStore case final store?)
+                  OutlinedButton.icon(
+                    key: const ValueKey('commentaries-button'),
+                    icon: const Icon(Icons.comment_outlined),
+                    label: const Text('Commentaries'),
+                    onPressed: () =>
+                        unawaited(_openCommentaries(context, store)),
+                  ),
+              ],
             ),
           ),
         ],

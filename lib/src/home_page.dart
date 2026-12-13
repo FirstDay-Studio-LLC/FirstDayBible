@@ -34,6 +34,7 @@ import 'search/search_page.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_page.dart';
 import 'settings/settings_store.dart';
+import 'study/commentary_page.dart';
 import 'study/cross_references.dart' show CrossReferenceLoader;
 import 'study/dictionary.dart' show DictionaryLoader;
 import 'study/interlinear.dart';
@@ -41,6 +42,8 @@ import 'study/interlinear_page.dart';
 import 'study/lexicon.dart';
 import 'study/study_page.dart';
 import 'study/tagged_text.dart' show TaggedTextLoader;
+import 'sword/sword_conf.dart';
+import 'sword/sword_repository.dart';
 
 /// The home screen: the Bible reader, with a side menu that opens every
 /// other part of the app.
@@ -56,6 +59,8 @@ class HomePage extends StatefulWidget {
     this.deepLinks,
     this.backupFileIO,
     this.driveBackup,
+    this.swordStore,
+    this.swordRepository,
     this.bibleLoader,
     this.planLoader,
     this.lexiconLoader,
@@ -89,6 +94,12 @@ class HomePage extends StatefulWidget {
 
   /// Optional automatic Google Drive backup controller.
   final GoogleDriveBackup? driveBackup;
+
+  /// Optional SWORD module store for add-on Bibles, commentaries & dictionaries.
+  final SwordModuleStore? swordStore;
+
+  /// Optional SWORD repository client for browsing/downloading open modules.
+  final SwordRepositoryClient? swordRepository;
 
   /// Where the last place read is saved.
   final SettingsStore store;
@@ -167,6 +178,7 @@ class _HomePageState extends State<HomePage> {
       widget.deepLinks!.take();
       final controller = ReaderController(
         loader: widget.bibleLoader,
+        installedLoader: widget.swordStore?.loadBible,
         translation: initial.translation ?? place?.translation ?? defaultBible,
         book: initial.passage.book,
         chapter: initial.passage.chapter,
@@ -179,6 +191,7 @@ class _HomePageState extends State<HomePage> {
     }
     return ReaderController(
       loader: widget.bibleLoader,
+      installedLoader: widget.swordStore?.loadBible,
       translation: place?.translation ?? defaultBible,
       book: place?.book,
       chapter: place?.chapter ?? 1,
@@ -401,6 +414,8 @@ class _HomePageState extends State<HomePage> {
         loader: widget.lexiconLoader,
         onFindVerses: _findVerses,
         dictionaryLoader: widget.dictionaryLoader,
+        swordStore: widget.swordStore,
+        onOpenDownloads: () => unawaited(_openDownloads(context)),
         onOpenPassage: (context, passage) {
           _reader.openPassage(passage);
           Navigator.of(context).popUntil((route) => route.isFirst);
@@ -408,6 +423,30 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  Future<void> _openDownloads(BuildContext context) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DownloadDocumentsPage(
+            swordStore: widget.swordStore,
+            repository: widget.swordRepository,
+          ),
+        ),
+      );
+
+  Future<void> _openCommentaries(BuildContext context, VerseRef ref) {
+    final store = widget.swordStore;
+    if (store == null) return Future<void>.value();
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CommentaryPage(
+          swordStore: store,
+          initialVerse: ref,
+          onOpenDownloads: () => unawaited(_openDownloads(context)),
+        ),
+      ),
+    );
+  }
 
   Future<void> _openSearch(BuildContext context) async {
     final bible = _reader.text;
@@ -452,6 +491,7 @@ class _HomePageState extends State<HomePage> {
           service: service,
           fileIO: widget.backupFileIO ?? const DeviceBackupFileIO(),
           driveBackup: widget.driveBackup,
+          swordStore: widget.swordStore,
         ),
       ),
     );
@@ -468,12 +508,29 @@ class _HomePageState extends State<HomePage> {
       );
 
   Future<void> _chooseBible(BuildContext context) async {
-    final choice = await BiblePicker.show(
+    final extras = widget.swordStore?.installedBibles ?? const <SwordConf>[];
+    if (extras.isEmpty) {
+      final choice = await BiblePicker.show(
+        context,
+        current: _reader.translation,
+        recent: widget.settings.recentBibles,
+      );
+      if (choice != null) _reader.setTranslation(choice);
+      return;
+    }
+    final choice = await BiblePicker.showWithExtras(
       context,
       current: _reader.translation,
+      currentSwordId: _reader.customTranslation?.id,
       recent: widget.settings.recentBibles,
+      extraBibles: extras,
     );
-    if (choice != null) _reader.setTranslation(choice);
+    if (choice == null) return;
+    if (choice.bundled case final b?) {
+      _reader.setTranslation(b);
+    } else if (choice.sword case final s?) {
+      _reader.setSwordTranslation(s);
+    }
   }
 
   /// The side menu. As a drawer, each choice closes it first; as a panel
@@ -503,17 +560,13 @@ class _HomePageState extends State<HomePage> {
       onHistory: () => go(_openHistory),
       onBackup: () => go(_openBackup),
       onSettings: () => go(_openSettings),
-      onDownloads: () => go(
+      onDownloads: () => go(_openDownloads),
+      onCopyrights: () => go(
         (context) => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => const DownloadDocumentsPage(),
+            builder: (_) => CopyrightsPage(swordStore: widget.swordStore),
           ),
         ),
-      ),
-      onCopyrights: () => go(
-        (context) => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const CopyrightsPage())),
       ),
     );
   }
@@ -535,6 +588,10 @@ class _HomePageState extends State<HomePage> {
       },
       onOriginal: (book, chapter) =>
           unawaited(_openOriginal(context, book, chapter)),
+      onCommentaries: widget.swordStore == null
+          ? null
+          : (ref) => unawaited(_openCommentaries(context, ref)),
+      swordStore: widget.swordStore,
       onStudy: () => unawaited(_openStudy(context)),
       interlinearLoader: widget.interlinearLoader,
       crossReferenceLoader: widget.crossReferenceLoader,

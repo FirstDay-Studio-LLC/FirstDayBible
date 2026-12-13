@@ -1,6 +1,5 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Directory, File, HttpClient;
 import 'dart:typed_data';
@@ -146,7 +145,7 @@ class SwordRepositoryClient {
       if (prefix.isNotEmpty &&
           clean != prefix &&
           !clean.startsWith('$prefix/')) {
-        // Still keep files inside `modules/` when package layout differs slightly.
+        // Keep files inside `modules/` when package layout differs slightly.
         if (!clean.toLowerCase().startsWith('modules/')) continue;
       }
       final data = zip.readEntry(name);

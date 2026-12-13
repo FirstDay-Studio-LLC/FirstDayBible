@@ -77,7 +77,9 @@ class TarReader {
 
       // GNU tar long-name extension ('L').
       if (typeFlag == 0x4C) {
-        pendingLongName = _trimTrailingZeros(utf8.decode(payload, allowMalformed: true));
+        pendingLongName = _trimTrailingZeros(
+          utf8.decode(payload, allowMalformed: true),
+        );
         continue;
       }
 
@@ -112,7 +114,10 @@ class TarReader {
     while (end < limit && bytes[end] != 0) {
       end++;
     }
-    return utf8.decode(Uint8List.sublistView(bytes, start, end), allowMalformed: true);
+    return utf8.decode(
+      Uint8List.sublistView(bytes, start, end),
+      allowMalformed: true,
+    );
   }
 
   static int _parseOctal(Uint8List bytes, int start, int length) {

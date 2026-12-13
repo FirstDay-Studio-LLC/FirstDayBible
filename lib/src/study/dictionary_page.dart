@@ -6,14 +6,24 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/reference.dart';
+import '../sword/sword_repository.dart';
 import 'dictionary.dart';
 
-/// Looks up a topic, person or place in the bundled Bible dictionaries.
+/// Looks up a topic, person or place in the bundled and installed Bible
+/// dictionaries.
 class DictionaryPage extends StatefulWidget {
-  const DictionaryPage({super.key, this.loader, this.onOpenPassage});
+  const DictionaryPage({
+    super.key,
+    this.loader,
+    this.swordStore,
+    this.onOpenPassage,
+  });
 
   /// Loads the dictionaries; null uses the bundled files.
   final DictionaryLoader? loader;
+
+  /// Optional installed SWORD dictionary store.
+  final SwordModuleStore? swordStore;
 
   /// Opens a Bible reference in the reader; null shows references as text.
   final OpenPassage? onOpenPassage;
@@ -26,8 +36,22 @@ class DictionaryPage extends StatefulWidget {
 typedef OpenPassage = void Function(BuildContext context, Passage passage);
 
 class _DictionaryPageState extends State<DictionaryPage> {
-  late final Future<List<BibleDictionary>> _dictionaries =
-      (widget.loader ?? loadBundledDictionaries)();
+  late final Future<List<BibleDictionary>> _dictionaries = _loadAll();
+
+  Future<List<BibleDictionary>> _loadAll() async {
+    final bundled = await (widget.loader ?? loadBundledDictionaries)();
+    final store = widget.swordStore;
+    if (store == null || store.installedDictionaries.isEmpty) return bundled;
+    final extra = <BibleDictionary>[];
+    for (final conf in store.installedDictionaries) {
+      try {
+        extra.add(await store.loadDictionary(conf.id));
+      } on Object {
+        // Skip damaged dictionary module without hiding bundled ones.
+      }
+    }
+    return [...bundled, ...extra];
+  }
   final TextEditingController _query = TextEditingController();
   String _text = '';
 

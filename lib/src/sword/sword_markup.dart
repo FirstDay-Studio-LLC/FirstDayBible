@@ -20,7 +20,10 @@ class SwordMarkup {
     r'</?(?:p|br|lb|l|lg|div|tr|li|blockquote)\b[^>]*\/?>',
     caseSensitive: false,
   );
-  static final RegExp _gbfBreaks = RegExp(r'<CM>|<CL>|<CI>', caseSensitive: false);
+  static final RegExp _gbfBreaks = RegExp(
+    r'<CM>|<CL>|<CI>',
+    caseSensitive: false,
+  );
   static final RegExp _anyTag = RegExp(r'<[^>]+>');
   static final RegExp _entity = RegExp(r'&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);');
 
@@ -63,7 +66,8 @@ class SwordMarkup {
         .replaceAll(_anyTag, '');
     work = decodeEntities(work);
     final lines = <String>[
-      for (final line in work.split('\n')) line.replaceAll(RegExp(r'[ \t]+'), ' ').trim(),
+      for (final line in work.split('\n'))
+        line.replaceAll(RegExp(r'[ \t]+'), ' ').trim(),
     ];
     return lines
         .join('\n')

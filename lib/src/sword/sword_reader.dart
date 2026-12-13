@@ -12,8 +12,8 @@ import '../study/dictionary_format.dart';
 import 'sword_conf.dart';
 import 'sword_markup.dart';
 
-/// Maximum decompressed block size accepted when inflating a SWORD zText/zCom/zLD
-/// block so damaged inputs cannot exhaust memory.
+/// Maximum decompressed block size accepted when inflating a SWORD block so
+/// damaged inputs cannot exhaust memory.
 const int maxSwordBlockBytes = 8 * 1024 * 1024;
 
 /// Maximum dictionary or lexicon entries loaded from one SWORD dictionary.
@@ -54,7 +54,9 @@ class SwordReader {
   /// Reads a SWORD Bible module into [BibleText].
   static BibleText readBible(SwordConf conf, Map<String, Uint8List> files) {
     if (conf.type != SwordModuleType.bible) {
-      throw FormatException('Module ${conf.id} is not a Bible (${conf.driver})');
+      throw FormatException(
+        'Module ${conf.id} is not a Bible (${conf.driver})',
+      );
     }
     final decision = conf.licenceDecision;
     if (!decision.allowed) {
@@ -93,7 +95,9 @@ class SwordReader {
     }
 
     if (chapters.isEmpty) {
-      throw FormatException('Bible module ${conf.id} contained no readable text');
+      throw FormatException(
+        'Bible module ${conf.id} contained no readable text',
+      );
     }
 
     return BibleText.fromChapters(
@@ -168,9 +172,15 @@ class SwordReader {
     final driver = conf.driver.toLowerCase();
     final rawEntries = switch (driver) {
       'rawld' => _readRawLdEntries(files, entryBytes: 6, isUtf8: _isUtf8(conf)),
-      'rawld4' => _readRawLdEntries(files, entryBytes: 8, isUtf8: _isUtf8(conf)),
+      'rawld4' => _readRawLdEntries(
+        files,
+        entryBytes: 8,
+        isUtf8: _isUtf8(conf),
+      ),
       'zld' => _readCompressedLdEntries(files, isUtf8: _isUtf8(conf)),
-      _ => throw FormatException('Unsupported dictionary driver: ${conf.driver}'),
+      _ => throw FormatException(
+        'Unsupported dictionary driver: ${conf.driver}',
+      ),
     };
 
     final entries = <DictionaryEntry>[];
@@ -394,7 +404,10 @@ class SwordReader {
     final idx = _findByExtension(files, '.idx');
     final dat = _findByExtension(files, '.dat');
     if (idx == null || dat == null) return const [];
-    final count = (idx.length ~/ entryBytes).clamp(0, maxSwordDictionaryEntries);
+    final count = (idx.length ~/ entryBytes).clamp(
+      0,
+      maxSwordDictionaryEntries,
+    );
     final view = ByteData.sublistView(idx);
     final results = <({String key, String body})>[];
 
@@ -444,10 +457,16 @@ class SwordReader {
       final compSize = zdxView.getUint32(base + 4, Endian.little);
       if (compSize == 0 || compOffset + compSize > zdt.length) return null;
       try {
-        final raw = Uint8List.sublistView(zdt, compOffset, compOffset + compSize);
+        final raw = Uint8List.sublistView(
+          zdt,
+          compOffset,
+          compOffset + compSize,
+        );
         final decoded = ZLibDecoder().convert(raw);
         if (decoded.length > maxSwordBlockBytes) return null;
-        final buf = decoded is Uint8List ? decoded : Uint8List.fromList(decoded);
+        final buf = decoded is Uint8List
+            ? decoded
+            : Uint8List.fromList(decoded);
         inflatedCache[blockNum] = buf;
         return buf;
       } on Object {
@@ -486,7 +505,10 @@ class SwordReader {
       if (block == null || block.length < 4) continue;
       final blockView = ByteData.sublistView(block);
       final entryCount = blockView.getUint32(0, Endian.little);
-      if (entryIndex >= entryCount || 4 + entryCount * 8 > block.length) continue;
+      if (entryIndex >= entryCount ||
+          4 + entryCount * 8 > block.length) {
+        continue;
+      }
       final eBase = 4 + entryIndex * 8;
       final eStart = blockView.getUint32(eBase, Endian.little);
       final eLen = blockView.getUint32(eBase + 4, Endian.little);
@@ -507,7 +529,9 @@ class SwordReader {
     while (end > 0 && bytes[end - 1] == 0) {
       end--;
     }
-    final slice = end == bytes.length ? bytes : Uint8List.sublistView(bytes, 0, end);
+    final slice = end == bytes.length
+        ? bytes
+        : Uint8List.sublistView(bytes, 0, end);
     if (!isUtf8) return latin1.decode(slice, allowInvalid: true);
     try {
       return utf8.decode(slice);
@@ -614,7 +638,10 @@ List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
 int _lastVerseCount(int bookIndex) {
   final book = bibleBooks[bookIndex];
   var v = 1;
-  while (verseRefToKjvOrdinal(VerseRef(book, book.chapterCount, v + 1)) != null) {
+  while (verseRefToKjvOrdinal(
+        VerseRef(book, book.chapterCount, v + 1),
+      ) !=
+      null) {
     v++;
   }
   return v;

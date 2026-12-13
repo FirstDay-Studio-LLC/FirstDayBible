@@ -59,7 +59,9 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
         ..setUint32(gen11 * 6, 0, Endian.little)
         ..setUint16(gen11 * 6 + 4, dat.length, Endian.little);
       final modZip = Archive()
-        ..addFile(ArchiveFile.bytes('mods.d/openmod.conf', utf8.encode('[OpenMod]')))
+        ..addFile(
+          ArchiveFile.bytes('mods.d/openmod.conf', utf8.encode('[OpenMod]')),
+        )
         ..addFile(ArchiveFile.bytes('modules/texts/rawtext/openmod/ot', dat))
         ..addFile(
           ArchiveFile.bytes(
@@ -99,7 +101,10 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
 
       expect(store.isInstalled('OpenMod'), isTrue);
       final bible = await store.loadBible('OpenMod');
-      expect(bible.verses(bibleBooks[0], 1).single.text, 'Synthetic verse one.');
+      expect(
+        bible.verses(bibleBooks[0], 1).single.text,
+        'Synthetic verse one.',
+      );
 
       await store.remove('OpenMod');
       expect(store.isInstalled('OpenMod'), isFalse);
