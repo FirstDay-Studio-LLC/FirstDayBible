@@ -117,59 +117,12 @@ class _ChurchPageState extends State<ChurchPage> {
   }
 
   Future<void> _importPlanDialog(ChurchConnection? conn) async {
-    final controller = TextEditingController(text: conn?.readingPlanUrl ?? '');
-    var urlMode = true;
     final messenger = ScaffoldMessenger.of(context);
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add church reading plan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Link')),
-                  ButtonSegment(value: false, label: Text('Paste text')),
-                ],
-                selected: {urlMode},
-                onSelectionChanged: (sel) =>
-                    setDialogState(() => urlMode = sel.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('church-plan-input'),
-                controller: controller,
-                maxLines: urlMode ? 1 : 6,
-                decoration: InputDecoration(
-                  labelText: urlMode
-                      ? 'HTTPS reading plan URL'
-                      : 'FirstDay reading plan (#FDPLAN1)',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              key: const ValueKey('church-plan-save'),
-              onPressed: () {
-                final prefix = urlMode ? 'URL:' : 'RAW:';
-                Navigator.of(context).pop('$prefix${controller.text}');
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) =>
+          _ChurchPlanDialog(initialUrl: conn?.readingPlanUrl ?? ''),
     );
-    controller.dispose();
     if (result == null || !mounted) return;
 
     setState(() {
@@ -606,6 +559,81 @@ class _SermonDetailPageState extends State<SermonDetailPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ChurchPlanDialog extends StatefulWidget {
+  const _ChurchPlanDialog({required this.initialUrl});
+
+  final String initialUrl;
+
+  @override
+  State<_ChurchPlanDialog> createState() => _ChurchPlanDialogState();
+}
+
+class _ChurchPlanDialogState extends State<_ChurchPlanDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialUrl,
+  );
+  bool _urlMode = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add church reading plan'),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Link')),
+                  ButtonSegment(value: false, label: Text('Paste text')),
+                ],
+                selected: {_urlMode},
+                onSelectionChanged: (sel) =>
+                    setState(() => _urlMode = sel.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('church-plan-input'),
+                controller: _controller,
+                maxLines: _urlMode ? 1 : 6,
+                decoration: InputDecoration(
+                  labelText: _urlMode
+                      ? 'HTTPS reading plan URL'
+                      : 'FirstDay reading plan (#FDPLAN1)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('church-plan-save'),
+          onPressed: () {
+            final prefix = _urlMode ? 'URL:' : 'RAW:';
+            Navigator.of(context).pop('$prefix${_controller.text}');
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

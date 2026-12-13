@@ -109,7 +109,11 @@ Copyright=Public domain test fixture
 
         await tester.pumpWidget(
           MaterialApp(
-            home: DownloadDocumentsPage(swordStore: store, repository: repo),
+            home: DownloadDocumentsPage(
+              documents: const [],
+              swordStore: store,
+              repository: repo,
+            ),
           ),
         );
         await tester.tap(find.byKey(const ValueKey('browse-sword-button')));
@@ -139,7 +143,11 @@ Copyright=Public domain test fixture
 
         await tester.pumpWidget(
           MaterialApp(
-            home: DownloadDocumentsPage(swordStore: store, repository: repo),
+            home: DownloadDocumentsPage(
+              documents: const [],
+              swordStore: store,
+              repository: repo,
+            ),
           ),
         );
         await tester.tap(find.byKey(const ValueKey('document-SynRemote')));
@@ -255,6 +263,10 @@ DistributionLicense=Public Domain
       await tester.tap(find.byKey(const ValueKey('backup-tile')));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('import-andbible-button')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('import-andbible-button')));
       await tester.pumpAndSettle();
 
