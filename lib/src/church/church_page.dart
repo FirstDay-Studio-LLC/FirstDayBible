@@ -118,10 +118,10 @@ class _ChurchPageState extends State<ChurchPage> {
 
   Future<void> _importPlanDialog(ChurchConnection? conn) async {
     final messenger = ScaffoldMessenger.of(context);
+    final initial = conn?.readingPlanUrl ?? '';
     final result = await showDialog<String>(
       context: context,
-      builder: (_) =>
-          _ChurchPlanDialog(initialUrl: conn?.readingPlanUrl ?? ''),
+      builder: (_) => _ChurchPlanDialog(initialUrl: initial),
     );
     if (result == null || !mounted) return;
 
@@ -601,8 +601,9 @@ class _ChurchPlanDialogState extends State<_ChurchPlanDialog> {
                   ButtonSegment(value: false, label: Text('Paste text')),
                 ],
                 selected: {_urlMode},
-                onSelectionChanged: (sel) =>
-                    setState(() => _urlMode = sel.first),
+                onSelectionChanged: (sel) {
+                  setState(() => _urlMode = sel.first);
+                },
               ),
               const SizedBox(height: 12),
               TextField(
