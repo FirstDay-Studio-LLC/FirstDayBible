@@ -9,9 +9,9 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - [x] Reader: KJV (default), BSB, WEB and ASV bundled; book, chapter and verse navigation; tablet layout; split view; word and phrase search; bookmarks, highlights, notes, labels, copy verse and study pads; theme, accent color and text size; read aloud; verse memorizing. (Search by Strong's number is part of the study tools.)
 - [x] Daily reading: four length-balanced reading plans, calendar and catch-up modes, streaks, local daily reminders and share-as-image. (Chapter summaries, quizzes, map and timeline are built but turned off for 1.0.)
 - [x] Study tools: Strong's word lookup (including inline numbers and tapping a word in the reader), interlinear view, cross references, Easton's and Smith's dictionaries
-- [x] Backup and import: single-file backup/restore via native Android/iOS file picker and share sheet, clean-room AndBible `.abdb` importer with preview and unsupported-item report, and optional automatic Google Drive backup (`drive.file` scope with PKCE and Keychain/KeyStore token storage; release builds inject public OAuth client IDs per [docs/GOOGLE_DRIVE_BACKUP.md](GOOGLE_DRIVE_BACKUP.md))
+- [x] Backup and import: single-file backup/restore via native Android/iOS file picker and share sheet, clean-room AndBible `.abdb` importer with preview and unsupported-item report (optional Google Drive backup was removed in 1.1.1 at the owner's request)
 - [x] Deep links: `https://firstdaysites.com/bible/...` and `firstdaybible://bible/...` for passages (`?t=<translation>`), study pads (`/bible/pad/<id>`), notes (`/bible/note/<BOOK>.<ch>.<v>`), and `&church=<slug>` parameter support (cold and warm start; Android App Links and iOS `firstdaybible://` scheme configured; iOS Universal Links Associated Domains entitlement and `firstdaysites.com/.well-known/` files pending release setup)
-- [ ] Release preparation for 1.0 (version `1.0.0+1`, [CHANGELOG.md](../CHANGELOG.md), release signing/upload workflows for iOS TestFlight/screenshots and Android AAB/APK + Play internal track, and optional Google Drive `--dart-define` wiring in place per [docs/RELEASE.md](RELEASE.md); pending signing secrets, Google Cloud OAuth client IDs, and store review/submission)
+- [ ] Release preparation for 1.0 (version `1.0.0+1`, [CHANGELOG.md](../CHANGELOG.md), release signing/upload workflows for iOS TestFlight/screenshots and Android AAB/APK + Play internal track in place per [docs/RELEASE.md](RELEASE.md); pending signing secrets and store review/submission)
 
 ## 1.0: reader, daily reading and study tools
 **Reader**
@@ -35,21 +35,20 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - Share a verse or the day's reading as an image.
 
 **Backup and import**
-- Save a single backup file of your notes, highlights, bookmarks, plan progress and settings anywhere the phone's file picker can reach, including Google Drive and iCloud Drive.
-- Optional automatic backups to your own Google Drive. The app can only see the backup files it created.
+- Save a single backup file of your notes, highlights, bookmarks, plan progress and settings anywhere the phone's file picker can reach, such as the phone's files or a cloud storage app.
 - Import shows what a backup holds, then merges it or replaces your current data. Backups work between Android and iPhone.
 - **Restore from an AndBible backup:** bring your bookmarks, highlights, labels, notes, StudyPads and reading plan progress over from AndBible. You see a preview first, then choose to merge or replace. Anything that can't be brought over is listed in a report. (Importing AndBible's backed-up modules comes with SWORD support in 1.1.) This importer is written independently from real backup files; it uses no AndBible code.
 
 ## 1.1
 - [x] **Modules from an AndBible documents backup,** installed when their licence allows it (`.abmd` preview & clean-room importer skips copyrighted/encrypted modules with explanations).
 - [x] **SWORD modules,** read by our own clean-room module reader in Dart: browse CrossWire and eBible.org repositories filtered to public-domain and openly licensed modules, preview each module's licence before install, and read Bibles, commentaries, and dictionaries offline.
+- [x] **FirstDay module list (1.1.1):** Download Documents shows the curated list from firstdaystudio.app first (only the app can fetch it), checks each package's size and SHA-256, and imports AndBible modules backups up to 512 MB from disk.
 - [x] **Church features for churches that use FirstDay Sites:** connect a congregation's FirstDay Sites server (`My Church`) to add the church's reading plan to Daily Reading, browse sermons with tappable scripture links into the reader, and keep offline personal sermon notes tied to them.
 - [x] **Clear the mark on a verse you jumped to:** tap the verse and choose "No highlight", or in split view tap the marked row.
 
 ## Possible later releases
 - **Study guide for each day's reading:** a chapter summary, a short quiz, a map of the places in the reading and a timeline of its events. The screens are built but turned off in 1.0, because every summary, question, place and date must be reviewed by a person before it ships. They may come in a later release once that review is done.
 - Bundled public-domain commentaries (such as B. W. Johnson's People's New Testament) and the Chronological and M'Cheyne reading plans, if a source we can check and build from is found.
-- Two-way sync through your own Google Drive.
 - Audio Bible (public-domain recordings) and a "follow along" mode during services.
 
 ## Deep links

@@ -85,7 +85,6 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          GOOGLE_DRIVE_CLIENT_ID_IOS: ${{ vars.GOOGLE_DRIVE_CLIENT_ID_IOS }}
           BUILD_NAME: ${{ inputs.version }}
           UPLOAD: ${{ inputs.upload && '1' || '0' }}
         run: |

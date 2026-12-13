@@ -21,12 +21,37 @@ enum DocumentType {
 enum DocumentLanguage {
   english('en', 'English'),
   greek('grc', 'Greek'),
-  hebrew('hbo', 'Hebrew');
+  hebrew('hbo', 'Hebrew'),
+  chinese('zh', 'Chinese'),
+  dutch('nl', 'Dutch'),
+  french('fr', 'French'),
+  german('de', 'German'),
+  italian('it', 'Italian'),
+  korean('ko', 'Korean'),
+  latin('la', 'Latin'),
+  portuguese('pt', 'Portuguese'),
+  russian('ru', 'Russian'),
+  spanish('es', 'Spanish'),
+  other('', 'Other languages');
 
   const DocumentLanguage(this.code, this.label);
 
   final String code;
   final String label;
+
+  /// The library language for a SWORD `Lang=` code such as `de` or `zh-Hans`.
+  static DocumentLanguage fromCode(String code) {
+    final base = code.trim().toLowerCase().split(RegExp('[-_]')).first;
+    return switch (base) {
+      '' || 'en' => DocumentLanguage.english,
+      'grc' || 'el' => DocumentLanguage.greek,
+      'hbo' || 'he' => DocumentLanguage.hebrew,
+      _ => DocumentLanguage.values.firstWhere(
+        (l) => l.code.isNotEmpty && l.code == base,
+        orElse: () => DocumentLanguage.other,
+      ),
+    };
+  }
 }
 
 /// One document in the app's library: a Bible, dictionary or other

@@ -33,9 +33,6 @@ trap 'rm -rf "$WORK"' EXIT
 # Flutter writes ios/Flutter/Generated.xcconfig (version, build number, release mode) and runs pod install.
 configure() {
   local args=(--config-only --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD")
-  if [ -n "${GOOGLE_DRIVE_CLIENT_ID_IOS:-}" ]; then
-    args+=("--dart-define=GOOGLE_DRIVE_CLIENT_ID_IOS=$GOOGLE_DRIVE_CLIENT_ID_IOS")
-  fi
   (cd "$ROOT" && flutter build ios "${args[@]}") \
     > "$OUTDIR/flutter-config.log" 2>&1 || { tail -40 "$OUTDIR/flutter-config.log" >&2; exit 1; }
 }

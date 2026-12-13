@@ -1,12 +1,15 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
-import 'dart:io' show Directory, File, HttpClient;
+import 'dart:io' show Directory, File, HttpClient, HttpHeaders, HttpStatus;
+import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:path_provider/path_provider.dart';
 
+import '../backup/zip_file_reader.dart';
 import '../backup/zip_reader.dart';
 import '../bible/bible_text.dart';
 import '../study/dictionary_format.dart';
@@ -17,29 +20,55 @@ import 'tar_reader.dart';
 /// Maximum bytes downloaded for one SWORD repository index or zipped module.
 const int maxSwordDownloadBytes = 64 * 1024 * 1024;
 
+/// Most redirects followed for one download. Every hop must stay on HTTPS.
+const int maxSwordRedirects = 3;
+
 /// Transport function used by [SwordRepositoryClient]. Tests inject a fake.
 typedef SwordHttpGet = Future<Uint8List> Function(Uri uri);
 
-/// Descriptor for a SWORD repository hosting `mods.d.tar.gz` and
-/// `packages/rawzip/<ModuleId>.zip`.
+/// Transport for the FirstDay module list, which needs a request header.
+typedef SwordListHttpGet = Future<Uint8List> Function(
+  Uri uri,
+  Map<String, String> headers,
+);
+
+/// Descriptor for a SWORD repository hosting `mods.d.tar.gz` and zipped
+/// module packages.
 class SwordRepositorySource {
-  const SwordRepositorySource({required this.name, required this.baseUrl});
+  const SwordRepositorySource({
+    required this.name,
+    required this.baseUrl,
+    this.packageBaseUrl,
+  });
 
   final String name;
+
+  /// Folder holding `mods.d.tar.gz`.
   final String baseUrl;
 
-  Uri get catalogueUri => _join('mods.d.tar.gz');
+  /// Folder holding `<ModuleId>.zip` packages. Defaults to
+  /// `<baseUrl>/packages/rawzip`.
+  final String? packageBaseUrl;
 
-  Uri packageUri(String moduleId) => _join('packages/rawzip/$moduleId.zip');
+  Uri get catalogueUri => _join(baseUrl, 'mods.d.tar.gz');
 
-  Uri _join(String suffix) {
-    var trimmed = baseUrl;
+  Uri packageUri(String moduleId) {
+    if (!SwordModuleList.validId.hasMatch(moduleId)) {
+      throw FormatException('Invalid SWORD module id: $moduleId');
+    }
+    return packageBaseUrl == null
+        ? _join(baseUrl, 'packages/rawzip/$moduleId.zip')
+        : _join(packageBaseUrl!, '$moduleId.zip');
+  }
+
+  static Uri _join(String base, String suffix) {
+    var trimmed = base;
     if (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
     final uri = Uri.parse('$trimmed/$suffix');
     if (uri.scheme != 'https' || uri.host.isEmpty) {
-      throw FormatException('SWORD repositories must use HTTPS: $baseUrl');
+      throw FormatException('SWORD repositories must use HTTPS: $base');
     }
     return uri;
   }
@@ -51,21 +80,178 @@ const List<SwordRepositorySource> defaultSwordRepositories = [
   SwordRepositorySource(
     name: 'CrossWire Main',
     baseUrl: 'https://www.crosswire.org/ftpmirror/pub/sword/raw',
+    packageBaseUrl:
+        'https://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip',
   ),
   SwordRepositorySource(
     name: 'eBible.org',
     baseUrl: 'https://ebible.org/sword',
+    packageBaseUrl: 'https://ebible.org/sword/zip',
   ),
 ];
 
-/// Entry returned from browsing one or more [SwordRepositorySource]s.
+/// The FirstDay website's list of open-licensed SWORD modules. The website
+/// answers only requests that carry [SwordModuleList.requestHeaders], which
+/// FirstDay Bible sends, so the list is not a public web page.
+final Uri defaultSwordModuleListUri = Uri.parse(
+  'https://firstdaystudio.app/wp-json/firstday/v1/bible-modules',
+);
+
+/// Entry returned from browsing the module list or a [SwordRepositorySource].
 class SwordCatalogEntry {
-  const SwordCatalogEntry({required this.conf, required this.source});
+  const SwordCatalogEntry({
+    required this.conf,
+    required this.source,
+    this.packageUri,
+    this.sha256,
+    this.packageBytes,
+    this.recommended = false,
+  });
 
   final SwordConf conf;
   final SwordRepositorySource source;
 
+  /// Exact package address, when the module list gave one.
+  final Uri? packageUri;
+
+  /// Lower-case hex SHA-256 the downloaded package must match, if known.
+  final String? sha256;
+
+  /// Exact size the downloaded package must have, if known.
+  final int? packageBytes;
+
+  /// Shown first: picked for FirstDay Bible readers.
+  final bool recommended;
+
   SwordLicenceDecision get decision => conf.licenceDecision;
+}
+
+/// Reads the FirstDay website's SWORD module list (JSON).
+class SwordModuleList {
+  const SwordModuleList._();
+
+  /// Header that the website requires before it answers.
+  static const Map<String, String> requestHeaders = {
+    'X-FirstDay-Bible': 'sword-modules/1',
+    'Accept': 'application/json',
+  };
+
+  /// Largest list accepted.
+  static const int maxListBytes = 1024 * 1024;
+
+  /// Hosts a listed package may come from.
+  static const Set<String> allowedPackageHosts = {
+    'www.crosswire.org',
+    'crosswire.org',
+    'ebible.org',
+    'firstdaystudio.app',
+  };
+
+  static final RegExp validId = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
+  static final RegExp _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+  /// The conf keys the list may carry, so a list can't set others (such as
+  /// a CipherKey) on an installed module.
+  static const Set<String> _confKeys = {
+    'description',
+    'lang',
+    'moddrv',
+    'datapath',
+    'distributionlicense',
+    'version',
+    'copyright',
+    'shortcopyright',
+    'about',
+    'versification',
+    'sourcetype',
+    'compresstype',
+    'blocktype',
+    'encoding',
+  };
+
+  /// Parses [bytes] into catalogue entries. Entries that are malformed, use
+  /// an unexpected host, or fail [SwordLicencePolicy] are left out. Throws
+  /// [FormatException] if the list itself is not a FirstDay module list.
+  static List<SwordCatalogEntry> parse(Uint8List bytes) {
+    if (bytes.length > maxListBytes) {
+      throw const FormatException('Module list is too large');
+    }
+    final Object? json;
+    try {
+      json = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw const FormatException('Module list could not be read');
+    }
+    if (json is! Map<String, Object?> ||
+        json['format'] != 'firstday-bible-sword-modules' ||
+        json['version'] != 1 ||
+        json['modules'] is! List) {
+      throw const FormatException('Module list could not be read');
+    }
+    final entries = <SwordCatalogEntry>[];
+    final seen = <String>{};
+    for (final raw in json['modules']! as List) {
+      final entry = _entry(raw);
+      if (entry == null || !seen.add(entry.conf.id)) continue;
+      entries.add(entry);
+    }
+    return entries;
+  }
+
+  static SwordCatalogEntry? _entry(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+    final id = raw['id'];
+    final package = raw['package'];
+    final sha = raw['sha256'];
+    final size = raw['bytes'];
+    final confRaw = raw['conf'];
+    if (id is! String || !validId.hasMatch(id)) return null;
+    if (package is! String || sha is! String || !_sha256.hasMatch(sha)) {
+      return null;
+    }
+    if (size is! int || size <= 0 || size > maxSwordDownloadBytes) return null;
+    if (confRaw is! Map<String, Object?>) return null;
+    final Uri uri;
+    try {
+      uri = Uri.parse(package);
+    } on FormatException {
+      return null;
+    }
+    if (uri.scheme != 'https' ||
+        !allowedPackageHosts.contains(uri.host) ||
+        uri.hasPort && uri.port != 443 ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.pathSegments.last != '$id.zip') {
+      return null;
+    }
+    final fields = <String, String>{};
+    for (final e in confRaw.entries) {
+      final key = e.key.toLowerCase();
+      final value = e.value;
+      if (_confKeys.contains(key) && value is String && value.length < 8192) {
+        fields[key] = value.trim();
+      }
+    }
+    final source = raw['source'];
+    final sourceName = source is String && source.length <= 64
+        ? source
+        : 'FirstDay list';
+    final conf = SwordConf(id: id, fields: fields, sourceRepo: sourceName);
+    if (!conf.licenceDecision.allowed) return null;
+    return SwordCatalogEntry(
+      conf: conf,
+      source: SwordRepositorySource(
+        name: sourceName,
+        baseUrl: '${uri.scheme}://${uri.host}',
+      ),
+      packageUri: uri,
+      sha256: sha,
+      packageBytes: size,
+      recommended: raw['recommended'] == true,
+    );
+  }
 }
 
 /// Downloads SWORD module catalogues and packages over HTTPS.
@@ -73,11 +259,43 @@ class SwordRepositoryClient {
   SwordRepositoryClient({
     List<SwordRepositorySource>? sources,
     SwordHttpGet? httpGet,
+    this.moduleListUri,
+    SwordListHttpGet? listHttpGet,
   }) : sources = sources ?? defaultSwordRepositories,
-       _httpGet = httpGet ?? _defaultHttpGet;
+       _httpGet = httpGet ?? _defaultHttpGet,
+       _listHttpGet = listHttpGet ?? _defaultListHttpGet;
+
+  /// The client the app uses: the FirstDay module list first, with CrossWire
+  /// and eBible.org for everything else.
+  factory SwordRepositoryClient.standard() =>
+      SwordRepositoryClient(moduleListUri: defaultSwordModuleListUri);
 
   final List<SwordRepositorySource> sources;
+
+  /// FirstDay website module list, or null to browse [sources] only.
+  final Uri? moduleListUri;
   final SwordHttpGet _httpGet;
+  final SwordListHttpGet _listHttpGet;
+
+  /// Whether [fetchModuleList] has a list to fetch.
+  bool get hasModuleList => moduleListUri != null;
+
+  /// Fetches the FirstDay website's module list: open-licensed modules with
+  /// fixed package addresses and checksums, picked ones first.
+  Future<List<SwordCatalogEntry>> fetchModuleList() async {
+    final uri = moduleListUri;
+    if (uri == null) return const [];
+    if (uri.scheme != 'https') {
+      throw const FormatException('The module list must use HTTPS');
+    }
+    final bytes = await _listHttpGet(uri, SwordModuleList.requestHeaders);
+    final list = SwordModuleList.parse(bytes);
+    list.sort((a, b) {
+      if (a.recommended != b.recommended) return a.recommended ? -1 : 1;
+      return a.conf.title.toLowerCase().compareTo(b.conf.title.toLowerCase());
+    });
+    return list;
+  }
 
   /// Fetches `mods.d.tar.gz` from [sources] and returns allowed public-domain
   /// or open-licensed modules sorted alphabetically by title.
@@ -98,6 +316,7 @@ class SwordRepositoryClient {
           try {
             final repo = source.name;
             final conf = SwordConf.parseBytes(file.value, sourceRepo: repo);
+            if (!SwordModuleList.validId.hasMatch(conf.id)) continue;
             if (!includeRestricted && !conf.licenceDecision.allowed) continue;
             final entry = SwordCatalogEntry(conf: conf, source: source);
             seen.putIfAbsent(conf.id, () => entry);
@@ -123,61 +342,136 @@ class SwordRepositoryClient {
     return list;
   }
 
-  /// Downloads and unpacks one [entry] into `conf` + relative module files,
-  /// refusing anything disallowed by [SwordLicencePolicy].
+  /// Downloads and unpacks one [entry] into relative module files, refusing
+  /// anything disallowed by [SwordLicencePolicy].
   Future<Map<String, Uint8List>> downloadModuleFiles(
+    SwordCatalogEntry entry,
+  ) async => (await downloadModule(entry)).files;
+
+  /// Downloads and unpacks one [entry], returning the descriptor to install
+  /// with and the module's relative files. A module-list entry must match its
+  /// listed size and SHA-256, and its package must carry the same module's
+  /// descriptor, which is checked against [SwordLicencePolicy] again and
+  /// installed in place of the list's copy.
+  Future<({SwordConf conf, Map<String, Uint8List> files})> downloadModule(
     SwordCatalogEntry entry,
   ) async {
     final decision = entry.conf.licenceDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
-    final zipBytes = await _httpGet(entry.source.packageUri(entry.conf.id));
+    final id = entry.conf.id;
+    final zipBytes = await _httpGet(
+      entry.packageUri ?? entry.source.packageUri(id),
+    );
+    if (entry.packageBytes case final expected?
+        when zipBytes.length != expected) {
+      throw FormatException('$id changed at its source (size differs).');
+    }
+    if (entry.sha256 case final expected?
+        when crypto.sha256.convert(zipBytes).toString() != expected) {
+      throw FormatException('$id changed at its source (checksum differs).');
+    }
     final zip = ZipReader(zipBytes);
-    final prefix = entry.conf.normalizedDataPrefix;
+    var conf = entry.conf;
+    if (entry.packageUri != null) {
+      // Install with the package's own descriptor, checked again here.
+      final confName = zip.names.firstWhere(
+        (n) =>
+            n.replaceAll('\\', '/').toLowerCase() ==
+            'mods.d/${id.toLowerCase()}.conf',
+        orElse: () => '',
+      );
+      final confBytes = confName.isEmpty ? null : zip.readEntry(confName);
+      if (confBytes == null) {
+        throw FormatException('$id package has no module descriptor.');
+      }
+      conf = SwordConf.parseBytes(confBytes, sourceRepo: entry.conf.sourceRepo);
+      if (conf.id != id) {
+        throw FormatException('$id package holds a different module.');
+      }
+      final again = conf.licenceDecision;
+      if (!again.allowed) throw FormatException(again.reason);
+    }
+    final prefix = conf.normalizedDataPrefix;
     final files = <String, Uint8List>{};
 
     for (final name in zip.names) {
       final clean = name.replaceAll('\\', '/');
       if (clean.toLowerCase().startsWith('mods.d/')) continue;
-      final underPrefix =
-          prefix.isEmpty || clean == prefix || clean.startsWith('$prefix/');
-      if (!underPrefix && !clean.toLowerCase().startsWith('modules/')) {
-        continue;
-      }
+      final belongs = prefix.isEmpty
+          ? clean.toLowerCase().startsWith('modules/')
+          : conf.ownsDataPath(clean);
+      if (!belongs) continue;
       final data = zip.readEntry(name);
       if (data != null && data.isNotEmpty) {
         files[clean] = data;
       }
     }
     if (files.isEmpty) {
-      final id = entry.conf.id;
       throw FormatException('No module files found in archive for $id.');
     }
-    return files;
+    return (conf: conf, files: files);
   }
 }
 
-Future<Uint8List> _defaultHttpGet(Uri uri) async {
-  if (uri.scheme != 'https') {
-    throw FormatException('Only HTTPS requests are allowed: $uri');
-  }
+Future<Uint8List> _defaultHttpGet(Uri uri) => swordHttpsGet(uri);
+
+Future<Uint8List> _defaultListHttpGet(Uri uri, Map<String, String> headers) =>
+    swordHttpsGet(
+      uri,
+      headers: headers,
+      maxBytes: SwordModuleList.maxListBytes,
+    );
+
+/// Downloads [uri] over HTTPS with at most [maxBytes], following up to
+/// [maxSwordRedirects] redirects only when they stay on HTTPS.
+Future<Uint8List> swordHttpsGet(
+  Uri uri, {
+  Map<String, String> headers = const {},
+  int maxBytes = maxSwordDownloadBytes,
+}) async {
   final client = HttpClient();
   client.connectionTimeout = const Duration(seconds: 20);
   try {
-    final req = await client.getUrl(uri);
-    final res = await req.close();
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw FormatException('HTTP ${res.statusCode} fetching $uri');
-    }
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in res) {
-      if (builder.length + chunk.length > maxSwordDownloadBytes) {
-        throw const FormatException('Downloaded SWORD module is too large');
+    var current = uri;
+    for (var hop = 0; ; hop++) {
+      if (current.scheme != 'https' || current.host.isEmpty) {
+        throw FormatException('Only HTTPS requests are allowed: $current');
       }
-      builder.add(chunk);
+      final req = await client.getUrl(current);
+      req.followRedirects = false;
+      headers.forEach(req.headers.set);
+      final res = await req.close();
+      if (res.isRedirect ||
+          res.statusCode == HttpStatus.movedPermanently ||
+          res.statusCode == HttpStatus.found ||
+          res.statusCode == HttpStatus.seeOther ||
+          res.statusCode == HttpStatus.temporaryRedirect ||
+          res.statusCode == HttpStatus.permanentRedirect) {
+        await res.drain<void>();
+        final location = res.headers.value(HttpHeaders.locationHeader);
+        if (location == null || hop >= maxSwordRedirects) {
+          throw FormatException('Too many redirects fetching $uri');
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw FormatException('HTTP ${res.statusCode} fetching $current');
+      }
+      if (res.contentLength > maxBytes) {
+        throw const FormatException('Download is too large');
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in res) {
+        if (builder.length + chunk.length > maxBytes) {
+          throw const FormatException('Download is too large');
+        }
+        builder.add(chunk);
+      }
+      return builder.takeBytes();
     }
-    return builder.takeBytes();
   } finally {
     client.close(force: true);
   }
@@ -234,6 +528,15 @@ abstract class SwordModuleStore extends ChangeNotifier {
   /// Deletes module [id] from backing storage.
   Future<void> deleteModule(String id);
 
+  /// Saves a module whose files are still inside the ZIP archive at
+  /// [archivePath]. [entries] maps each module-relative file path to its
+  /// archive entry name.
+  Future<void> writeModuleFromArchive(
+    SwordConf conf,
+    String archivePath,
+    Map<String, String> entries,
+  );
+
   /// Validates, installs, and notifies listeners for a single SWORD module.
   Future<void> installFromFiles(
     SwordConf conf,
@@ -244,6 +547,27 @@ abstract class SwordModuleStore extends ChangeNotifier {
       throw FormatException(decision.reason);
     }
     await writeModule(conf, files);
+    _modules[conf.id] = conf;
+    notifyListeners();
+  }
+
+  /// Like [installFromFiles], for a module whose files are still inside the
+  /// ZIP archive at [archivePath] (an AndBible modules backup of hundreds of
+  /// megabytes). Each entry is extracted straight to storage, checked against
+  /// its CRC-32, without holding the module in memory.
+  Future<void> installFromArchive(
+    SwordConf conf,
+    String archivePath,
+    Map<String, String> entries,
+  ) async {
+    final decision = conf.licenceDecision;
+    if (!decision.allowed) {
+      throw FormatException(decision.reason);
+    }
+    if (entries.isEmpty) {
+      throw FormatException('No module files found for ${conf.id}.');
+    }
+    await writeModuleFromArchive(conf, archivePath, entries);
     _modules[conf.id] = conf;
     notifyListeners();
   }
@@ -323,6 +647,24 @@ class MemorySwordModuleStore extends SwordModuleStore {
   }
 
   @override
+  Future<void> writeModuleFromArchive(
+    SwordConf conf,
+    String archivePath,
+    Map<String, String> entries,
+  ) async {
+    final zip = ZipFileReader.open(archivePath);
+    try {
+      final files = <String, Uint8List>{
+        for (final e in entries.entries)
+          e.key: zip.readSmall(e.value, maxBytes: maxZipFileEntryBytes)!,
+      };
+      await writeModule(conf, files);
+    } finally {
+      zip.close();
+    }
+  }
+
+  @override
   Future<void> deleteModule(String id) async {
     _data.remove(id);
   }
@@ -360,6 +702,18 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     final loaded = <SwordConf>[];
     for (final entity in rootDirectory.listSync()) {
       if (entity is! Directory) continue;
+      final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (name.startsWith('.')) {
+        // Left over from an install that was interrupted.
+        if (name.startsWith(_incomingPrefix)) {
+          try {
+            entity.deleteSync(recursive: true);
+          } on Object {
+            // Try again next time.
+          }
+        }
+        continue;
+      }
       final confFile = File('${entity.path}/module.conf');
       if (!confFile.existsSync()) continue;
       try {
@@ -404,6 +758,69 @@ class DeviceSwordModuleStore extends SwordModuleStore {
       await target.writeAsBytes(entry.value, flush: true);
     }
   }
+
+  @override
+  Future<void> writeModuleFromArchive(
+    SwordConf conf,
+    String archivePath,
+    Map<String, String> entries,
+  ) async {
+    final dir = _moduleDir(conf.id);
+    final staging = Directory(
+      '${rootDirectory.path}/$_incomingPrefix${conf.id}',
+    );
+    final plan = <String, String>{};
+    for (final e in entries.entries) {
+      final rel = _sanitizeRelativePath(e.key);
+      if (rel == null || rel == 'module.conf') continue;
+      plan[rel] = e.value;
+    }
+    if (plan.isEmpty) {
+      throw FormatException('No module files found for ${conf.id}.');
+    }
+    final stagingPath = staging.path;
+    final confText = conf.toConfString();
+    await _extractModuleInBackground(archivePath, stagingPath, plan, confText);
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    staging.renameSync(dir.path);
+  }
+
+  // A separate function so the isolate's closure captures only these four
+  // values, never the store and its listeners.
+  static Future<void> _extractModuleInBackground(
+    String archivePath,
+    String stagingPath,
+    Map<String, String> plan,
+    String confText,
+  ) => Isolate.run(
+    () => _extractModule(archivePath, stagingPath, plan, confText),
+  );
+
+  static void _extractModule(
+    String archivePath,
+    String stagingPath,
+    Map<String, String> plan,
+    String confText,
+  ) {
+    final staging = Directory(stagingPath);
+    if (staging.existsSync()) staging.deleteSync(recursive: true);
+    staging.createSync(recursive: true);
+    final zip = ZipFileReader.open(archivePath);
+    try {
+      for (final e in plan.entries) {
+        zip.extractTo(e.value, '$stagingPath/${e.key}');
+      }
+      File('$stagingPath/module.conf')
+          .writeAsStringSync(confText, encoding: utf8, flush: true);
+    } on Object {
+      if (staging.existsSync()) staging.deleteSync(recursive: true);
+      rethrow;
+    } finally {
+      zip.close();
+    }
+  }
+
+  static const String _incomingPrefix = '.incoming-';
 
   @override
   Future<void> deleteModule(String id) async {

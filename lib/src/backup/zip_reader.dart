@@ -179,19 +179,24 @@ class ZipReader {
     }
   }
 
-  static bool _isSafeEntryName(String name) {
-    if (name.isEmpty ||
-        name.startsWith('/') ||
-        name.contains('\\') ||
-        name.contains('\x00')) {
-      return false;
-    }
-    for (final segment in name.split('/')) {
-      if (segment == '..') return false;
-    }
-    return true;
-  }
+  static bool _isSafeEntryName(String name) => isSafeZipEntryName(name);
 
   int _u16(int offset) => _data.getUint16(offset, Endian.little);
   int _u32(int offset) => _data.getUint32(offset, Endian.little);
+}
+
+/// Whether [name] is a safe relative path for a ZIP entry: not absolute, no
+/// backslashes or NUL bytes, and no `..` segment.
+bool isSafeZipEntryName(String name) {
+  if (name.isEmpty ||
+      name.startsWith('/') ||
+      name.contains('\\') ||
+      name.contains('\x00') ||
+      RegExp(r'^[A-Za-z]:').hasMatch(name)) {
+    return false;
+  }
+  for (final segment in name.split('/')) {
+    if (segment == '..') return false;
+  }
+  return true;
 }

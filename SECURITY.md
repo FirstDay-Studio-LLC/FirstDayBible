@@ -7,4 +7,4 @@ Include what you found, how to reproduce it, and which version or commit you tes
 The app has no accounts and no FirstDay server. The most useful areas to check are:
 - Parsing of downloaded modules and imported backup files. Treat both as untrusted input.
 - Deep link handling.
-- Google Drive sign-in and token storage.
+- Downloading SWORD modules from the FirstDay module list, CrossWire and eBible.org.

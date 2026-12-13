@@ -21,7 +21,7 @@ Future<void> main() async {
       annotationStore: await _annotationStore(),
       reminderScheduler: DeviceReminderScheduler(),
       swordStore: await DeviceSwordModuleStore.openDefault(),
-      swordRepository: SwordRepositoryClient(),
+      swordRepository: SwordRepositoryClient.standard(),
     ),
   );
 }

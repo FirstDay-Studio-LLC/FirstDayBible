@@ -8,8 +8,8 @@
 #   FIRSTDAY_BIBLE_ANDROID_KEYSTORE_BASE64, FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD,
 #   FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS, FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD
 #   PLAY_SERVICE_ACCOUNT_JSON (optional; skips Play upload with a notice when unset)
-# Optional repository variables (public values):
-#   GOOGLE_DRIVE_CLIENT_ID_ANDROID, ANDROID_UPLOAD_KEY_SHA256
+# Optional repository variable (public value):
+#   ANDROID_UPLOAD_KEY_SHA256
 name: Android release
 
 on:
@@ -170,21 +170,10 @@ jobs:
           FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD || 'throwaway-pass' }}
           FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS || 'throwaway' }}
           FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD || 'throwaway-pass' }}
-          GOOGLE_DRIVE_CLIENT_ID_ANDROID: ${{ github.event_name == 'workflow_dispatch' && vars.GOOGLE_DRIVE_CLIENT_ID_ANDROID || '' }}
           GRADLE_OPTS: -Dorg.gradle.daemon=false
         run: |
-          extra_args=()
-          if [ -n "$GOOGLE_DRIVE_CLIENT_ID_ANDROID" ]; then
-            [[ "$GOOGLE_DRIVE_CLIENT_ID_ANDROID" =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] || {
-              echo "::error::GOOGLE_DRIVE_CLIENT_ID_ANDROID does not look like a Google OAuth client ID."
-              exit 1
-            }
-            drive_scheme="com.googleusercontent.apps.${GOOGLE_DRIVE_CLIENT_ID_ANDROID%.apps.googleusercontent.com}"
-            extra_args+=("--dart-define=GOOGLE_DRIVE_CLIENT_ID_ANDROID=$GOOGLE_DRIVE_CLIENT_ID_ANDROID")
-            extra_args+=("--android-project-arg=googleDriveRedirectScheme=$drive_scheme")
-          fi
-          flutter build appbundle --release --build-number="$GITHUB_RUN_NUMBER" "${extra_args[@]}"
-          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" "${extra_args[@]}"
+          flutter build appbundle --release --build-number="$GITHUB_RUN_NUMBER"
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
 
       - name: Verify AAB and APK signatures
         run: |
