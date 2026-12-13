@@ -10,6 +10,7 @@ import 'package:firstday_bible/src/backup/andbible_modules_import.dart';
 import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
+import 'package:firstday_bible/src/sword/sword_conf.dart';
 import 'package:firstday_bible/src/sword/sword_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +101,75 @@ DistributionLicense=Public Domain
     await reloaded.load();
     expect(reloaded.isInstalled('BigBible'), isTrue);
   }, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('a copyrighted Bible from a backup installs, reloads and reads as '
+      'the reader\'s own copy', () async {
+    final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
+    final dat = utf8.encode('My own copy of this verse.');
+    final vss = ByteData((gen11 + 1) * 6)
+      ..setUint32(gen11 * 6, 0, Endian.little)
+      ..setUint16(gen11 * 6 + 4, dat.length, Endian.little);
+    final archivePath = '${temp.path}/mine.abmd';
+    StoredZipWriter(archivePath)
+      ..add(
+        'AndBibleBackupManifest.json',
+        utf8.encode(
+          jsonEncode({'backupType': 'MODULE_BACKUP', 'manifestVersion': 1}),
+        ),
+      )
+      ..add(
+        'mods.d/mine.conf',
+        utf8.encode('''
+[MyBible]
+DataPath=./modules/texts/rawtext/mybible/
+ModDrv=RawText
+Description=My Copyrighted Bible
+DistributionLicense=Copyrighted; Permission to distribute granted to CrossWire
+'''),
+      )
+      ..add('modules/texts/rawtext/mybible/ot', dat)
+      ..add('modules/texts/rawtext/mybible/ot.vss', vss.buffer.asUint8List())
+      ..close();
+
+    final report = readAndBibleModulesBackupFile(archivePath);
+    final candidate = report.installable.single;
+    expect(candidate.conf.personalCopy, isTrue);
+
+    final root = Directory('${temp.path}/sword_modules');
+    final store = DeviceSwordModuleStore(root);
+    await store.load();
+    await store.installFromArchive(
+      candidate.conf,
+      archivePath,
+      candidate.archiveEntries,
+    );
+    expect(store.installedBibles.single.id, 'MyBible');
+
+    // After a restart the module is still the reader's own copy and reads.
+    final reloaded = DeviceSwordModuleStore(root);
+    await reloaded.load();
+    final conf = reloaded.moduleById('MyBible')!;
+    expect(conf.personalCopy, isTrue);
+    expect(conf.useDecision.shortLabel, 'Your copy');
+    final bible = await reloaded.loadBible('MyBible');
+    expect(bible, isNotNull);
+    // The marker is not handed to the reader as a module file.
+    expect(
+      (await reloaded.readModuleFiles('MyBible')).keys,
+      isNot(contains('personal-copy')),
+    );
+
+    // The same descriptor from a module source (not a backup) is refused.
+    final downloaded = MemorySwordModuleStore();
+    await downloaded.load();
+    await expectLater(
+      downloaded.installFromFiles(
+        SwordConf.parse(conf.toConfString()),
+        const {},
+      ),
+      throwsFormatException,
+    );
+  });
 
   test('a damaged archive leaves no half-installed module', () async {
     const dataName = 'modules/texts/rawtext/broken/ot';

@@ -67,5 +67,47 @@ SourceType=OSIS
       expect(makeConf(licence: '').licenceDecision.allowed, isFalse);
       expect(makeConf(modDrv: 'RawGenBook').licenceDecision.allowed, isFalse);
     });
+
+    test('the reader\'s own copy is checked only for a readable format', () {
+      const copyrighted = SwordConf(
+        id: 'ESV',
+        sourceRepo: 'Test',
+        fields: {
+          'moddrv': 'zText',
+          'datapath': './modules/texts/ztext/esv/',
+          'distributionlicense': 'Copyrighted; Permission granted by CrossWire',
+        },
+      );
+      expect(copyrighted.personalCopy, isFalse);
+      expect(copyrighted.useDecision.allowed, isFalse);
+      final mine = copyrighted.asPersonalCopy();
+      expect(mine.personalCopy, isTrue);
+      expect(mine.licenceDecision.allowed, isFalse);
+      expect(mine.useDecision.allowed, isTrue);
+      expect(mine.toLibraryDocument(installed: true).licence, 'Your copy');
+
+      const locked = SwordConf(
+        id: 'Locked',
+        sourceRepo: 'Test',
+        fields: {
+          'moddrv': 'zText',
+          'datapath': './modules/texts/ztext/locked/',
+          'distributionlicense': 'Copyrighted',
+          'cipherkey': '',
+        },
+      );
+      expect(locked.isEncrypted, isTrue);
+      expect(locked.asPersonalCopy().useDecision.allowed, isFalse);
+    });
+
+    test('a descriptor cannot mark itself as the reader\'s own copy', () {
+      final conf = SwordConf.parse(
+        '[ESV]\nModDrv=zText\nDataPath=./modules/texts/ztext/esv/\n'
+        'DistributionLicense=Copyrighted\nPersonalCopy=true\n'
+        'personal-copy=1\n',
+      );
+      expect(conf.personalCopy, isFalse);
+      expect(conf.useDecision.allowed, isFalse);
+    });
   });
 }

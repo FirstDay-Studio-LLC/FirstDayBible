@@ -58,7 +58,7 @@ class SwordReader {
         'Module ${conf.id} is not a Bible (${conf.driver})',
       );
     }
-    final decision = conf.licenceDecision;
+    final decision = conf.useDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
@@ -122,7 +122,7 @@ class SwordReader {
         'Module ${conf.id} is not a commentary (${conf.driver})',
       );
     }
-    final decision = conf.licenceDecision;
+    final decision = conf.useDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
@@ -164,7 +164,7 @@ class SwordReader {
         'Module ${conf.id} is not a dictionary (${conf.driver})',
       );
     }
-    final decision = conf.licenceDecision;
+    final decision = conf.useDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
