@@ -12,7 +12,6 @@ import 'app_menu.dart';
 import 'backup/backup_files.dart';
 import 'backup/backup_page.dart';
 import 'backup/backup_service.dart';
-import 'backup/google_drive_backup.dart';
 import 'bible/books.dart';
 import 'bible/bundled_bibles.dart';
 import 'bible/reference.dart';
@@ -64,7 +63,6 @@ class HomePage extends StatefulWidget {
     required this.reminder,
     this.deepLinks,
     this.backupFileIO,
-    this.driveBackup,
     this.swordStore,
     this.swordRepository,
     this.churchClient,
@@ -98,9 +96,6 @@ class HomePage extends StatefulWidget {
 
   /// Saves, shares and reads backup files; null uses the device's file picker.
   final BackupFileIO? backupFileIO;
-
-  /// Optional automatic Google Drive backup controller.
-  final GoogleDriveBackup? driveBackup;
 
   /// Optional SWORD module store for add-on Bibles, commentaries, and
   /// dictionaries.
@@ -561,7 +556,6 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => BackupPage(
           service: service,
           fileIO: widget.backupFileIO ?? const DeviceBackupFileIO(),
-          driveBackup: widget.driveBackup,
           swordStore: widget.swordStore,
         ),
       ),

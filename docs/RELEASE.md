@@ -28,8 +28,6 @@ FirstDay Bible releases are built exclusively on GitHub-hosted runners (`ubuntu-
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `GOOGLE_DRIVE_CLIENT_ID_IOS` | `ios-testflight.yml` | iOS OAuth 2.0 client ID passed via `--dart-define=GOOGLE_DRIVE_CLIENT_ID_IOS=...` (see [GOOGLE_DRIVE_BACKUP.md](GOOGLE_DRIVE_BACKUP.md)) |
-| `GOOGLE_DRIVE_CLIENT_ID_ANDROID` | `android-release.yml` | Android OAuth 2.0 client ID passed via `--dart-define` alongside derived `googleDriveRedirectScheme` |
 | `ANDROID_UPLOAD_KEY_SHA256` | `android-release.yml` | Optional expected upload certificate SHA-256 fingerprint verified before and after building |
 
 ## Running releases
@@ -37,7 +35,7 @@ FirstDay Bible releases are built exclusively on GitHub-hosted runners (`ubuntu-
 ### Android (`.github/workflows/android-release.yml`)
 
 1. Ensure the four `FIRSTDAY_BIBLE_ANDROID_*` secrets are set in **Settings → Secrets and variables → Actions**.
-2. Optionally set `GOOGLE_DRIVE_CLIENT_ID_ANDROID` (variable) and `PLAY_SERVICE_ACCOUNT_JSON` (secret).
+2. Optionally set `PLAY_SERVICE_ACCOUNT_JSON` (secret).
 3. Run **Actions → Android release → Run workflow** on `main`:
    - Leave `tag` blank for an internal test upload only, or set `tag` (for example `v1.0.0`, matching `pubspec.yaml` and `CHANGELOG.md`) to create/attach `FirstDayBible-android-X.Y.Z.aab` and `.apk` to a GitHub Release.
    - `play` defaults to `internal` (`draft` status while the app is before first Store launch; skips cleanly if `PLAY_SERVICE_ACCOUNT_JSON` is not set). Production promotion stays manual in Google Play Console.

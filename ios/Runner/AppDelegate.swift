@@ -1,4 +1,3 @@
-import AuthenticationServices
 import Flutter
 import Security
 import UIKit
@@ -6,11 +5,12 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate, ASWebAuthenticationPresentationContextProviding {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate {
   private static let fileChannelName = "app.firstdaystudio.bible/files"
-  private static let authChannelName = "app.firstdaystudio.bible/google_drive_auth"
-  private static let keychainService = "app.firstdaystudio.bible.google_drive"
-  private static let keychainAccount = "refresh_token"
+  // Google Drive backup was removed in 1.1.1; earlier builds kept their
+  // sign-in under this Keychain item, which launch now deletes.
+  private static let oldDriveKeychainService = "app.firstdaystudio.bible.google_drive"
+  private static let oldDriveKeychainAccount = "refresh_token"
   private static let defaultMaxBytes = 48 * 1024 * 1024
   private static let maxCacheFileBytes: Int64 = 512 * 1024 * 1024
   private static let spaceMarginBytes: Int64 = 64 * 1024 * 1024
@@ -27,7 +27,6 @@ import UserNotifications
   private var pendingExportDir: URL?
   private var pendingMaxBytes = AppDelegate.defaultMaxBytes
   private var pendingCacheMaxBytes = AppDelegate.maxCacheFileBytes
-  private var activeAuthSession: ASWebAuthenticationSession?
 
   override func application(
     _ application: UIApplication,
@@ -35,6 +34,7 @@ import UserNotifications
   ) -> Bool {
     // Lets the daily reading reminder show while the app is open.
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    AppDelegate.removeOldGoogleDriveSignIn()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -76,39 +76,15 @@ import UserNotifications
         result(FlutterMethodNotImplemented)
       }
     }
+  }
 
-    let authChannel = FlutterMethodChannel(
-      name: AppDelegate.authChannelName,
-      binaryMessenger: messenger
-    )
-    authChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self else {
-        result(FlutterError(code: "UNAVAILABLE", message: "App delegate unavailable.", details: nil))
-        return
-      }
-      switch call.method {
-      case "authorize":
-        let args = call.arguments as? [String: Any]
-        let authUrl = args?["authUrl"] as? String ?? ""
-        let callbackScheme = args?["callbackScheme"] as? String ?? ""
-        self.startOAuthSession(authUrl: authUrl, callbackScheme: callbackScheme, result: result)
-      case "readRefreshToken":
-        result(self.readKeychainToken())
-      case "writeRefreshToken":
-        let args = call.arguments as? [String: Any]
-        let token = args?["token"] as? String ?? ""
-        if self.writeKeychainToken(token) {
-          result(nil)
-        } else {
-          result(FlutterError(code: "STORAGE_ERROR", message: "Could not save Google Drive token.", details: nil))
-        }
-      case "deleteRefreshToken":
-        self.deleteKeychainToken()
-        result(nil)
-      default:
-        result(FlutterMethodNotImplemented)
-      }
-    }
+  private static func removeOldGoogleDriveSignIn() {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: AppDelegate.oldDriveKeychainService,
+      kSecAttrAccount as String: AppDelegate.oldDriveKeychainAccount,
+    ]
+    SecItemDelete(query as CFDictionary)
   }
 
   private func keyWindow() -> UIWindow? {
@@ -124,86 +100,6 @@ import UserNotifications
       controller = presented
     }
     return controller
-  }
-
-  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-    return keyWindow() ?? ASPresentationAnchor()
-  }
-
-  private func startOAuthSession(authUrl: String, callbackScheme: String, result: @escaping FlutterResult) {
-    guard activeAuthSession == nil else {
-      result(FlutterError(code: "BUSY", message: "Google sign-in is already open.", details: nil))
-      return
-    }
-    guard let url = URL(string: authUrl), !callbackScheme.isEmpty else {
-      result(FlutterError(code: "INVALID_ARGS", message: "Missing authorization parameters.", details: nil))
-      return
-    }
-    let session = ASWebAuthenticationSession(
-      url: url,
-      callbackURLScheme: callbackScheme
-    ) { [weak self] callbackURL, error in
-      DispatchQueue.main.async {
-        self?.activeAuthSession = nil
-        if let callbackURL {
-          result(callbackURL.absoluteString)
-          return
-        }
-        if let authError = error as? ASWebAuthenticationSessionError,
-           authError.code == .canceledLogin {
-          result(nil)
-          return
-        }
-        result(FlutterError(
-          code: "AUTH_ERROR",
-          message: error?.localizedDescription ?? "Google sign-in failed.",
-          details: nil
-        ))
-      }
-    }
-    session.presentationContextProvider = self
-    session.prefersEphemeralWebBrowserSession = false
-    activeAuthSession = session
-    if !session.start() {
-      activeAuthSession = nil
-      result(FlutterError(code: "UNAVAILABLE", message: "Could not open Google sign-in.", details: nil))
-    }
-  }
-
-  private func writeKeychainToken(_ token: String) -> Bool {
-    guard let data = token.data(using: .utf8) else { return false }
-    deleteKeychainToken()
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: AppDelegate.keychainService,
-      kSecAttrAccount as String: AppDelegate.keychainAccount,
-      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-      kSecValueData as String: data,
-    ]
-    return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
-  }
-
-  private func readKeychainToken() -> String? {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: AppDelegate.keychainService,
-      kSecAttrAccount as String: AppDelegate.keychainAccount,
-      kSecReturnData as String: true,
-      kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var item: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &item)
-    guard status == errSecSuccess, let data = item as? Data else { return nil }
-    return String(data: data, encoding: .utf8)
-  }
-
-  private func deleteKeychainToken() {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: AppDelegate.keychainService,
-      kSecAttrAccount as String: AppDelegate.keychainAccount,
-    ]
-    SecItemDelete(query as CFDictionary)
   }
 
   private func startSaveTextFile(fileName: String, content: String, result: @escaping FlutterResult) {

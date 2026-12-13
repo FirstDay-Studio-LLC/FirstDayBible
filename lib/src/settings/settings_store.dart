@@ -118,9 +118,7 @@ const Set<String> settingKeys = {
   SettingKeys.swipeChapters,
   SettingKeys.strongsDictionary,
   SettingKeys.strongsDisplay,
-  SettingKeys.driveBackupEnabled,
-  SettingKeys.driveBackupFileId,
-  SettingKeys.driveBackupLastTime,
+  ...oldDriveBackupKeys,
   SettingKeys.churchConnection,
   SettingKeys.churchReadingPlan,
   SettingKeys.sermonNotes,
@@ -146,10 +144,22 @@ abstract final class SettingKeys {
   static const String swipeChapters = 'swipe_chapters';
   static const String strongsDictionary = 'strongs_dictionary';
   static const String strongsDisplay = 'strongs_display';
-  static const String driveBackupEnabled = 'drive_backup_enabled';
-  static const String driveBackupFileId = 'drive_backup_file_id';
-  static const String driveBackupLastTime = 'drive_backup_last_time';
   static const String churchConnection = 'church_connection';
   static const String churchReadingPlan = 'church_reading_plan';
   static const String sermonNotes = 'sermon_notes';
+}
+
+/// Saved by Google Drive backup, which was removed in 1.1.1. They stay
+/// readable only so [removeOldDriveBackupSettings] can delete them.
+const Set<String> oldDriveBackupKeys = {
+  'drive_backup_enabled',
+  'drive_backup_file_id',
+  'drive_backup_last_time',
+};
+
+/// Deletes what Google Drive backup left in [store] on earlier versions.
+Future<void> removeOldDriveBackupSettings(SettingsStore store) async {
+  for (final key in oldDriveBackupKeys) {
+    if (store.values.containsKey(key)) await store.remove(key);
+  }
 }
