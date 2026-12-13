@@ -1,11 +1,12 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
-import 'dart:io' show ZLibEncoder, gzip;
+import 'dart:io' show gzip, zlib;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:firstday_bible/src/app.dart';
+import 'package:firstday_bible/src/backup/backup.dart' show maxBackupFileLength;
 import 'package:firstday_bible/src/backup/backup_files.dart';
 import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
 import 'package:firstday_bible/src/bible/books.dart';
@@ -30,10 +31,16 @@ class _FakeAbmdIO implements BackupFileIO {
   final Uint8List bytes;
 
   @override
-  Future<Uint8List?> openBinaryFile() async => bytes;
+  Future<Uint8List?> openBinaryFile({
+    int maxBytes = maxBackupFileLength,
+  }) async {
+    return bytes;
+  }
 
   @override
-  Future<String?> openTextFile() async => null;
+  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
+    return null;
+  }
 
   @override
   Future<bool> saveTextFile(
@@ -151,7 +158,7 @@ Copyright=Public domain test fixture
       await store.load();
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
       final raw = utf8.encode('<p>Synthetic commentary note on verse 1.</p>');
-      final compressed = Uint8List.fromList(ZLibEncoder().convert(raw));
+      final compressed = Uint8List.fromList(zlib.encode(raw));
       final bzs = ByteData(12)
         ..setUint32(0, 0, Endian.little)
         ..setUint32(4, compressed.length, Endian.little)

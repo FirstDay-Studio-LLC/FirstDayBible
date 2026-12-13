@@ -30,16 +30,14 @@ Future<BibleText> loadBundledBibleInBackground(BundledBible bible) async {
 class ReaderController extends ChangeNotifier {
   ReaderController({
     BibleLoader? loader,
-    InstalledBibleLoader? installedLoader,
+    this._installedLoader,
     this._translation = defaultBible,
-    SwordConf? customTranslation,
+    this._customTranslation,
     BibleBook? book,
     this._chapter = 1,
     BundledBible? compareWith,
     SwordConf? customCompareWith,
   }) : _loader = loader ?? loadBundledBibleInBackground,
-       _installedLoader = installedLoader,
-       _customTranslation = customTranslation,
        _book = book ?? bibleBooks.first {
     _chapter = _chapter.clamp(1, _book.chapterCount);
     if (_customTranslation != null) {

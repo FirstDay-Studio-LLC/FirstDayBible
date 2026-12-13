@@ -1,7 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
-import 'dart:io' show ZLibEncoder, gzip;
+import 'dart:io' show gzip, zlib;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -135,7 +135,7 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
     });
 
     test('defends against corrupt zlib data in zip round-trip helper', () {
-      expect(ZLibEncoder().convert([1, 2, 3]), isNotEmpty);
+      expect(zlib.encode([1, 2, 3]), isNotEmpty);
     });
   });
 }
