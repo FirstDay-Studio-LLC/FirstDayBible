@@ -133,7 +133,9 @@ Copyright=Public domain test fixture
         expect(store.isInstalled('SynRemote'), isTrue);
 
         await tester.pumpWidget(
-          MaterialApp(home: CopyrightsPage(swordStore: store)),
+          MaterialApp(
+            home: CopyrightsPage(documents: const [], swordStore: store),
+          ),
         );
         await tester.pumpAndSettle();
         expect(

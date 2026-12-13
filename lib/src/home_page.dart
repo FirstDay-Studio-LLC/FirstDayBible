@@ -189,6 +189,14 @@ class _HomePageState extends State<HomePage> {
     final initial = widget.deepLinks?.pending;
     if (initial is PassageDeepLink) {
       widget.deepLinks!.take();
+      final church = initial.church;
+      if (church != null &&
+          _churchStore.connection?.input.toLowerCase() !=
+              church.toLowerCase()) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _promptConnectChurch(church);
+        });
+      }
       final controller = ReaderController(
         loader: widget.bibleLoader,
         installedLoader: widget.swordStore?.loadBible,
