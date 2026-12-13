@@ -191,32 +191,35 @@ class _BackupPageState extends State<BackupPage> {
 
     setState(() => _busy = true);
     var installed = 0;
+    final failed = <String>[];
     try {
+      // One damaged module must not stop the others.
       for (final candidate in report.installable) {
-        if (candidate.archiveEntries.isNotEmpty) {
-          await store.installFromArchive(
-            candidate.conf,
-            archivePath,
-            candidate.archiveEntries,
-          );
-        } else {
-          await store.installFromFiles(candidate.conf, candidate.files);
+        try {
+          if (candidate.archiveEntries.isNotEmpty) {
+            await store.installFromArchive(
+              candidate.conf,
+              archivePath,
+              candidate.archiveEntries,
+            );
+          } else {
+            await store.installFromFiles(candidate.conf, candidate.files);
+          }
+          installed++;
+        } on Object {
+          failed.add(candidate.conf.id);
         }
-        installed++;
       }
+      final done = installed == 1
+          ? 'Installed 1 module.'
+          : 'Installed $installed modules.';
       _notify(
         messenger,
-        installed == 1
-            ? 'Installed 1 SWORD module.'
-            : 'Installed $installed SWORD modules.',
-      );
-    } on Object {
-      _notify(
-        messenger,
-        installed == 0
-            ? 'The SWORD modules could not be installed.'
-            : 'Installed $installed SWORD modules. Some could not be '
-                  'installed.',
+        failed.isEmpty
+            ? done
+            : installed == 0
+            ? 'The modules could not be installed (${failed.join(', ')}).'
+            : '$done These could not be installed: ${failed.join(', ')}.',
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -576,7 +579,7 @@ class _ModulesPreviewDialog extends StatelessWidget {
           children: [
             if (report.installable.isEmpty)
               const Text(
-                'No open-licensed supported modules were found in this backup.',
+                'No modules FirstDay Bible can read were found in this backup.',
               )
             else ...[
               Text(
@@ -588,10 +591,19 @@ class _ModulesPreviewDialog extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
-                    '• ${item.conf.id} '
-                    '(${item.conf.licenceDecision.shortLabel})',
+                    item.conf.title == item.conf.id
+                        ? '• ${item.conf.id}'
+                        : '• ${item.conf.title} (${item.conf.id})',
                   ),
                 ),
+              const SizedBox(height: 8),
+              Text(
+                'These come from your own backup and are installed for your '
+                'use on this device only.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
             if (report.skipped.isNotEmpty) ...[
               const SizedBox(height: 12),

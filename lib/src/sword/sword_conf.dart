@@ -59,20 +59,8 @@ class SwordLicencePolicy {
 
   /// Checks cipher key, driver support, and distribution licence.
   static SwordLicenceDecision evaluate(SwordConf conf) {
-    if (conf.isEncrypted) {
-      return const SwordLicenceDecision(
-        allowed: false,
-        shortLabel: 'Encrypted',
-        reason: 'Encrypted modules with a CipherKey are not supported.',
-      );
-    }
-    if (conf.type == SwordModuleType.unsupported) {
-      return SwordLicenceDecision(
-        allowed: false,
-        shortLabel: conf.driver.isEmpty ? 'Unsupported' : conf.driver,
-        reason: 'Unsupported module driver (${conf.driver}).',
-      );
-    }
+    final format = evaluateFormat(conf);
+    if (format != null) return format;
     final raw = conf.distributionLicense.trim();
     if (raw.isEmpty) {
       return const SwordLicenceDecision(
@@ -112,6 +100,41 @@ class SwordLicencePolicy {
     );
   }
 
+  /// The reason FirstDay Bible cannot read [conf] at all, whatever its
+  /// licence, or null when it can: locked (enciphered) modules and module
+  /// drivers it has no reader for.
+  static SwordLicenceDecision? evaluateFormat(SwordConf conf) {
+    if (conf.isEncrypted) {
+      return const SwordLicenceDecision(
+        allowed: false,
+        shortLabel: 'Locked',
+        reason:
+            'This module is locked by its publisher, and FirstDay Bible '
+            'cannot unlock it yet.',
+      );
+    }
+    if (conf.type == SwordModuleType.unsupported) {
+      return SwordLicenceDecision(
+        allowed: false,
+        shortLabel: conf.driver.isEmpty ? 'Unsupported' : conf.driver,
+        reason:
+            'FirstDay Bible cannot read this kind of module yet '
+            '(${conf.driver.isEmpty ? 'unknown type' : conf.driver}).',
+      );
+    }
+    return null;
+  }
+
+  /// Whether a module from the reader's own backup can be installed for
+  /// their personal use on this device. Only the format matters: the reader
+  /// already holds the module, so its distribution licence does not apply.
+  static SwordLicenceDecision evaluatePersonalCopy(SwordConf conf) =>
+      evaluateFormat(conf) ??
+      const SwordLicenceDecision(allowed: true, shortLabel: personalCopyLabel);
+
+  /// Label shown for modules installed from the reader's own backup.
+  static const String personalCopyLabel = 'Your copy';
+
   static String _normalizeLicence(String value) => value
       .toLowerCase()
       .replaceAll(RegExp(r'[;.,]+$'), '')
@@ -127,7 +150,24 @@ class SwordConf {
     required this.id,
     required this.fields,
     required this.sourceRepo,
+    this.personalCopy = false,
   });
+
+  /// True for a module installed from the reader's own backup, for their
+  /// personal use on this device. Such modules are checked only for a format
+  /// FirstDay Bible can read ([SwordLicencePolicy.evaluatePersonalCopy]),
+  /// never offered for download. Never read from a `.conf` file: the module
+  /// store keeps it in a marker file beside the descriptor, so a downloaded
+  /// descriptor cannot claim it.
+  final bool personalCopy;
+
+  /// This descriptor marked as the reader's own copy ([personalCopy]).
+  SwordConf asPersonalCopy() => SwordConf(
+    id: id,
+    fields: fields,
+    sourceRepo: sourceRepo,
+    personalCopy: true,
+  );
 
   /// Module identifier from `[SectionName]`.
   final String id;
@@ -174,7 +214,9 @@ class SwordConf {
 
   String get cipherKey => this['cipherkey'];
 
-  bool get isEncrypted => cipherKey.trim().isNotEmpty;
+  /// True when the module is enciphered. A `CipherKey` line marks a locked
+  /// module even when it is empty (locked, with no unlock key entered).
+  bool get isEncrypted => fields.containsKey('cipherkey');
 
   bool get isFourByteIndex => driver.toLowerCase().endsWith('4');
 
@@ -204,7 +246,15 @@ class SwordConf {
     }
   }
 
+  /// Whether this module may be listed, downloaded and installed from a
+  /// module source: public-domain and open licences only.
   SwordLicenceDecision get licenceDecision => SwordLicencePolicy.evaluate(this);
+
+  /// Whether this installed module may be read: [licenceDecision] for
+  /// downloaded modules, only the format for the reader's own copies.
+  SwordLicenceDecision get useDecision => personalCopy
+      ? SwordLicencePolicy.evaluatePersonalCopy(this)
+      : licenceDecision;
 
   /// Normalized `modules/...` relative prefix implied by `DataPath`.
   String get normalizedDataPrefix {
@@ -255,7 +305,7 @@ class SwordConf {
       SwordModuleType.unsupported => DocumentType.addOn,
     };
     final lang = DocumentLanguage.fromCode(languageCode);
-    final decision = licenceDecision;
+    final decision = useDecision;
     return LibraryDocument(
       id: id,
       abbreviation: id,

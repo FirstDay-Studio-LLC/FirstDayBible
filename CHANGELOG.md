@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-13
+
+### Changed
+- **Every readable module in a modules backup now imports**: Bibles, commentaries and dictionaries in your own modules backup install whatever their licence, as your own copy for use on this device. Before, copyrighted modules in a backup were left out without a message. Downloads from CrossWire, eBible.org and the FirstDay list still offer only public-domain and openly licensed modules. Modules locked by their publisher, or of a kind the app can't read yet, are listed as skipped with the reason. If one module fails to install, the others still install and the failed ones are named.
+
 ## [1.1.2] - 2026-12-13
 
 ### Changed

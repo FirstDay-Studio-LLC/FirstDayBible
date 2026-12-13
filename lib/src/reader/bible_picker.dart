@@ -172,9 +172,7 @@ class BiblePicker extends StatelessWidget {
                 fontWeight: currentSwordId == conf.id ? FontWeight.bold : null,
               ),
             ),
-            subtitle: Text(
-              '${conf.title} (${conf.licenceDecision.shortLabel})',
-            ),
+            subtitle: Text('${conf.title} (${conf.useDecision.shortLabel})'),
             trailing: Text(conf.languageCode, style: theme.textTheme.bodySmall),
             onTap: () =>
                 Navigator.of(context).pop(BiblePickerChoice.sword(conf)),

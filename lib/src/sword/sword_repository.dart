@@ -542,7 +542,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
     SwordConf conf,
     Map<String, Uint8List> files,
   ) async {
-    final decision = conf.licenceDecision;
+    final decision = conf.useDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
@@ -560,7 +560,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
     String archivePath,
     Map<String, String> entries,
   ) async {
-    final decision = conf.licenceDecision;
+    final decision = conf.useDecision;
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
@@ -719,7 +719,8 @@ class DeviceSwordModuleStore extends SwordModuleStore {
       try {
         final bytes = await confFile.readAsBytes();
         final conf = SwordConf.parseBytes(bytes);
-        loaded.add(conf);
+        final personal = File('${entity.path}/$_personalCopyMarker');
+        loaded.add(personal.existsSync() ? conf.asPersonalCopy() : conf);
       } on Object {
         // Ignore damaged local module descriptors.
       }
@@ -736,7 +737,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     for (final entity in dir.listSync(recursive: true)) {
       if (entity is! File) continue;
       final rel = entity.path.substring(prefixLen).replaceAll('\\', '/');
-      if (rel == 'module.conf') continue;
+      if (rel == 'module.conf' || rel == _personalCopyMarker) continue;
       out[rel] = await entity.readAsBytes();
     }
     return out;
@@ -750,9 +751,12 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     final confFile = File('${dir.path}/module.conf');
     final text = conf.toConfString();
     await confFile.writeAsString(text, encoding: utf8, flush: true);
+    if (conf.personalCopy) {
+      File('${dir.path}/$_personalCopyMarker').writeAsStringSync('');
+    }
     for (final entry in files.entries) {
       final rel = _sanitizeRelativePath(entry.key);
-      if (rel == null || rel == 'module.conf') continue;
+      if (rel == null || _isReservedName(rel)) continue;
       final target = File('${dir.path}/$rel');
       target.parent.createSync(recursive: true);
       await target.writeAsBytes(entry.value, flush: true);
@@ -772,7 +776,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     final plan = <String, String>{};
     for (final e in entries.entries) {
       final rel = _sanitizeRelativePath(e.key);
-      if (rel == null || rel == 'module.conf') continue;
+      if (rel == null || _isReservedName(rel)) continue;
       plan[rel] = e.value;
     }
     if (plan.isEmpty) {
@@ -780,7 +784,13 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     }
     final stagingPath = staging.path;
     final confText = conf.toConfString();
-    await _extractModuleInBackground(archivePath, stagingPath, plan, confText);
+    await _extractModuleInBackground(
+      archivePath,
+      stagingPath,
+      plan,
+      confText,
+      personalCopy: conf.personalCopy,
+    );
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     staging.renameSync(dir.path);
   }
@@ -791,17 +801,25 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     String archivePath,
     String stagingPath,
     Map<String, String> plan,
-    String confText,
-  ) => Isolate.run(
-    () => _extractModule(archivePath, stagingPath, plan, confText),
+    String confText, {
+    required bool personalCopy,
+  }) => Isolate.run(
+    () => _extractModule(
+      archivePath,
+      stagingPath,
+      plan,
+      confText,
+      personalCopy: personalCopy,
+    ),
   );
 
   static void _extractModule(
     String archivePath,
     String stagingPath,
     Map<String, String> plan,
-    String confText,
-  ) {
+    String confText, {
+    required bool personalCopy,
+  }) {
     final staging = Directory(stagingPath);
     if (staging.existsSync()) staging.deleteSync(recursive: true);
     staging.createSync(recursive: true);
@@ -812,6 +830,9 @@ class DeviceSwordModuleStore extends SwordModuleStore {
       }
       File('$stagingPath/module.conf')
           .writeAsStringSync(confText, encoding: utf8, flush: true);
+      if (personalCopy) {
+        File('$stagingPath/$_personalCopyMarker').writeAsStringSync('');
+      }
     } on Object {
       if (staging.existsSync()) staging.deleteSync(recursive: true);
       rethrow;
@@ -821,6 +842,13 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   }
 
   static const String _incomingPrefix = '.incoming-';
+
+  /// Empty file beside `module.conf` marking a module installed from the
+  /// reader's own backup ([SwordConf.personalCopy]).
+  static const String _personalCopyMarker = 'personal-copy';
+
+  static bool _isReservedName(String rel) =>
+      rel == 'module.conf' || rel == _personalCopyMarker;
 
   @override
   Future<void> deleteModule(String id) async {

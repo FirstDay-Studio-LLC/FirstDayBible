@@ -40,7 +40,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - **Restore from an AndBible backup:** bring your bookmarks, highlights, labels, notes, StudyPads and reading plan progress over from AndBible. You see a preview first, then choose to merge or replace. Anything that can't be brought over is listed in a report. (Importing AndBible's backed-up modules comes with SWORD support in 1.1.) This importer is written independently from real backup files; it uses no AndBible code.
 
 ## 1.1
-- [x] **Modules from an AndBible documents backup,** installed when their licence allows it (`.abmd` preview & clean-room importer skips copyrighted/encrypted modules with explanations).
+- [x] **Modules from an AndBible documents backup,** every readable module installed as the reader's own copy on their device, whatever its licence (`.abmd` preview & clean-room importer; locked or unsupported modules are skipped with explanations).
 - [x] **SWORD modules,** read by our own clean-room module reader in Dart: browse CrossWire and eBible.org repositories filtered to public-domain and openly licensed modules, preview each module's licence before install, and read Bibles, commentaries, and dictionaries offline.
 - [x] **FirstDay module list (1.1.1):** Download Documents shows the curated list from firstdaystudio.app first (only the app can fetch it), checks each package's size and SHA-256, and imports AndBible modules backups up to 512 MB from disk.
 - [x] **Church features for churches that use FirstDay Sites:** connect a congregation's FirstDay Sites server (`My Church`) to add the church's reading plan to Daily Reading, browse sermons with tappable scripture links into the reader, and keep offline personal sermon notes tied to them.

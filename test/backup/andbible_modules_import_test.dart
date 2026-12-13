@@ -54,6 +54,12 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
 '''),
         )
         ..addFile(
+          ArchiveFile.bytes('modules/texts/ztext/copyrightmod/nt.bzz', [1, 2]),
+        )
+        ..addFile(
+          ArchiveFile.bytes('modules/texts/ztext/encryptedmod/nt.bzz', [3, 4]),
+        )
+        ..addFile(
           ArchiveFile.string('mods.d/encrypted.conf', '''
 [EncryptedMod]
 DataPath=./modules/texts/ztext/encryptedmod/
@@ -69,21 +75,29 @@ CipherKey=SECRET
 
       final report = readAndBibleModulesBackup(bytes);
       expect(report.andBibleVersion, 1288);
-      expect(report.installable, hasLength(1));
-      expect(report.installable.single.conf.id, 'OpenBible');
+      // A copyrighted module from the reader's own backup installs as their
+      // own copy; only the locked one is skipped.
+      expect(report.installable.map((c) => c.conf.id), [
+        'OpenBible',
+        'CopyrightMod',
+      ]);
+      final open = report.installable.first;
       expect(
-        report.installable.single.files.keys,
+        open.files.keys,
         containsAll([
           'modules/texts/rawtext/openbible/ot',
           'modules/texts/rawtext/openbible/ot.vss',
         ]),
       );
+      expect(report.installable.every((c) => c.conf.personalCopy), isTrue);
+      final copyrighted = report.installable.last.conf;
+      expect(copyrighted.licenceDecision.allowed, isFalse);
+      expect(copyrighted.useDecision.allowed, isTrue);
+      expect(copyrighted.useDecision.shortLabel, 'Your copy');
 
-      expect(report.skipped, hasLength(2));
-      expect(
-        report.skipped.map((s) => s.moduleId),
-        containsAll(['CopyrightMod', 'EncryptedMod']),
-      );
+      expect(report.skipped.single.moduleId, 'EncryptedMod');
+      expect(report.skipped.single.reason, contains('locked'));
+      expect(report.skipped.single.reason, isNot(contains('AndBible')));
     });
     test('keeps dictionary files named from the DataPath stem', () {
       final manifest = jsonEncode({
@@ -113,5 +127,46 @@ CipherKey=SECRET
       });
       expect(candidate.unpackedBytes, 4);
     });
+
+    test('a locked module with no unlock key is skipped, not read', () {
+      final report = readAndBibleModulesBackup(
+        _modulesBackup({
+          'mods.d/locked.conf':
+              '[Locked]\nDataPath=./modules/texts/ztext/locked/\n'
+              'ModDrv=zText\nDistributionLicense=Copyrighted\nCipherKey=\n',
+          'modules/texts/ztext/locked/nt.bzz': '12',
+        }),
+      );
+      expect(report.installable, isEmpty);
+      expect(report.skipped.single.moduleId, 'Locked');
+      expect(report.skipped.single.reason, contains('locked'));
+    });
+
+    test('an unsupported module type is skipped with a reason', () {
+      final report = readAndBibleModulesBackup(
+        _modulesBackup({
+          'mods.d/book.conf':
+              '[Book]\nDataPath=./modules/genbook/rawgenbook/book/book\n'
+              'ModDrv=RawGenBook\nDistributionLicense=Copyrighted\n',
+          'modules/genbook/rawgenbook/book/book.bdt': '1',
+        }),
+      );
+      expect(report.installable, isEmpty);
+      expect(report.skipped.single.reason, contains('RawGenBook'));
+    });
   });
+}
+
+Uint8List _modulesBackup(Map<String, String> files) {
+  final archive = Archive()
+    ..addFile(
+      ArchiveFile.string(
+        'AndBibleBackupManifest.json',
+        jsonEncode({'backupType': 'MODULE_BACKUP', 'manifestVersion': 1}),
+      ),
+    );
+  for (final e in files.entries) {
+    archive.addFile(ArchiveFile.string(e.key, e.value));
+  }
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }

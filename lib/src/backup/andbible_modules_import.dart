@@ -10,8 +10,9 @@ import 'andbible_import.dart'
 import 'zip_file_reader.dart';
 import 'zip_reader.dart';
 
-/// One open-licensed SWORD module found in an AndBible `.abmd` archive,
-/// ready to install into FirstDay Bible.
+/// One SWORD module FirstDay Bible can read, found in an AndBible `.abmd`
+/// archive and ready to install as the reader's own copy
+/// ([SwordConf.personalCopy]), whatever its distribution licence.
 ///
 /// An archive read into memory carries the module's [files]. An archive read
 /// from disk ([readAndBibleModulesBackupFile]) carries [archiveEntries]
@@ -67,9 +68,9 @@ class AndBibleModulesReport {
 }
 
 /// Reads an AndBible modules backup archive (`.abmd` / `.abmd.zip`) held in
-/// memory, parses every `mods.d/*.conf` descriptor, keeps only public-domain /
-/// open-licensed supported modules, and lists restricted or unsupported ones
-/// in [AndBibleModulesReport.skipped].
+/// memory, parses every `mods.d/*.conf` descriptor, keeps every module in a
+/// format FirstDay Bible can read as the reader's own copy, and lists locked
+/// or unsupported ones in [AndBibleModulesReport.skipped].
 AndBibleModulesReport readAndBibleModulesBackup(Uint8List bytes) {
   final zip = ZipReader(bytes);
   return _readModules(
@@ -149,7 +150,10 @@ AndBibleModulesReport _readModules({
     try {
       final confBytes = readSmall(name);
       if (confBytes == null) continue;
-      conf = SwordConf.parseBytes(confBytes, sourceRepo: 'Imported backup');
+      conf = SwordConf.parseBytes(
+        confBytes,
+        sourceRepo: 'Imported backup',
+      ).asPersonalCopy();
     } on FormatException catch (e) {
       notices.add('Skipped invalid descriptor $normalized: ${e.message}');
       continue;
@@ -159,7 +163,8 @@ AndBibleModulesReport _readModules({
       continue;
     }
 
-    final decision = conf.licenceDecision;
+    // The reader's own copy: only the format matters, not the licence.
+    final decision = SwordLicencePolicy.evaluatePersonalCopy(conf);
     if (!decision.allowed) {
       skipped.add(
         AndBibleModuleSkip(

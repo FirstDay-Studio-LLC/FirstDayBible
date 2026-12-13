@@ -293,7 +293,7 @@ DistributionLicense=Public Domain
       );
 
       expect(swordStore.isInstalled('ImpBible'), isTrue);
-      expect(find.text('Installed 1 SWORD module.'), findsOneWidget);
+      expect(find.text('Installed 1 module.'), findsOneWidget);
     });
   });
 }
