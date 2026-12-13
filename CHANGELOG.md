@@ -5,7 +5,17 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.1] - 2026-12-13
+
+### Added
+- **Bibles and study books from the FirstDay list**: Download Documents now opens a short list of public-domain and openly licensed SWORD modules kept on firstdaystudio.app, with recommended ones starred. Each download comes straight from CrossWire or eBible.org and is checked against the size and SHA-256 in the list, and its licence is checked again before it installs. "Show everything from CrossWire and eBible.org" still lists every open module, and the app falls back to those repositories if the list can't be reached.
+
+### Changed
+- **Bigger AndBible modules backups**: `.abmd` backups up to 512 MB now import. The file is copied to the phone's cache and read from disk in pieces instead of all at once, free space is checked first, and every file is size- and CRC-checked as it is unpacked. A failed import leaves nothing half installed.
+- **Module downloads** from CrossWire now use its real package address, and dictionaries whose files sit beside their folder name install correctly.
+
+### Removed
+- **Google Drive backup**: The optional Google Drive automatic backup, its sign-in and the release-build OAuth client IDs are gone. Backups are saved to and restored from a file. On first launch the app deletes any Drive sign-in an earlier build stored on the phone.
 
 ### Fixed
 - **Clearing the mark on a verse you jumped to**: Opening a verse from search, a bookmark, a cross reference, a study pad or a link marks it, and that mark could only be cleared by changing chapter. Tap the verse and choose "No highlight" to remove it (saved highlights are not changed unless the verse has one). In split view, tap a marked row to remove the mark.

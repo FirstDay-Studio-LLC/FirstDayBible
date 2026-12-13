@@ -42,6 +42,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 ## 1.1
 - [x] **Modules from an AndBible documents backup,** installed when their licence allows it (`.abmd` preview & clean-room importer skips copyrighted/encrypted modules with explanations).
 - [x] **SWORD modules,** read by our own clean-room module reader in Dart: browse CrossWire and eBible.org repositories filtered to public-domain and openly licensed modules, preview each module's licence before install, and read Bibles, commentaries, and dictionaries offline.
+- [x] **FirstDay module list (1.1.1):** Download Documents shows the curated list from firstdaystudio.app first (only the app can fetch it), checks each package's size and SHA-256, and imports AndBible modules backups up to 512 MB from disk.
 - [x] **Church features for churches that use FirstDay Sites:** connect a congregation's FirstDay Sites server (`My Church`) to add the church's reading plan to Daily Reading, browse sermons with tappable scripture links into the reader, and keep offline personal sermon notes tied to them.
 - [x] **Clear the mark on a verse you jumped to:** tap the verse and choose "No highlight", or in split view tap the marked row.
 
