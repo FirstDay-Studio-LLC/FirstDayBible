@@ -44,6 +44,7 @@ Status: **in development.** The app foundation is in place (Flutter app for Andr
 - [x] **Modules from an AndBible documents backup,** installed when their licence allows it (`.abmd` preview & clean-room importer skips copyrighted/encrypted modules with explanations).
 - [x] **SWORD modules,** read by our own clean-room module reader in Dart: browse CrossWire and eBible.org repositories filtered to public-domain and openly licensed modules, preview each module's licence before install, and read Bibles, commentaries, and dictionaries offline.
 - [x] **Church features for churches that use FirstDay Sites:** connect a congregation's FirstDay Sites server (`My Church`) to add the church's reading plan to Daily Reading, browse sermons with tappable scripture links into the reader, and keep offline personal sermon notes tied to them.
+- [x] **Clear the mark on a verse you jumped to:** tap the verse and choose "No highlight", or in split view tap the marked row.
 
 ## Possible later releases
 - **Study guide for each day's reading:** a chapter summary, a short quiz, a map of the places in the reading and a timeline of its events. The screens are built but turned off in 1.0, because every summary, question, place and date must be reviewed by a person before it ships. They may come in a later release once that review is done.

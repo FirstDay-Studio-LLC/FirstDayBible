@@ -27,6 +27,9 @@ class VerseActionsSheet extends StatelessWidget {
     this.onWords,
     this.word,
     this.onWord,
+    this.reader,
+    this.isJumpMarked,
+    this.onClearJumpMark,
   });
 
   final VerseRef ref;
@@ -59,6 +62,16 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the Hebrew or Greek behind [word]; hidden when null.
   final VoidCallback? onWord;
 
+  /// Tells the sheet when [isJumpMarked] may have changed, or null.
+  final Listenable? reader;
+
+  /// Whether [ref] is marked because the reader jumped to it, such as from
+  /// a search result, a bookmark or a link. That mark is not saved.
+  final bool Function()? isJumpMarked;
+
+  /// Removes the jump mark; "No highlight" calls it when [isJumpMarked].
+  final VoidCallback? onClearJumpMark;
+
   /// Opens the sheet for [ref].
   static Future<void> show(
     BuildContext context, {
@@ -73,6 +86,9 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onWords,
     String? word,
     VoidCallback? onWord,
+    Listenable? reader,
+    bool Function()? isJumpMarked,
+    VoidCallback? onClearJumpMark,
   }) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -89,6 +105,9 @@ class VerseActionsSheet extends StatelessWidget {
       onWords: onWords,
       word: word,
       onWord: onWord,
+      reader: reader,
+      isJumpMarked: isJumpMarked,
+      onClearJumpMark: onClearJumpMark,
     ),
   );
 
@@ -103,10 +122,16 @@ class VerseActionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final reader = this.reader;
     return ListenableBuilder(
-      listenable: annotations,
+      listenable: reader == null
+          ? annotations
+          : Listenable.merge([annotations, reader]),
       builder: (context, _) {
         final mark = annotations[ref];
+        final saved = mark?.highlight != null;
+        final jumpMarked =
+            onClearJumpMark != null && (isJumpMarked?.call() ?? false);
         final bookmarked = mark?.bookmarked ?? false;
         final note = mark?.note ?? '';
         return SafeArea(
@@ -174,9 +199,14 @@ class VerseActionsSheet extends StatelessWidget {
                       IconButton(
                         key: const ValueKey('highlight-none'),
                         tooltip: 'No highlight',
-                        onPressed: mark?.highlight == null
+                        // Also removes the mark left by jumping to the
+                        // verse, which looks like a highlight.
+                        onPressed: !saved && !jumpMarked
                             ? null
-                            : () => annotations.setHighlight(ref, null),
+                            : () {
+                                if (saved) annotations.setHighlight(ref, null);
+                                if (jumpMarked) onClearJumpMark?.call();
+                              },
                         icon: const Icon(Icons.format_color_reset_outlined),
                       ),
                     ],
@@ -419,6 +449,9 @@ void showVerseActions(
   VoidCallback? onWords,
   String? word,
   VoidCallback? onWord,
+  Listenable? reader,
+  bool Function()? isJumpMarked,
+  VoidCallback? onClearJumpMark,
 }) => unawaited(
   VerseActionsSheet.show(
     context,
@@ -433,6 +466,9 @@ void showVerseActions(
     onWords: onWords,
     word: word,
     onWord: onWord,
+    reader: reader,
+    isJumpMarked: isJumpMarked,
+    onClearJumpMark: onClearJumpMark,
   ),
 );
 

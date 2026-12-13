@@ -1,5 +1,6 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'package:firstday_bible/src/annotations/annotations.dart';
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/bible/bible_text.dart';
 import 'package:firstday_bible/src/bible/books.dart';
@@ -9,6 +10,7 @@ import 'package:firstday_bible/src/reader/compare_layout.dart';
 import 'package:firstday_bible/src/reader/reader_controller.dart';
 import 'package:firstday_bible/src/reader/reader_page.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,6 +97,37 @@ void main() {
     });
   });
 
+  group('ReaderController.clearFocus', () {
+    test('removes the mark and stays on the chapter', () {
+      final c = ReaderController(loader: FakeBibleLoader().call)
+        ..openPassage(
+          Passage.verses(VerseRef(jhn, 3, 16), VerseRef(jhn, 3, 18)),
+        );
+      final request = c.focusRequest;
+      var notified = 0;
+      c
+        ..addListener(() => notified++)
+        ..clearFocus();
+      expect((c.book, c.chapter), (jhn, 3));
+      expect((c.focusStart, c.focusEnd), (null, null));
+      // Removing the mark doesn't ask the screen to scroll.
+      expect(c.focusRequest, request);
+      expect(notified, 1);
+
+      // Nothing to remove: nothing changes.
+      c.clearFocus();
+      expect(notified, 1);
+    });
+
+    test('jumping to the same verse again marks it again', () {
+      final c = ReaderController(loader: FakeBibleLoader().call)
+        ..openPassage(Passage.verses(VerseRef(jhn, 3, 16)))
+        ..clearFocus()
+        ..openPassage(Passage.verses(VerseRef(jhn, 3, 16)));
+      expect((c.focusStart, c.focusEnd), (16, 16));
+    });
+  });
+
   Future<void> pumpView(WidgetTester tester, Widget view) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
     await tester.pumpAndSettle();
@@ -173,5 +206,152 @@ void main() {
     expect(find.text('John 3'), findsOneWidget);
     final view = tester.widget<ChapterView>(find.byType(ChapterView));
     expect(view.focus, (16, 16));
+  });
+
+  testWidgets('a marked row in the split view can be tapped to unmark it', (
+    tester,
+  ) async {
+    var cleared = 0;
+    await pumpView(
+      tester,
+      CompareView(
+        leftTitle: 'A',
+        rightTitle: 'B',
+        rows: pairVerses(longChapter(5), longChapter(5)),
+        footer: 'Test',
+        focus: (2, 3),
+        focusRequest: 1,
+        onClearFocus: () => cleared++,
+      ),
+    );
+    // Only marked rows can be tapped.
+    expect(find.byKey(const ValueKey('compare-marked-1')), findsNothing);
+    expect(find.byKey(const ValueKey('compare-marked-4')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('compare-marked-3')));
+    await tester.pump();
+    expect(cleared, 1);
+  });
+
+  testWidgets('a split view without a way to unmark has no tappable rows', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      CompareView(
+        leftTitle: 'A',
+        rightTitle: 'B',
+        rows: pairVerses(longChapter(5), longChapter(5)),
+        footer: 'Test',
+        focus: (2, 2),
+        focusRequest: 1,
+      ),
+    );
+    expect(find.byKey(const ValueKey('compare-marked-2')), findsNothing);
+  });
+
+  group('removing the mark from a verse jumped to', () {
+    final gen12 = VerseRef(gen, 1, 2);
+
+    Future<(ReaderController, MemoryAnnotationStore)> start(
+      WidgetTester tester,
+    ) async {
+      final store = MemoryAnnotationStore();
+      await tester.pumpWidget(
+        FirstDayBibleApp(
+          store: MemorySettingsStore(),
+          annotationStore: store,
+          bibleLoader: FakeBibleLoader().call,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
+      return (reader.controller, store);
+    }
+
+    Future<void> tapVerse(WidgetTester tester, String text) async {
+      final rich = find.textContaining(text, findRichText: true).first;
+      final paragraph = tester.renderObject<RenderParagraph>(rich);
+      final plain = paragraph.text.toPlainText();
+      final offset = plain.indexOf(text) + 1;
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: offset, extentOffset: offset + 1),
+      );
+      final origin = paragraph.localToGlobal(Offset.zero);
+      await tester.tapAt(origin + boxes.first.toRect().center);
+      await tester.pumpAndSettle();
+    }
+
+    IconButton noHighlight(WidgetTester tester) =>
+        tester.widget<IconButton>(find.byKey(const ValueKey('highlight-none')));
+
+    testWidgets('"No highlight" removes the mark', (tester) async {
+      final (controller, store) = await start(tester);
+      controller.openPassage(Passage.verses(gen12));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChapterView>(find.byType(ChapterView)).focus, (
+        2,
+        2,
+      ));
+
+      await tapVerse(tester, 'Gamma two.');
+      expect(find.text('Genesis 1:2'), findsOneWidget);
+      expect(noHighlight(tester).onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const ValueKey('highlight-none')));
+      await tester.pumpAndSettle();
+      expect(controller.focusStart, isNull);
+      expect(
+        tester.widget<ChapterView>(find.byType(ChapterView)).focus,
+        isNull,
+      );
+      // Nothing is left to remove, and still on the same chapter.
+      expect(noHighlight(tester).onPressed, isNull);
+      expect((controller.book, controller.chapter), (gen, 1));
+      // Nothing saved was touched.
+      expect(store.text, isNull);
+    });
+
+    testWidgets('it removes a saved highlight and the mark together', (
+      tester,
+    ) async {
+      final (controller, store) = await start(tester);
+      controller.openPassage(Passage.verses(gen12));
+      await tester.pumpAndSettle();
+      await tapVerse(tester, 'Gamma two.');
+
+      await tester.tap(find.byKey(const ValueKey('highlight-green')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('highlight-none')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 10));
+
+      expect(controller.focusStart, isNull);
+      expect(decodeAnnotations(store.text!)[gen12]?.highlight, isNull);
+    });
+
+    testWidgets('a verse outside the mark leaves the mark alone', (
+      tester,
+    ) async {
+      final (controller, _) = await start(tester);
+      controller.openPassage(Passage.verses(gen12));
+      await tester.pumpAndSettle();
+
+      await tapVerse(tester, 'alpha one.');
+      expect(find.text('Genesis 1:1'), findsOneWidget);
+      expect(noHighlight(tester).onPressed, isNull);
+      expect(controller.focusStart, 2);
+    });
+
+    testWidgets('a saved highlight alone is removed as before', (tester) async {
+      final (controller, store) = await start(tester);
+      await tapVerse(tester, 'Gamma two.');
+      await tester.tap(find.byKey(const ValueKey('highlight-blue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('highlight-none')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(decodeAnnotations(store.text!)[gen12]?.highlight, isNull);
+      expect(controller.focusStart, isNull);
+    });
   });
 }
