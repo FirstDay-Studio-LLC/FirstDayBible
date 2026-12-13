@@ -167,7 +167,8 @@ Future<Uint8List> _defaultHttpGet(Uri uri) async {
   if (uri.scheme != 'https') {
     throw FormatException('Only HTTPS requests are allowed: $uri');
   }
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  final client = HttpClient();
+  client.connectionTimeout = const Duration(seconds: 20);
   try {
     final req = await client.getUrl(uri);
     final res = await req.close();
@@ -198,8 +199,12 @@ abstract class SwordModuleStore extends ChangeNotifier {
   bool get isLoaded => _loaded;
 
   List<SwordConf> get installedModules {
-    final list = _modules.values.toList()
-      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final list = _modules.values.toList();
+    list.sort((a, b) {
+      final left = a.title.toLowerCase();
+      final right = b.title.toLowerCase();
+      return left.compareTo(right);
+    });
     return List<SwordConf>.unmodifiable(list);
   }
 
@@ -289,9 +294,8 @@ abstract class SwordModuleStore extends ChangeNotifier {
   }
 
   void _setLoaded(Iterable<SwordConf> modules) {
-    _modules
-      ..clear()
-      ..addEntries([for (final m in modules) MapEntry(m.id, m)]);
+    _modules.clear();
+    _modules.addEntries([for (final m in modules) MapEntry(m.id, m)]);
     _loaded = true;
     notifyListeners();
   }
@@ -420,11 +424,8 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   }
 
   static String? _sanitizeRelativePath(String path) {
-    final parts = path
-        .replaceAll('\\', '/')
-        .split('/')
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final normalized = path.replaceAll('\\', '/');
+    final parts = normalized.split('/').where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return null;
     for (final p in parts) {
       if (p == '.' || p == '..') return null;

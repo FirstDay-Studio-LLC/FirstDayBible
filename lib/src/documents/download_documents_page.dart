@@ -167,10 +167,29 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     setState(() => _type = choice < 0 ? null : DocumentType.values[choice]);
   }
 
-  void _showDetails(
-    LibraryDocument doc, {
-    SwordCatalogEntry? catalogEntry,
-  }) {
+  Future<void> _installSwordModule({
+    required SwordModuleStore store,
+    required SwordCatalogEntry entry,
+    required LibraryDocument doc,
+    required BuildContext sheetContext,
+    required ScaffoldMessengerState messenger,
+    required VoidCallback onFailure,
+  }) async {
+    try {
+      final repo = widget.repository ?? SwordRepositoryClient();
+      final files = await repo.downloadModuleFiles(entry);
+      await store.installFromFiles(entry.conf, files);
+      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+      messenger.showSnackBar(SnackBar(content: Text('Installed ${doc.id}.')));
+    } on Object {
+      onFailure();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not install ${doc.id}.')),
+      );
+    }
+  }
+
+  void _showDetails(LibraryDocument doc, {SwordCatalogEntry? catalogEntry}) {
     final store = widget.swordStore;
     final messenger = ScaffoldMessenger.of(context);
     var working = false;
@@ -225,40 +244,20 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                               ? null
                               : () async {
                                   setSheetState(() => working = true);
-                                  try {
-                                    final repo =
-                                        widget.repository ??
-                                        SwordRepositoryClient();
-                                    final files = await repo
-                                        .downloadModuleFiles(catalogEntry);
-                                    await store.installFromFiles(
-                                      catalogEntry.conf,
-                                      files,
-                                    );
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop();
-                                    }
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text('Installed ${doc.id}.'),
-                                      ),
-                                    );
-                                  } on Object {
-                                    setSheetState(() => working = false);
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Could not install ${doc.id}.',
-                                        ),
-                                      ),
-                                    );
-                                  }
+                                  await _installSwordModule(
+                                    store: store,
+                                    entry: catalogEntry,
+                                    doc: doc,
+                                    sheetContext: sheetContext,
+                                    messenger: messenger,
+                                    onFailure: () {
+                                      setSheetState(() => working = false);
+                                    },
+                                  );
                                 },
                           child: Text(working ? 'Installing...' : 'Install'),
                         ),
-                      if (store != null &&
-                          isInstalled &&
-                          store.isInstalled(doc.id))
+                      if (store != null && store.isInstalled(doc.id))
                         TextButton(
                           key: ValueKey('remove-sword-${doc.id}'),
                           onPressed: working
@@ -287,11 +286,15 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final shown = _shown;
-    final footerText = widget.swordStore == null
-        ? 'Everything above comes with the app and works offline.'
-        : 'Browse CrossWire and eBible.org SWORD libraries to download '
-              'additional Bibles, commentaries and dictionaries. Only open '
-              'and public-domain modules are listed.';
+    final String footerText;
+    if (widget.swordStore == null) {
+      footerText = 'Everything above comes with the app and works offline.';
+    } else {
+      footerText =
+          'Browse CrossWire and eBible.org SWORD libraries to download '
+          'additional Bibles, commentaries and dictionaries. Only open '
+          'and public-domain modules are listed.';
+    }
     final String browseLabel;
     if (_loadingCatalog) {
       browseLabel = 'Loading library...';
@@ -392,8 +395,8 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     TextSpan(
-                      text: '${item.doc.language.label} · '
-                          '${item.doc.publisher}',
+                      text:
+                          '${item.doc.language.label} · ${item.doc.publisher}',
                     ),
                   ],
                 ),

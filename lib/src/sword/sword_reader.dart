@@ -210,10 +210,8 @@ class SwordReader {
 
   /// Escapes backslashes and braces so [DictionaryEntry] stores plain prose
   /// safely using `#FDDICT1` escaping rules.
-  static String _escapeDictionaryBody(String prose) => prose
-      .replaceAll('\\', r'\\')
-      .replaceAll('{', '(')
-      .replaceAll('}', ')');
+  static String _escapeDictionaryBody(String prose) =>
+      prose.replaceAll('\\', r'\\').replaceAll('{', '(').replaceAll('}', ')');
 
   static bool _isUtf8(SwordConf conf) {
     final enc = conf['encoding'].trim().toLowerCase();
