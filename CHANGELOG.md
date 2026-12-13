@@ -5,6 +5,14 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-13
+
+### Changed
+- **One import button**: Backup and restore has a single "Import backup or modules" button. It reads the chosen file to tell what it is (a FirstDay Bible backup, a notes backup archive or a modules backup archive) and opens the right preview, so there is no second button to pick. Messages, titles and hints no longer name another app, and the size, path, CRC and licence checks are unchanged.
+
+### Added
+- **Tap empty space to clear a marked verse**: After jumping to a verse from search, a bookmark, a cross reference, a study pad or a link, tap anywhere in the chapter that isn't a verse (the margins, between paragraphs or below the chapter) to remove the mark. Tapping a verse still opens its actions, and the chapter stays where it was. This works in split view too.
+
 ## [1.1.1] - 2026-12-13
 
 ### Added

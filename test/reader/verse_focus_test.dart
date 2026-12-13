@@ -249,6 +249,104 @@ void main() {
     expect(find.byKey(const ValueKey('compare-marked-2')), findsNothing);
   });
 
+  testWidgets('tapping empty space unmarks without moving the chapter', (
+    tester,
+  ) async {
+    (int, int)? focus = (90, 90);
+    var request = 1;
+    var cleared = 0;
+    final verse = find.textContaining('verse 90.', findRichText: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ChapterView(
+              blocks: layoutChapter(longChapter(120)),
+              footer: 'Test',
+              focus: focus,
+              focusRequest: request,
+              onClearFocus: focus == null
+                  ? null
+                  : () => setState(() {
+                      cleared++;
+                      focus = null;
+                      request++;
+                    }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(onScreen(tester, verse), isTrue);
+    final before = tester.getRect(verse).top;
+
+    // The left margin holds no verse.
+    final scroll = tester.getRect(find.byKey(const ValueKey('chapter-scroll')));
+    await tester.tapAt(Offset(scroll.left + 4, tester.getCenter(verse).dy));
+    await tester.pumpAndSettle();
+
+    expect(cleared, 1);
+    expect(tester.widget<ChapterView>(find.byType(ChapterView)).focus, isNull);
+    // The chapter stays where it was.
+    expect(tester.getRect(verse).top, before);
+
+    // With nothing marked, another tap does nothing.
+    await tester.tapAt(Offset(scroll.left + 4, tester.getCenter(verse).dy));
+    await tester.pumpAndSettle();
+    expect(cleared, 1);
+  });
+
+  testWidgets('tapping a verse does not count as empty space', (tester) async {
+    var cleared = 0;
+    final tapped = <String>[];
+    await pumpView(
+      tester,
+      ChapterView(
+        blocks: layoutChapter(longChapter(5)),
+        footer: 'Test',
+        focus: (2, 2),
+        focusRequest: 1,
+        onClearFocus: () => cleared++,
+        onVerseTap: tapped.add,
+      ),
+    );
+    final rich = find.textContaining('verse 3.', findRichText: true).first;
+    final paragraph = tester.renderObject<RenderParagraph>(rich);
+    final boxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 3, extentOffset: 4),
+    );
+    await tester.tapAt(
+      paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
+    );
+    await tester.pumpAndSettle();
+    expect(tapped, ['3']);
+    expect(cleared, 0);
+  });
+
+  testWidgets('tapping empty space in the split view unmarks too', (
+    tester,
+  ) async {
+    var cleared = 0;
+    await pumpView(
+      tester,
+      CompareView(
+        leftTitle: 'A',
+        rightTitle: 'B',
+        rows: pairVerses(longChapter(5), longChapter(5)),
+        footer: 'Test',
+        focus: (2, 2),
+        focusRequest: 1,
+        onClearFocus: () => cleared++,
+      ),
+    );
+    final scroll = tester.getRect(find.byKey(const ValueKey('compare-scroll')));
+    // Below the chapter's end there is nothing to tap.
+    await tester.tapAt(Offset(scroll.center.dx, scroll.bottom - 4));
+    await tester.pump();
+    expect(cleared, 1);
+  });
+
   group('removing the mark from a verse jumped to', () {
     final gen12 = VerseRef(gen, 1, 2);
 
@@ -340,6 +438,25 @@ void main() {
       expect(find.text('Genesis 1:1'), findsOneWidget);
       expect(noHighlight(tester).onPressed, isNull);
       expect(controller.focusStart, 2);
+    });
+
+    testWidgets('tapping empty space removes the mark', (tester) async {
+      final (controller, store) = await start(tester);
+      controller.openPassage(Passage.verses(gen12));
+      await tester.pumpAndSettle();
+      expect(controller.focusStart, 2);
+
+      final scroll = tester.getRect(
+        find.byKey(const ValueKey('chapter-scroll')),
+      );
+      await tester.tapAt(Offset(scroll.left + 4, scroll.top + 40));
+      await tester.pumpAndSettle();
+
+      expect(controller.focusStart, isNull);
+      // No verse actions opened, still on the same chapter, nothing saved.
+      expect(find.text('Genesis 1:2'), findsNothing);
+      expect((controller.book, controller.chapter), (gen, 1));
+      expect(store.text, isNull);
     });
 
     testWidgets('a saved highlight alone is removed as before', (tester) async {

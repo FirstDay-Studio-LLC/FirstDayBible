@@ -1,5 +1,6 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,8 @@ import 'package:firstday_bible/src/annotations/label.dart';
 import 'package:firstday_bible/src/annotations/study_pad.dart';
 import 'package:firstday_bible/src/annotations/verse_mark.dart';
 import 'package:firstday_bible/src/app.dart';
+import 'package:firstday_bible/src/backup/andbible_import.dart'
+    show unknownBackupArchiveMessage;
 import 'package:firstday_bible/src/backup/backup.dart';
 import 'package:firstday_bible/src/backup/backup_files.dart';
 import 'package:firstday_bible/src/bible/books.dart';
@@ -74,7 +77,10 @@ class _FakeBackupFileIO implements BackupFileIO {
     int maxBytes = maxModuleArchiveBytes,
   }) async {
     if (openError != null) throw openError!;
-    final bytes = nextOpenBytes;
+    final text = nextOpenText;
+    final bytes = text == null
+        ? nextOpenBytes
+        : Uint8List.fromList(utf8.encode(text));
     return bytes == null ? null : pickedFileFor(bytes);
   }
 
@@ -128,16 +134,28 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _tapImport(WidgetTester tester) =>
-    _tapVisible(tester, find.byKey(const ValueKey('import-backup-button')));
+/// Taps the one import button. Telling the file's kind runs on a background
+/// isolate, so the test waits in real time for a dialog or a message.
+Future<void> _tapImport(WidgetTester tester) async {
+  final button = find.byKey(const ValueKey('import-backup-button'));
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tapAndWaitForRealWork(
+    tester,
+    button,
+    done: () =>
+        find.byType(Dialog).evaluate().isNotEmpty ||
+        find.byType(SnackBar).evaluate().isNotEmpty,
+  );
+}
 
-Future<void> _tapImportAndBible(WidgetTester tester) => tapAndWaitForRealWork(
-  tester,
-  find.byKey(const ValueKey('import-andbible-button')),
-  done: () =>
-      find.byType(Dialog).evaluate().isNotEmpty ||
-      find.byType(SnackBar).evaluate().isNotEmpty,
-);
+/// Taps [finder] after an import started real file work, so what it starts
+/// finishes in real time.
+Future<void> _tapAfterImport(
+  WidgetTester tester,
+  Finder finder,
+  bool Function() done,
+) => tapAndWaitForRealWork(tester, finder, done: done);
 
 Uint8List _fixture(String name) =>
     File('test/backup/fixtures/$name').readAsBytesSync();
@@ -212,8 +230,11 @@ void main() {
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsOneWidget);
     expect(find.text('Backup preview'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('backup-merge-button')));
-    await tester.pumpAndSettle();
+    await _tapAfterImport(
+      tester,
+      find.byKey(const ValueKey('backup-merge-button')),
+      () => find.text('Backup merged.').evaluate().isNotEmpty,
+    );
 
     expect(find.text('Backup merged.'), findsOneWidget);
     final saved = readAnnotationsFile(annotations.text!);
@@ -246,17 +267,24 @@ void main() {
     await _openBackupPage(tester);
     await _tapImport(tester);
 
-    await tester.tap(find.byKey(const ValueKey('backup-replace-button')));
-    await tester.pumpAndSettle();
+    await _tapAfterImport(
+      tester,
+      find.byKey(const ValueKey('backup-replace-button')),
+      () => find
+          .byKey(const ValueKey('backup-replace-confirm-dialog'))
+          .evaluate()
+          .isNotEmpty,
+    );
 
     expect(
       find.byKey(const ValueKey('backup-replace-confirm-dialog')),
       findsOneWidget,
     );
-    await tester.tap(
+    await _tapAfterImport(
+      tester,
       find.byKey(const ValueKey('backup-confirm-replace-button')),
+      () => find.text('Backup restored.').evaluate().isNotEmpty,
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('Backup restored.'), findsOneWidget);
     final saved = readAnnotationsFile(annotations.text!);
@@ -289,8 +317,15 @@ void main() {
     await _tapImport(tester);
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
 
-    // Invalid file shows format error.
+    // A file that is no kind of backup says so.
     fileIO.nextOpenText = 'not json';
+    await _tapImport(tester);
+    expect(find.text(unknownBackupArchiveMessage), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // A broken FirstDay backup shows its format error.
+    fileIO.nextOpenText = '{not json';
     await _tapImport(tester);
     expect(find.text('Not a FirstDay Bible backup file'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
@@ -328,8 +363,11 @@ void main() {
     );
 
     await _tapImport(tester);
-    await tester.tap(find.byKey(const ValueKey('backup-replace-button')));
-    await tester.pumpAndSettle();
+    await _tapAfterImport(
+      tester,
+      find.byKey(const ValueKey('backup-replace-button')),
+      () => find.text('Backup restored.').evaluate().isNotEmpty,
+    );
 
     expect(find.text('Backup restored.'), findsOneWidget);
     expect(
@@ -339,7 +377,29 @@ void main() {
     expect(readAnnotationsFile(brokenStore.written!).marks.keys, {_john316});
   });
 
-  testWidgets('imports synthetic AndBible .abdb with preview and notices', (
+  testWidgets('one import button and no other app named on the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        backupFileIO: _FakeBackupFileIO(),
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openBackupPage(tester);
+
+    expect(find.byKey(const ValueKey('import-backup-button')), findsOneWidget);
+    expect(find.text('Import backup or modules'), findsOneWidget);
+    expect(find.byKey(const ValueKey('import-andbible-button')), findsNothing);
+    expect(find.textContaining('AndBible'), findsNothing);
+    expect(find.textContaining('.abdb'), findsNothing);
+    expect(find.textContaining('.abmd'), findsNothing);
+  });
+
+  testWidgets('imports a notes backup archive with preview and notices', (
     tester,
   ) async {
     final fileIO = _FakeBackupFileIO()
@@ -357,10 +417,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openBackupPage(tester);
-    await _tapImportAndBible(tester);
+    await _tapImport(tester);
 
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsOneWidget);
-    expect(find.text('AndBible backup preview'), findsOneWidget);
+    expect(find.text('Backup preview'), findsOneWidget);
+    expect(find.textContaining('AndBible'), findsNothing);
     expect(find.byKey(const ValueKey('backup-import-notices')), findsOneWidget);
     expect(find.textContaining('y1_mcheyne'), findsOneWidget);
 
@@ -377,7 +438,7 @@ void main() {
     expect(saved.pads.single.title, 'Promises');
   });
 
-  testWidgets('refuses AndBible .abmd modules backup with clear message', (
+  testWidgets('the same button previews a modules backup archive', (
     tester,
   ) async {
     final fileIO = _FakeBackupFileIO()
@@ -393,10 +454,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openBackupPage(tester);
-    await _tapImportAndBible(tester);
+    await _tapImport(tester);
 
     expect(find.byKey(const ValueKey('backup-preview-dialog')), findsNothing);
-    expect(find.textContaining('.abmd'), findsOneWidget);
+    expect(find.byKey(const ValueKey('abmd-preview-dialog')), findsOneWidget);
+    expect(find.text('Modules in this backup'), findsOneWidget);
+    expect(find.textContaining('AndBible'), findsNothing);
   });
 
   testWidgets('has no Google Drive backup and clears what it saved', (

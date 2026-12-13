@@ -709,6 +709,7 @@ class ReaderPage extends StatelessWidget {
         marks: annotations.inChapter(controller.book, controller.chapter),
         focus: _focus,
         focusRequest: controller.focusRequest,
+        onClearFocus: _showsJumpMark ? controller.clearFocus : null,
         onVerseTap: (number) => _verseActions(context, number),
         // Only translations with Strong's numbers can look a word up.
         onWordTap: biblesWithStrongs.contains(controller.translation)
@@ -896,6 +897,7 @@ class ChapterView extends StatefulWidget {
     this.marks = const {},
     this.focus,
     this.focusRequest = 0,
+    this.onClearFocus,
     this.onVerseTap,
     this.onWordTap,
     this.strongsDisplay = StrongsDisplay.off,
@@ -930,6 +932,10 @@ class ChapterView extends StatefulWidget {
 
   /// Changes each time the reader is asked to show [focus] again.
   final int focusRequest;
+
+  /// Removes the mark on [focus]; called when the reader taps space that
+  /// holds no verse. Null leaves the mark alone.
+  final VoidCallback? onClearFocus;
 
   /// Small text under the chapter, such as the translation's name.
   final String footer;
@@ -1178,16 +1184,19 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
 
     // A chapter is short enough (Psalm 119 is the longest) to build all at
     // once, which lets the reader scroll straight to any verse.
-    return SingleChildScrollView(
-      key: const ValueKey('chapter-scroll'),
-      controller: scroll,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      child: MaxWidth(
-        maxWidth: readingWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
+    return ClearMarkOnEmptyTap(
+      onClear: widget.onClearFocus,
+      child: SingleChildScrollView(
+        key: const ValueKey('chapter-scroll'),
+        controller: scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: MaxWidth(
+          maxWidth: readingWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
         ),
       ),
     );
@@ -1367,34 +1376,70 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
       );
     }
 
-    return SingleChildScrollView(
-      key: const ValueKey('compare-scroll'),
-      controller: scroll,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-      child: MaxWidth(
-        maxWidth: compareWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  const SizedBox(width: 32),
-                  Expanded(child: Text(leftTitle, style: titleStyle)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(rightTitle, style: titleStyle)),
-                ],
+    return ClearMarkOnEmptyTap(
+      onClear: onClearFocus,
+      child: SingleChildScrollView(
+        key: const ValueKey('compare-scroll'),
+        controller: scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        child: MaxWidth(
+          maxWidth: compareWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 32),
+                    Expanded(child: Text(leftTitle, style: titleStyle)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(rightTitle, style: titleStyle)),
+                  ],
+                ),
               ),
-            ),
-            for (final row in rows) rowWidget(row),
-            ChapterEnd(footer: footer, onPrevious: onPrevious, onNext: onNext),
-          ],
+              for (final row in rows) rowWidget(row),
+              ChapterEnd(
+                footer: footer,
+                onPrevious: onPrevious,
+                onNext: onNext,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Removes the mark on the verse the reader jumped to when they tap space
+/// that holds no verse: the margins, the gaps between paragraphs or the
+/// space under the chapter. Taps on a verse, a word or a button still go to
+/// that verse, word or button, because the gesture nearest the tap wins.
+///
+/// The detector is always in the tree, with [onClear] null when there is no
+/// mark, so clearing the mark never rebuilds the scroll view under it and
+/// the chapter stays where it was scrolled. Screen readers use the verse's
+/// "No highlight" action instead, so the detector adds no semantics.
+class ClearMarkOnEmptyTap extends StatelessWidget {
+  const ClearMarkOnEmptyTap({
+    super.key,
+    required this.onClear,
+    required this.child,
+  });
+
+  final VoidCallback? onClear;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('clear-mark-on-empty-tap'),
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTap: onClear,
+    child: child,
+  );
 }
 
 /// Whether the verse label [number] (such as `16` or `1-2`) covers any
