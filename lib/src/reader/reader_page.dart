@@ -578,7 +578,22 @@ class ReaderPage extends StatelessWidget {
       onWords: () => _openWords(context, ref),
       word: word,
       onWord: word == null ? null : () => _openWords(context, ref, word: word),
+      reader: controller,
+      isJumpMarked: () => _jumpMarked(ref, number),
+      onClearJumpMark: controller.clearFocus,
     );
+  }
+
+  /// Whether verse [number] of [ref]'s chapter is marked because the
+  /// reader jumped to it. The verse being read aloud doesn't count.
+  bool _jumpMarked(VerseRef ref, String number) {
+    final start = controller.focusStart;
+    if (start == null ||
+        controller.book != ref.book ||
+        controller.chapter != ref.chapter) {
+      return false;
+    }
+    return overlapsFocus(number, (start, controller.focusEnd ?? start));
   }
 
   void _openWords(BuildContext context, VerseRef ref, {String? word}) {
@@ -611,6 +626,13 @@ class ReaderPage extends StatelessWidget {
     }
     final start = controller.focusStart;
     return start == null ? null : (start, controller.focusEnd ?? start);
+  }
+
+  /// Whether the marked verses on screen are the ones jumped to, not the
+  /// verse being read aloud.
+  bool get _showsJumpMark {
+    final start = controller.focusStart;
+    return start != null && _focus == (start, controller.focusEnd ?? start);
   }
 
   Widget _body(BuildContext context) {
@@ -655,6 +677,7 @@ class ReaderPage extends StatelessWidget {
           textSize: settings.textSize,
           focus: _focus,
           focusRequest: controller.focusRequest,
+          onClearFocus: _showsJumpMark ? controller.clearFocus : null,
           onPrevious: controller.hasPrevious ? controller.previous : null,
           onNext: controller.hasNext ? controller.next : null,
           startAtEnd: controller.openAtEnd,
@@ -1183,6 +1206,7 @@ class CompareView extends StatefulWidget {
     this.textSize = defaultTextSize,
     this.focus,
     this.focusRequest = 0,
+    this.onClearFocus,
     this.onPrevious,
     this.onNext,
     this.startAtEnd = false,
@@ -1190,6 +1214,10 @@ class CompareView extends StatefulWidget {
 
   /// Opens scrolled to the end of the chapter.
   final bool startAtEnd;
+
+  /// Called when a marked row is tapped, to remove the mark; marked rows
+  /// can't be tapped when null.
+  final VoidCallback? onClearFocus;
 
   /// Short names of the two translations, shown above each column.
   final String leftTitle;
@@ -1245,6 +1273,7 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
       :footer,
       :textSize,
       :focus,
+      :onClearFocus,
       :onPrevious,
       :onNext,
     ) = widget;
@@ -1296,7 +1325,7 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
       final focused = focus != null && overlapsFocus(row.label, focus);
       final anchor = focused && !anchored;
       if (anchor) anchored = true;
-      return DecoratedBox(
+      final box = DecoratedBox(
         key: anchor ? focusAnchor : null,
         decoration: BoxDecoration(
           color: focused ? theme.colorScheme.secondaryContainer : null,
@@ -1322,6 +1351,18 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
               Expanded(child: side(row.right, row)),
             ],
           ),
+        ),
+      );
+      if (!focused || onClearFocus == null) return box;
+      // Tapping a marked row removes the mark, as "No highlight" does in
+      // the one-translation view.
+      return Semantics(
+        onTapHint: 'remove the mark',
+        child: GestureDetector(
+          key: ValueKey('compare-marked-${row.label}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onClearFocus,
+          child: box,
         ),
       );
     }

@@ -264,6 +264,14 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes the mark from the verses the reader was asked to show,
+  /// staying where it is. Saved highlights are not touched.
+  void clearFocus() {
+    if (_focusStart == null) return;
+    _focusStart = _focusEnd = null;
+    notifyListeners();
+  }
+
   /// Moves to the next chapter, continuing into the next book.
   void next() {
     if (_chapter < _book.chapterCount) {

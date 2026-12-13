@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Clearing the mark on a verse you jumped to**: Opening a verse from search, a bookmark, a cross reference, a study pad or a link marks it, and that mark could only be cleared by changing chapter. Tap the verse and choose "No highlight" to remove it (saved highlights are not changed unless the verse has one). In split view, tap a marked row to remove the mark.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
