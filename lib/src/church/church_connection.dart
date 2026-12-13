@@ -9,9 +9,7 @@ import '../bible/reference.dart';
 import '../plans/reading_plan.dart';
 import '../settings/settings_store.dart';
 
-final RegExp _slugPattern = RegExp(
-  r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$',
-);
+final RegExp _slugPattern = RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
 
 /// Normalizes a church slug (`grace`) or website URL (`gracechurch.org`)
 /// to an HTTPS base URL (`https://grace.firstdaysites.com`).

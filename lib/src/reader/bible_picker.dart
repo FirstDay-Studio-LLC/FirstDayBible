@@ -10,9 +10,7 @@ class BiblePickerChoice {
   const BiblePickerChoice.bundled(BundledBible bible)
     : bundled = bible,
       sword = null;
-  const BiblePickerChoice.sword(SwordConf conf)
-    : bundled = null,
-      sword = conf;
+  const BiblePickerChoice.sword(SwordConf conf) : bundled = null, sword = conf;
 
   final BundledBible? bundled;
   final SwordConf? sword;

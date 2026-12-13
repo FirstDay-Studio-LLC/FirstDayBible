@@ -52,8 +52,9 @@ class _FakeAbmdIO implements BackupFileIO {
 
 void main() {
   group('SWORD UI & Backup .abmd integration', () {
-    testWidgets('browses, previews licence, installs, and removes SWORD module',
-        (tester) async {
+    testWidgets(
+      'browses, previews licence, installs, and removes SWORD module',
+      (tester) async {
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
       final dat = utf8.encode('Downloaded synthetic text.');
       final vss = ByteData((gen11 + 1) * 6)
@@ -134,9 +135,9 @@ Copyright=Public domain test fixture
       expect(store.isInstalled('SynRemote'), isFalse);
     });
 
-    testWidgets('CommentaryPage shows installed zCom note and steps verse', (
-      tester,
-    ) async {
+    testWidgets(
+      'CommentaryPage shows installed zCom note and steps verse',
+      (tester) async {
       final store = MemorySwordModuleStore();
       await store.load();
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
@@ -183,9 +184,9 @@ Copyright=Public domain test fixture
       );
     });
 
-    testWidgets('BackupPage imports .abmd open module into store', (
-      tester,
-    ) async {
+    testWidgets(
+      'BackupPage imports .abmd open module into store',
+      (tester) async {
       final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
       final dat = utf8.encode('Imported via abmd flow.');
       final vss = ByteData((gen11 + 1) * 6)

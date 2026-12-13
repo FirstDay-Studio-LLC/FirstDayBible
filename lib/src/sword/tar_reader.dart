@@ -83,8 +83,8 @@ class TarReader {
         continue;
       }
 
-      final combined = pendingLongName ??
-          (prefix.isEmpty ? rawName : '$prefix/$rawName');
+      final combined =
+          pendingLongName ?? (prefix.isEmpty ? rawName : '$prefix/$rawName');
       pendingLongName = null;
 
       // Skip directories (0x35), Pax headers ('x'/'g'), and non-file types.

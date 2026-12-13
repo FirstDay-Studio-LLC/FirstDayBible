@@ -182,8 +182,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
         builder: (sheetContext) => StatefulBuilder(
           builder: (sheetContext, setSheetState) {
             final theme = Theme.of(sheetContext);
-            final isInstalled =
-                store?.isInstalled(doc.id) ?? doc.installed;
+            final isInstalled = store?.isInstalled(doc.id) ?? doc.installed;
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
@@ -422,11 +421,11 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                           child: Text(
                             widget.swordStore == null
                                 ? 'Everything above comes with the app and '
-                                    'works offline.'
+                                  'works offline.'
                                 : 'Browse CrossWire and eBible.org SWORD '
-                                    'libraries to download additional Bibles, '
-                                    'commentaries and dictionaries. Only open '
-                                    'and public-domain modules are listed.',
+                                  'libraries to download additional Bibles, '
+                                  'commentaries and dictionaries. Only open '
+                                  'and public-domain modules are listed.',
                             style: theme.textTheme.bodyMedium,
                           ),
                         ),

@@ -44,8 +44,9 @@ void main() {
   });
 
   group('ChurchClient, ChurchStore & SermonNotesStore', () {
-    test('fetches home, searches sermons, and loads church reading plan',
-        () async {
+    test(
+      'fetches home, searches sermons, and loads church reading plan',
+      () async {
       final uris = <Uri>[];
       final client = ChurchClient(
         httpGet: (uri) async {
@@ -129,8 +130,9 @@ void main() {
       );
     });
 
-    test('persists church connection, reading plan, and offline sermon notes',
-        () async {
+    test(
+      'persists church connection, reading plan, and offline sermon notes',
+      () async {
       final store = MemorySettingsStore({
         SettingKeys.churchConnection: '{not-valid-json',
         SettingKeys.sermonNotes: '[bad',

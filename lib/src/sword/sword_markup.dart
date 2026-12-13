@@ -69,10 +69,7 @@ class SwordMarkup {
       for (final line in work.split('\n'))
         line.replaceAll(RegExp(r'[ \t]+'), ' ').trim(),
     ];
-    return lines
-        .join('\n')
-        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-        .trim();
+    return lines.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
   /// Decodes standard XML and numeric character entities.

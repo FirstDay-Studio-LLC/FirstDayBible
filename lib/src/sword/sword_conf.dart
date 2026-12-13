@@ -174,8 +174,7 @@ class SwordConf {
 
   bool get isEncrypted => cipherKey.trim().isNotEmpty;
 
-  bool get isFourByteIndex =>
-      driver.toLowerCase().endsWith('4');
+  bool get isFourByteIndex => driver.toLowerCase().endsWith('4');
 
   bool get isCompressedDriver {
     final d = driver.toLowerCase();

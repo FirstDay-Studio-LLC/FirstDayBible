@@ -85,9 +85,7 @@ class _ChurchPageState extends State<ChurchPage> {
       if (mounted) setState(() => _error = e.message);
     } on Object {
       if (mounted) {
-        setState(
-          () => _error = 'Could not reach that FirstDay Sites church.',
-        );
+        setState(() => _error = 'Could not reach that FirstDay Sites church.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -119,9 +117,7 @@ class _ChurchPageState extends State<ChurchPage> {
   }
 
   Future<void> _importPlanDialog(ChurchConnection? conn) async {
-    final controller = TextEditingController(
-      text: conn?.readingPlanUrl ?? '',
-    );
+    final controller = TextEditingController(text: conn?.readingPlanUrl ?? '');
     var urlMode = true;
     final messenger = ScaffoldMessenger.of(context);
     final result = await showDialog<String>(
@@ -352,10 +348,7 @@ class _ChurchPageState extends State<ChurchPage> {
                           'church website to follow it under Daily Reading.',
                         )
                       else ...[
-                        Text(
-                          plan.name,
-                          style: theme.textTheme.titleSmall,
-                        ),
+                        Text(plan.name, style: theme.textTheme.titleSmall),
                         if (plan.description.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(plan.description),
@@ -515,9 +508,7 @@ class SermonDetailPage extends StatefulWidget {
 class _SermonDetailPageState extends State<SermonDetailPage> {
   late final TextEditingController _note = TextEditingController(
     text:
-        widget.sermonNotes
-            .noteFor(widget.churchUrl, widget.sermon.id)
-            ?.body ??
+        widget.sermonNotes.noteFor(widget.churchUrl, widget.sermon.id)?.body ??
         '',
   );
 
@@ -585,8 +576,10 @@ class _SermonDetailPageState extends State<SermonDetailPage> {
             Text(s.description, style: theme.textTheme.bodyLarge),
           ],
           const Divider(height: 32),
-          Text('Your sermon notes (saved offline)',
-              style: theme.textTheme.titleMedium),
+          Text(
+            'Your sermon notes (saved offline)',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           TextField(
             key: const ValueKey('sermon-note-field'),

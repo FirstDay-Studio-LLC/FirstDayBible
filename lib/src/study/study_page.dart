@@ -74,15 +74,14 @@ class _StudyPageState extends State<StudyPage> {
   Future<void> _openCommentaries(
     BuildContext context,
     SwordModuleStore store,
-  ) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => CommentaryPage(
-            swordStore: store,
-            onOpenDownloads: widget.onOpenDownloads,
-          ),
-        ),
-      );
+  ) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => CommentaryPage(
+        swordStore: store,
+        onOpenDownloads: widget.onOpenDownloads,
+      ),
+    ),
+  );
 
   @override
   void dispose() {

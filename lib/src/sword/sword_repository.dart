@@ -198,9 +198,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
 
   List<SwordConf> get installedModules {
     final list = _modules.values.toList()
-      ..sort(
-        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
+      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return List<SwordConf>.unmodifiable(list);
   }
 
@@ -315,10 +313,7 @@ class MemorySwordModuleStore extends SwordModuleStore {
       _data[id] ?? const {};
 
   @override
-  Future<void> writeModule(
-    SwordConf conf,
-    Map<String, Uint8List> files,
-  ) async {
+  Future<void> writeModule(SwordConf conf, Map<String, Uint8List> files) async {
     _data[conf.id] = {
       for (final e in files.entries) e.key: Uint8List.fromList(e.value),
     };
@@ -392,10 +387,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   }
 
   @override
-  Future<void> writeModule(
-    SwordConf conf,
-    Map<String, Uint8List> files,
-  ) async {
+  Future<void> writeModule(SwordConf conf, Map<String, Uint8List> files) async {
     final dir = _moduleDir(conf.id);
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);

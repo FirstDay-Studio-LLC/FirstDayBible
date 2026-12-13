@@ -16,9 +16,9 @@ import '../study/fake_lexicon.dart';
 
 void main() {
   group('My Church flow', () {
-    testWidgets('connects, saves sermon note, jumps to reader, adds plan', (
-      tester,
-    ) async {
+    testWidgets(
+      'connects, saves sermon note, jumps to reader, adds plan',
+      (tester) async {
       final client = ChurchClient(
         httpGet: (uri) async {
           if (uri.path.endsWith('/app/api/v1/home')) {
@@ -125,8 +125,9 @@ void main() {
       expect(find.text('Oak Hill Plan'), findsOneWidget);
     });
 
-    testWidgets('deep link with church param offers non-silent connect prompt',
-        (tester) async {
+    testWidgets(
+      'deep link with church param offers non-silent connect prompt',
+      (tester) async {
       await tester.pumpWidget(
         FirstDayBibleApp(
           store: MemorySettingsStore(),

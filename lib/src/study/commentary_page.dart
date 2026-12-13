@@ -13,14 +13,12 @@ class CommentaryPage extends StatefulWidget {
   const CommentaryPage({
     super.key,
     required this.swordStore,
-    VerseRef? initialVerse,
+    this.initialVerse,
     this.onOpenDownloads,
-  }) : initialVerse = initialVerse ?? _defaultVerse;
-
-  static final VerseRef _defaultVerse = VerseRef(bibleBooks.first, 1, 1);
+  });
 
   final SwordModuleStore swordStore;
-  final VerseRef initialVerse;
+  final VerseRef? initialVerse;
   final VoidCallback? onOpenDownloads;
 
   @override
@@ -28,7 +26,9 @@ class CommentaryPage extends StatefulWidget {
 }
 
 class _CommentaryPageState extends State<CommentaryPage> {
-  late VerseRef _verse = widget.initialVerse;
+  static final VerseRef _defaultVerse = VerseRef(bibleBooks.first, 1, 1);
+
+  late VerseRef _verse = widget.initialVerse ?? _defaultVerse;
   late Future<List<SwordCommentary>> _future = _loadAll();
 
   @override

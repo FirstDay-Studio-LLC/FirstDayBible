@@ -37,6 +37,8 @@ typedef OpenPassage = void Function(BuildContext context, Passage passage);
 
 class _DictionaryPageState extends State<DictionaryPage> {
   late final Future<List<BibleDictionary>> _dictionaries = _loadAll();
+  final TextEditingController _query = TextEditingController();
+  String _text = '';
 
   Future<List<BibleDictionary>> _loadAll() async {
     final bundled = await (widget.loader ?? loadBundledDictionaries)();
@@ -52,8 +54,6 @@ class _DictionaryPageState extends State<DictionaryPage> {
     }
     return [...bundled, ...extra];
   }
-  final TextEditingController _query = TextEditingController();
-  String _text = '';
 
   @override
   void dispose() {

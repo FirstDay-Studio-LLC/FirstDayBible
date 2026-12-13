@@ -196,10 +196,10 @@ class SwordReader {
       );
     }
 
-    return BibleDictionary(
+    return BibleDictionary.fromEntries(
       id: conf.id,
-      title: conf.title,
       meta: {
+        'title': conf.title,
         'licence': decision.shortLabel,
         'credit': conf.noticeText,
         if (conf.sourceRepo.isNotEmpty) 'source': conf.sourceRepo,
@@ -309,9 +309,7 @@ class SwordReader {
         isUtf8: isUtf8,
       );
       if (text.isNotEmpty) {
-        out[coord.bookIndex][coord.chapter].add(
-          _SlotText(coord.verse, text),
-        );
+        out[coord.bookIndex][coord.chapter].add(_SlotText(coord.verse, text));
       }
     }
   }
@@ -389,9 +387,7 @@ class SwordReader {
         isUtf8: isUtf8,
       );
       if (text.isNotEmpty) {
-        out[coord.bookIndex][coord.chapter].add(
-          _SlotText(coord.verse, text),
-        );
+        out[coord.bookIndex][coord.chapter].add(_SlotText(coord.verse, text));
       }
     }
   }
@@ -564,10 +560,7 @@ class SwordReader {
     return null;
   }
 
-  static Uint8List? _findByExtension(
-    Map<String, Uint8List> files,
-    String ext,
-  ) {
+  static Uint8List? _findByExtension(Map<String, Uint8List> files, String ext) {
     final lowerExt = ext.toLowerCase();
     for (final e in files.entries) {
       if (e.key.toLowerCase().endsWith(lowerExt)) return e.value;
@@ -607,10 +600,7 @@ List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
     ),
   )!;
 
-  final slots = List<_SlotCoord?>.filled(
-    endOrdinal - startOrdinal + 1,
-    null,
-  );
+  final slots = List<_SlotCoord?>.filled(endOrdinal - startOrdinal + 1, null);
 
   // Track chapter intro slots (chapter 1..N verse 0) vs numbered verses.
   for (var b = firstBook; b <= lastBook; b++) {

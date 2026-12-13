@@ -53,10 +53,7 @@ SourceType=OSIS
         isTrue,
       );
 
-      expect(
-        makeConf(cipher: 'ABCD1234').licenceDecision.allowed,
-        isFalse,
-      );
+      expect(makeConf(cipher: 'ABCD1234').licenceDecision.allowed, isFalse);
       expect(
         makeConf(
           licence: 'Copyrighted; Permission granted to distribute by CrossWire',

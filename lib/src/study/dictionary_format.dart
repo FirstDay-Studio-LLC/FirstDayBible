@@ -129,6 +129,17 @@ Passage? parseDictionaryOsis(String osis) {
 
 /// A Bible dictionary read from a `#FDDICT1` file.
 class BibleDictionary {
+  /// Creates an immutable [BibleDictionary] from pre-parsed [entries].
+  factory BibleDictionary.fromEntries({
+    required String id,
+    required Map<String, String> meta,
+    required List<DictionaryEntry> entries,
+  }) => BibleDictionary._(
+    id,
+    Map<String, String>.unmodifiable(meta),
+    List<DictionaryEntry>.unmodifiable(entries),
+  );
+
   BibleDictionary._(this.id, this.meta, this.entries) {
     for (var i = 0; i < entries.length; i++) {
       _byKey.putIfAbsent(entries[i].key, () => <int>[]).add(i);

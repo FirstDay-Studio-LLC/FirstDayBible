@@ -15,8 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('TarReader & SwordRepositoryClient', () {
-    test('extracts mods.d/*.conf from gzipped tar and filters licences',
-        () async {
+    test(
+      'extracts mods.d/*.conf from gzipped tar and filters licences',
+      () async {
       final tarArchive = Archive()
         ..addFile(
           ArchiveFile.bytes(
