@@ -55,6 +55,20 @@ int verseStart(String number) =>
 class BibleText {
   BibleText._(this.abbreviation, this.name, this.meta, this._chapters);
 
+  /// Creates an immutable [BibleText] from parsed [chapters].
+  factory BibleText.fromChapters({
+    required String abbreviation,
+    required String name,
+    Map<String, String> meta = const {},
+    required Map<String, List<List<ChapterItem>>> chapters,
+  }) => BibleText._(abbreviation, name, Map<String, String>.unmodifiable(meta), {
+    for (final entry in chapters.entries)
+      entry.key: List<List<ChapterItem>>.unmodifiable([
+        for (final chapter in entry.value)
+          List<ChapterItem>.unmodifiable(chapter),
+      ]),
+  });
+
   /// Short name such as `BSB`.
   final String abbreviation;
 
