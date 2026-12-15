@@ -1,0 +1,32 @@
+{
+  "configurations" : [
+    {
+      "id" : "FD1B0010-2F00-4000-8000-000000000002",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "preferredScreenCaptureFormat" : "video",
+    "uiTestingScreenshotsLifetime" : "keepAlways"
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Runner.xcodeproj",
+        "identifier" : "331C8080294A63A400263BE5",
+        "name" : "RunnerTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Runner.xcodeproj",
+        "identifier" : "FD1B00052F00000000000002",
+        "name" : "RunnerUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
