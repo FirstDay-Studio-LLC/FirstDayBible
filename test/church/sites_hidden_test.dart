@@ -31,4 +31,21 @@ void main() {
     expect(find.byKey(const ValueKey('menu-history')), findsOneWidget);
     expect(find.byKey(const ValueKey('menu-church')), findsNothing);
   });
+
+  testWidgets('a link with a church asks nothing while Sites is off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      FirstDayBibleApp(
+        store: MemorySettingsStore(),
+        bibleLoader: FakeBibleLoader().call,
+        planLoader: fakePlanLoader,
+        lexiconLoader: fakeLexiconLoader,
+        interlinearLoader: fakeInterlinearLoader,
+        initialLink: 'https://firstdaysites.com/bible/GEN.1.1?church=grace',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to church "grace"?'), findsNothing);
+  });
 }

@@ -136,6 +136,8 @@ void main() {
             lexiconLoader: fakeLexiconLoader,
             interlinearLoader: fakeInterlinearLoader,
             initialLink: 'https://firstdaysites.com/bible/GEN.1.1?church=grace',
+            // My Church is on only with Sites live or a church client given
+            churchClient: ChurchClient(),
           ),
         );
         await tester.pumpAndSettle();
