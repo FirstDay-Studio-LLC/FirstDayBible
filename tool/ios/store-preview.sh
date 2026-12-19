@@ -1,7 +1,7 @@
 #!/bin/bash
 # An App Store App Preview from a simulator recording (FirstDayDisplayPro issue #457), for tool/ios/store_shots.sh.
 #   store-preview.sh <recording.mov> <recording start, epoch s> <first screenshot, epoch s> <last screenshot, epoch s> <iphone|ipad> <out.mov>
-# Keeps from 2 s before the first screenshot to 3 s after the last, sped up to fit 29 s when longer and held on the
+# Keeps from 0.5 s before the first screenshot to 0.8 s after the last (never the launch or the home screen), sped up to fit 29 s when longer and held on the
 # last frame to 15.5 s when shorter (Apple takes 15 to 30 s), at the size App Store Connect takes (886 x 1920 for
 # iPhones, 1200 x 1600 for the 13" iPad), 30 fps H.264 High@4.0 ~10 Mbps with a silent 256 kbps stereo AAC track
 # (Apple's App preview specifications). Needs ffmpeg (installed with Homebrew when missing).
@@ -11,7 +11,7 @@ case "$DEV" in iphone) W=886; H=1920 ;; ipad) W=1200; H=1600 ;; *) echo "device 
 command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
 # the recording can stop before 3 s after the last screenshot: count only what it has
 RL=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$REC")
-read -r S D <<<"$(awk -v f="$FIRST" -v l="$LAST" -v t="$T0" -v r="$RL" 'BEGIN{s=f-t-2; if(s<0)s=0; e=l-t+3; if(e>r)e=r; printf "%.2f %.2f", s, e-s}')"
+read -r S D <<<"$(awk -v f="$FIRST" -v l="$LAST" -v t="$T0" -v r="$RL" 'BEGIN{s=f-t-0.5; if(s<0)s=0; e=l-t+0.8; if(e>r)e=r; printf "%.2f %.2f", s, e-s}')"
 VF="fps=30"
 read -r SPEED PAD <<<"$(awk -v d="$D" 'BEGIN{sp=1; pad=0; if(d>29) sp=d/29; else if(d<15.5) pad=15.5-d; printf "%.4f %.2f", sp, pad}')"
 [ "$SPEED" != 1.0000 ] && VF="setpts=PTS/$SPEED,$VF"
