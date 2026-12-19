@@ -47,6 +47,9 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   xcrun simctl install "$udid" "$APP"
+  # a fresh simulator shows system banners (e.g. "Ready for Apple Intelligence") a little after it boots; let them
+  # come and go before the app starts, so none lands on a screenshot or the preview
+  sleep "${FD_SETTLE:-60}"
   local dir="$OUT/raw-$size" log="$OUT/console-$size.log"; rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   # Dart's print goes to the simulator's unified log (not the launch console): follow the app's lines there
   xcrun simctl spawn "$udid" log stream --style compact --level debug \
