@@ -9,7 +9,9 @@ set -euo pipefail
 REC=$1; T0=$2; FIRST=$3; LAST=$4; DEV=$5; OUT=$6
 case "$DEV" in iphone) W=886; H=1920 ;; ipad) W=1200; H=1600 ;; *) echo "device must be iphone or ipad"; exit 2 ;; esac
 command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
-read -r S D <<<"$(awk -v f="$FIRST" -v l="$LAST" -v t="$T0" 'BEGIN{s=f-t-2; if(s<0)s=0; e=l-t+3; printf "%.2f %.2f", s, e-s}')"
+# the recording can stop before 3 s after the last screenshot: count only what it has
+RL=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$REC")
+read -r S D <<<"$(awk -v f="$FIRST" -v l="$LAST" -v t="$T0" -v r="$RL" 'BEGIN{s=f-t-2; if(s<0)s=0; e=l-t+3; if(e>r)e=r; printf "%.2f %.2f", s, e-s}')"
 VF="fps=30"
 read -r SPEED PAD <<<"$(awk -v d="$D" 'BEGIN{sp=1; pad=0; if(d>29) sp=d/29; else if(d<15.5) pad=15.5-d; printf "%.4f %.2f", sp, pad}')"
 [ "$SPEED" != 1.0000 ] && VF="setpts=PTS/$SPEED,$VF"
@@ -18,7 +20,7 @@ VF="$VF,scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H
 echo "preview: ${D}s from ${S}s, speed x$SPEED, hold ${PAD}s, ${W}x$H"
 ffmpeg -y -loglevel error -ss "$S" -t "$D" -i "$REC" -f lavfi -i anullsrc=r=48000:cl=stereo \
   -vf "$VF" -r 30 -c:v libx264 -profile:v high -level 4.0 -b:v 10M -maxrate 12M -bufsize 20M -pix_fmt yuv420p \
-  -c:a aac -b:a 256k -ar 48000 -ac 2 -shortest -t 30 -movflags +faststart "$OUT"
+  -c:a aac -b:a 256k -ar 48000 -ac 2 -shortest -t 29.5 -movflags +faststart "$OUT"
 LEN=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$OUT")
 awk -v l="$LEN" 'BEGIN{exit !(l>=15 && l<=30)}' || { echo "::error::the preview is ${LEN}s; Apple takes 15 to 30 s"; exit 1; }
 echo "preview length ${LEN}s"
