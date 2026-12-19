@@ -19,6 +19,7 @@ import 'church/church_client.dart';
 import 'church/church_connection.dart';
 import 'church/church_page.dart';
 import 'church/sermon_notes.dart';
+import 'church/sites_feature.dart';
 import 'documents/copyrights_page.dart';
 import 'documents/download_documents_page.dart';
 import 'layout.dart';
@@ -143,6 +144,10 @@ class _HomePageState extends State<HomePage> {
   late final ReaderController _reader = _openReader();
   late final ChurchStore _churchStore = ChurchStore(widget.store);
   late final SermonNotesStore _sermonNotes = SermonNotesStore(widget.store);
+
+  /// My Church is shown when FirstDay Sites is switched on, or when a church
+  /// client is given (tests).
+  bool get _sitesShown => kSitesEnabled || widget.churchClient != null;
   final StudyPane _studyPane = StudyPane();
 
   /// Keeps the reader (and where it is scrolled to) when a tablet turns and
@@ -289,6 +294,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _promptConnectChurch(String slug) {
+    if (!_sitesShown) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger
@@ -623,7 +629,7 @@ class _HomePageState extends State<HomePage> {
       onDailyReading: () => go(_openToday),
       onStudyTools: () => go(_openStudy),
       onHistory: () => go(_openHistory),
-      onChurch: () => go(_openChurch),
+      onChurch: _sitesShown ? () => go(_openChurch) : null,
       onBackup: () => go(_openBackup),
       onSettings: () => go(_openSettings),
       onDownloads: () => go(_openDownloads),

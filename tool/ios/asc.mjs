@@ -87,7 +87,7 @@ async function uploadAsset(type, attrsRel, file, check) {
   const md5 = crypto.createHash('md5').update(data).digest('hex');
   await call('PATCH', `/${type}/${made.id}`, { data: { type, id: made.id, attributes: { uploaded: true, sourceFileChecksum: md5 } } });
   if (check) {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 120; i++) {   // previews take a few minutes
       const st = (await call('GET', `/${type}/${made.id}`)).data.attributes.assetDeliveryState || {};
       if (st.state === 'COMPLETE') break;
       if (st.state === 'FAILED') throw new Error(fileName + ': ' + JSON.stringify(st.errors || []));
@@ -160,6 +160,20 @@ if (cmd === 'bundle') {
   for (const f of files) ids.push(await uploadAsset('appScreenshots', { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } }, f, true));
   await call('PATCH', `/appScreenshotSets/${set.id}/relationships/appScreenshots`, { data: ids.map(id => ({ type: 'appScreenshots', id })) });
   console.log(`${files.length} screenshots in ${display} for ${bid} ${v.attributes.versionString}`);
+} else if (cmd === 'previews') {   // replaces one App Preview type (IPHONE_67, IPAD_PRO_3GEN_129) of the version being prepared
+  const [bid, type, ...files] = a;
+  if (!okId(bid) || !/^[A-Z0-9_]+$/.test(type || '') || !files.length) throw new Error('usage: previews <bundle id> <preview type> <file.mov>...');
+  const v = await editableVersion(bid), loc = await englishLocalization(v.id);
+  const sets = await call('GET', `/appStoreVersionLocalizations/${loc.id}/appPreviewSets?limit=50`);
+  let set = (sets.data || []).find(x => x.attributes.previewType === type);
+  if (!set) set = (await call('POST', '/appPreviewSets', { data: { type: 'appPreviewSets', attributes: { previewType: type },
+    relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } })).data;
+  const old = await call('GET', `/appPreviewSets/${set.id}/appPreviews?limit=10`);
+  for (const o of old.data || []) await call('DELETE', `/appPreviews/${o.id}`);
+  const ids = [];
+  for (const f of files) ids.push(await uploadAsset('appPreviews', { appPreviewSet: { data: { type: 'appPreviewSets', id: set.id } } }, f, true));
+  await call('PATCH', `/appPreviewSets/${set.id}/relationships/appPreviews`, { data: ids.map(id => ({ type: 'appPreviews', id })) });
+  console.log(`${files.length} previews in ${type} for ${bid} ${v.attributes.versionString}`);
 } else {
   throw new Error('usage: asc.mjs bundle|app|push|profile|cert|screenshots ...');
 }

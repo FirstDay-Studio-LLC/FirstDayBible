@@ -14,6 +14,9 @@ on:
     paths:
       - integration_test/**
       - tool/ios/store_shots.sh
+      - tool/ios/store-frame.py
+      - tool/ios/store-preview.sh
+      - tool/ios/store_captions.json
       - .github/workflows/ios-store-shots.yml
 
 permissions:
@@ -45,6 +48,12 @@ jobs:
         run: |
           dart run tool/build_cross_references.dart
           dart run tool/build_tagged_text.dart
+      # the promotional frames (tool/ios/store-frame.py) need Pillow; the App Previews need ffmpeg
+      - name: Pillow and ffmpeg
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q pillow
+          echo "FD_PYTHON=$RUNNER_TEMP/venv/bin/python3" >> "$GITHUB_ENV"
+          command -v ffmpeg >/dev/null || brew install ffmpeg
       - name: Screenshots
         env:
           SHOTS_IN_LOG: '1'
@@ -57,5 +66,7 @@ jobs:
         if: always()
         with:
           name: app-store-screenshots
-          path: ${{ runner.temp }}/store-shots/*.png
+          path: |
+            ${{ runner.temp }}/store-shots/*.png
+            ${{ runner.temp }}/store-shots/*.mov
           if-no-files-found: ignore

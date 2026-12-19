@@ -47,12 +47,22 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
   xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
   xcrun simctl install "$udid" "$APP"
+  # a fresh simulator shows system banners (e.g. "Ready for Apple Intelligence") a little after it boots; let them
+  # come and go before the app starts, so none lands on a screenshot or the preview
+  sleep "${FD_SETTLE:-60}"
   local dir="$OUT/raw-$size" log="$OUT/console-$size.log"; rm -rf "$dir"; mkdir -p "$dir"; : > "$log"
   # Dart's print goes to the simulator's unified log (not the launch console): follow the app's lines there
   xcrun simctl spawn "$udid" log stream --style compact --level debug \
     --predicate 'processImagePath ENDSWITH "/Runner"' > "$log" 2>&1 &
   local pid=$! seen=0 waited=0
   sleep 2
+  # the App Preview (iPhone 6.9" and iPad 13" only): record the screen while the screens are shown, each held longer
+  local rec="" recpid="" hold=2 first="" last=""
+  case "$size" in iphone69|ipad13) [ "${FD_PREVIEW:-1}" = 1 ] && { rec="$OUT/rec-$size.mov"; hold=5; } ;; esac
+  if [ -n "$rec" ]; then
+    xcrun simctl io "$udid" recordVideo --codec=h264 --force "$rec" > "$OUT/rec-$size.log" 2>&1 & recpid=$!
+    local t0; t0=$(date +%s); sleep 1
+  fi
   xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" >/dev/null
   # At each "ready" line take the picture, then write <app tmp>/<name>.taken so the app goes on to the next
   # screen (one screen at a time, however late the log delivers its lines); at most 10 minutes in all.
@@ -63,8 +73,9 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     local count; count=$(printf '%s\n' "$names" | grep -c . || true)
     if [ "$count" -gt "$seen" ]; then
       local name; name=$(printf '%s\n' "$names" | sed -n "$((seen + 1))p")
-      sleep 2
+      sleep "$hold"
       xcrun simctl io "$udid" screenshot "$dir/$name.png" >/dev/null
+      [ -n "$first" ] || first=$(( $(date +%s) - hold )); last=$(date +%s)
       mkdir -p "$tmp"; touch "$tmp/$name.taken"
       echo "took $name"; seen=$((seen + 1))
       continue
@@ -81,6 +92,14 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
     fi
   done
   kill "$pid" 2>/dev/null || true
+  if [ -n "$recpid" ]; then
+    kill -INT "$recpid" 2>/dev/null; wait "$recpid" 2>/dev/null || true
+    local dev=iphone; [ "$size" = ipad13 ] && dev=ipad
+    if [ -s "$rec" ] && bash tool/ios/store-preview.sh "$rec" "$t0" "$first" "$last" "$dev" "$OUT/preview-$size.mov"; then
+      echo "preview for $size: $(du -h "$OUT/preview-$size.mov" | cut -f1)"
+    else echo "::error::the App Preview for $size could not be made (see $OUT/rec-$size.log)"; PREVIEW_FAILED="${PREVIEW_FAILED:-} $size"; fi
+    rm -f "$rec"
+  fi
   xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid" || true
   local n=0
   for f in $(ls "$dir"/*.png | sort); do
@@ -95,12 +114,22 @@ shoot() {   # shoot <size> <expected WxH> <device names...>
 shoot iphone69 1320x2868 'iPhone 17 Pro Max' 'iPhone 16 Pro Max'
 shoot iphone63 1206x2622 'iPhone 17 Pro' 'iPhone 16 Pro'
 shoot ipad13 2064x2752 'iPad Pro 13-inch (M5)' 'iPad Pro 13-inch (M4)'
+# the promotional frames: each screenshot on the app's colours with its headline (tool/ios/store_captions.json)
+if [ "${FD_FRAME:-1}" = 1 ]; then
+  "${FD_PYTHON:-python3}" tool/ios/store-frame.py tool/ios/store_captions.json bible $(ls "$OUT"/*-[0-9]-*.png | sort) --out "$OUT"
+fi
 ls -l "$OUT"
 
 if [ "${SHOTS_IN_LOG:-0}" = 1 ]; then
   for f in "$OUT"/*.png; do
     p="${RUNNER_TEMP:-/tmp}/preview.png"; sips -Z 360 "$f" --out "$p" >/dev/null
     echo "STORESHOT $(basename "$f")"; base64 -i "$p" | tr -d '\n'; echo; echo "STORESHOT end"
+  done
+  for f in "$OUT"/preview-*.mov; do [ -f "$f" ] || continue
+    for t in 2 8 14; do
+      p="${RUNNER_TEMP:-/tmp}/frame.png"; ffmpeg -y -loglevel error -ss "$t" -i "$f" -frames:v 1 -vf scale=300:-2 "$p" || continue
+      echo "STORESHOT $(basename "$f" .mov)-${t}s.png"; base64 -i "$p" | tr -d '\n'; echo; echo "STORESHOT end"
+    done
   done
 fi
 
@@ -116,5 +145,10 @@ if [ "${UPLOAD:-0}" = 1 ]; then
   up APP_IPHONE_67 iphone69
   up APP_IPHONE_61 iphone63
   up APP_IPAD_PRO_3GEN_129 ipad13
+  pv() { local type=$1 size=$2; [ -s "$OUT/preview-$size.mov" ] && node tool/ios/asc.mjs previews "$BUNDLE" "$type" "$OUT/preview-$size.mov" ||
+    { echo "::error::upload of the $size App Preview ($type) failed (see above)"; failed="$failed preview-$size"; }; }
+  pv IPHONE_67 iphone69
+  pv IPAD_PRO_3GEN_129 ipad13
   [ -z "$failed" ] || { echo "::error::not uploaded:$failed"; exit 1; }
 fi
+[ -z "${PREVIEW_FAILED:-}" ] || { echo "::error::no App Preview for:$PREVIEW_FAILED"; exit 1; }
