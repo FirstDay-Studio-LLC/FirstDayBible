@@ -5,6 +5,15 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-12-19
+
+### Changed
+- **My Church is hidden until FirstDay Sites is live**: the FirstDay Sites church connection (My Church in the menu and the "Connect to church" prompt from a link) is switched off in this release, as FirstDay Slides hides its Sites items. The feature stays built and tested; it returns when Sites opens.
+- **App Store screenshots and previews**: promotional screenshots with headlines and 15-30 second App Previews for iPhone and iPad.
+
+### Fixed
+- **Cross references build again**: OpenBible.info rebuilt its cross-reference file, so the pinned checksum is updated.
+
 ## [1.1.3] - 2026-12-13
 
 ### Changed
