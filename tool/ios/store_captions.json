@@ -1,0 +1,26 @@
+{
+  "bible": {
+    "colors": [
+      "#9A2A3E",
+      "#5A1422"
+    ],
+    "shots": {
+      "reader": [
+        "A free Bible that works offline",
+        "No ads, no account, no tracking"
+      ],
+      "books": [
+        "Every book, one tap away",
+        "KJV, BSB, WEB, ASV and more"
+      ],
+      "original": [
+        "Greek and Hebrew word study",
+        "Strong's numbers and interlinear"
+      ],
+      "today": [
+        "Daily Bible reading plans",
+        "Read through the Bible this year"
+      ]
+    }
+  }
+}
