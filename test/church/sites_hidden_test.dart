@@ -12,7 +12,9 @@ import '../study/fake_interlinear.dart';
 import '../study/fake_lexicon.dart';
 
 void main() {
-  testWidgets('My Church is hidden until FirstDay Sites is live', (tester) async {
+  testWidgets('My Church is hidden until FirstDay Sites is live', (
+    tester,
+  ) async {
     expect(kSitesEnabled, isFalse);
     await tester.pumpWidget(
       FirstDayBibleApp(
