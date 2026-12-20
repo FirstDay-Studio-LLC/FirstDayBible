@@ -5,6 +5,15 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.11] - 2026-12-20
+
+### Changed
+- **Every downloaded item can be uninstalled from Manage Modules**: downloaded study data (word-by-word Greek and Hebrew, Strong's dictionaries, Easton's, Smith's and the other downloadable lexicon) now has an uninstall button on its row with a confirmation, like imported and downloaded Bible modules. Its details sheet says Uninstall instead of Remove.
+- **Built-in items say so**: what comes inside the app (the KJV, ASV and BSB, the bundled Greek and Hebrew dictionaries, cross references and reading plans) shows a lock instead of a tick, and its details say "Built in" and that it can't be uninstalled, since it is part of the app itself.
+
+### Fixed
+- **Bundled Bibles showed as not installed** in Manage Modules when module storage was available (a 1.1.10 regression).
+
 ## [1.1.10] - 2026-12-20
 
 ### Changed

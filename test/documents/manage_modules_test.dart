@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:firstday_bible/src/documents/download_documents_page.dart';
 import 'package:firstday_bible/src/documents/installed_modules_page.dart';
+import 'package:firstday_bible/src/documents/study_data.dart';
 import 'package:firstday_bible/src/sword/sword_conf.dart';
 import 'package:firstday_bible/src/sword/sword_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +49,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.isInstalled('GerImport'), isFalse);
     expect(find.byKey(const ValueKey('document-GerImport')), findsNothing);
+  });
+
+  group('downloaded study data', () {
+    late Directory temp;
+    setUp(() => temp = Directory.systemTemp.createTempSync('fdb-study-'));
+    tearDown(() => temp.deleteSync(recursive: true));
+
+    testWidgets('can be uninstalled from its row; built-in items say so', (
+      tester,
+    ) async {
+      File('${temp.path}/${StudyData.easton.fileName}')
+          .writeAsBytesSync([1, 2, 3]);
+      final studyData = StudyDataStore(
+        directory: () async => temp,
+        httpGet: (_) async => Uint8List(0),
+      );
+      await tester.runAsync(studyData.load);
+      expect(studyData.isInstalled(StudyData.easton), isTrue);
+
+      final store = MemorySwordModuleStore();
+      await store.load();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DownloadDocumentsPage(swordStore: store, studyData: studyData),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // The KJV comes with the app: no uninstall, and it says why.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('document-KJV')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const ValueKey('built-in-KJV')), findsOneWidget);
+      expect(find.byKey(const ValueKey('uninstall-KJV')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('document-KJV')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('built-in-note')), findsOneWidget);
+      expect(find.text('Built in'), findsOneWidget);
+      Navigator.of(tester.element(find.byKey(const ValueKey('built-in-note'))))
+          .pop();
+      await tester.pumpAndSettle();
+
+      final uninstall = find.byKey(const ValueKey('uninstall-easton'));
+      await tester.scrollUntilVisible(
+        uninstall,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(uninstall);
+      await tester.pumpAndSettle();
+      await tester.tap(uninstall);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-uninstall')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(studyData.isInstalled(StudyData.easton), isFalse);
+      expect(
+        File('${temp.path}/${StudyData.easton.fileName}').existsSync(),
+        isFalse,
+      );
+      expect(uninstall, findsNothing);
+    });
   });
 
   group('unreadable module folders', () {
