@@ -17,8 +17,8 @@ import 'tagged_text_format.dart';
 export 'tagged_text_format.dart';
 
 /// The bundled translations whose Strong's numbers are built into the app
-/// (each with a `strongs` entry in tool/bible_sources.json). The WEB and
-/// ASV are left out on purpose: eBible.org's Strong's numbers for them are
+/// (each with a `strongs` entry in tool/bible_sources.json). The ASV is
+/// left out on purpose: eBible.org's Strong's numbers for them are
 /// matched by machine and too often wrong.
 const Set<BundledBible> biblesWithStrongs = {
   BundledBible.kjv,

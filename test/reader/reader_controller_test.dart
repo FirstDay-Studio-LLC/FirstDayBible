@@ -135,12 +135,12 @@ void main() {
   test('picking the compared translation as main swaps the two', () async {
     final c = ReaderController(
       loader: FakeBibleLoader().call,
-      compareWith: BundledBible.web,
-    )..setTranslation(BundledBible.web);
-    expect(c.translation, BundledBible.web);
+      compareWith: BundledBible.asv,
+    )..setTranslation(BundledBible.asv);
+    expect(c.translation, BundledBible.asv);
     expect(c.compareWith, BundledBible.kjv);
     await pumpEventQueue();
-    expect(c.text!.abbreviation, 'WEB');
+    expect(c.text!.abbreviation, 'ASV');
     expect(c.compareText!.abbreviation, 'KJV');
   });
 

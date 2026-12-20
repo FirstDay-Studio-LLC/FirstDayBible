@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-20
+
+### Changed
+- **The app ships with three Bibles**: the King James Version (default), the American Standard Version and the Berean Standard Bible. Every other translation, including the World English Bible, is a free download from Download Documents (CrossWire and eBible.org). If you were reading or comparing with the bundled WEB, the app opens the KJV instead; download the WEB to keep using it. Your bookmarks, highlights and notes are kept, since they are stored by verse, not by translation. The app download is about 1.3 MB smaller.
+
 ## [1.1.4] - 2026-12-19
 
 ### Changed

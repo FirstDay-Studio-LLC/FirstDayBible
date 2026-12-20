@@ -74,7 +74,7 @@ void main() {
     tester,
   ) async {
     final store = MemorySettingsStore({
-      SettingKeys.translation: 'WEB',
+      SettingKeys.translation: 'ASV',
       SettingKeys.book: 'JHN',
       SettingKeys.chapter: 2,
     });
@@ -83,13 +83,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('John 2'), findsOneWidget);
-    expect(find.text('World English Bible'), findsWidgets);
+    expect(find.text('American Standard Version (1901)'), findsWidgets);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('John 3'), findsOneWidget);
     expect(store.values[SettingKeys.book], 'JHN');
     expect(store.values[SettingKeys.chapter], 3);
-    expect(store.values[SettingKeys.translation], 'WEB');
+    expect(store.values[SettingKeys.translation], 'ASV');
   });
 }

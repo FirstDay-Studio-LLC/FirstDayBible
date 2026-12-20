@@ -169,15 +169,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bibles-all')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('bible-WEB')));
+    await tester.tap(find.byKey(const ValueKey('bible-ASV')));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
-    expect(find.text('World English Bible'), findsWidgets);
+    expect(find.text('American Standard Version (1901)'), findsWidgets);
 
     // The Recent tab lists the last one read first.
     await tester.tap(find.byKey(const ValueKey('translation-menu')));
     await tester.pumpAndSettle();
-    final web = tester.getTopLeft(find.byKey(const ValueKey('bible-WEB')));
+    final web = tester.getTopLeft(find.byKey(const ValueKey('bible-ASV')));
     final kjv = tester.getTopLeft(find.byKey(const ValueKey('bible-KJV')));
     expect(web.dy, lessThan(kjv.dy));
   });
@@ -191,15 +191,15 @@ void main() {
 
     await openCompare(tester);
     expect(find.text('Compare with KJV'), findsNothing);
-    await tester.tap(find.text('Compare with WEB'));
+    await tester.tap(find.text('Compare with ASV'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CompareView), findsOneWidget);
     expect(find.text('KJV alpha one. '), findsOneWidget);
-    expect(find.text('WEB alpha one. '), findsOneWidget);
+    expect(find.text('ASV alpha one. '), findsOneWidget);
     expect(find.text('Beta two. Gamma two. '), findsNWidgets(2));
     expect(find.text('First heading'), findsNothing);
-    expect(store.values[SettingKeys.compareWith], 'WEB');
+    expect(store.values[SettingKeys.compareWith], 'ASV');
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
