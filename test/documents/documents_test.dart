@@ -77,7 +77,7 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
     for (final (key, title) in [
-      ('menu-downloads', 'Download Documents'),
+      ('menu-downloads', 'Manage Modules'),
       ('menu-copyrights', 'Copyrights'),
     ]) {
       await tester.tap(find.byKey(const ValueKey('menu-button')));

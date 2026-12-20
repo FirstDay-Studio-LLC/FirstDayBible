@@ -516,6 +516,14 @@ abstract class SwordModuleStore extends ChangeNotifier {
 
   bool isInstalled(String id) => _modules.containsKey(id);
 
+  /// Folders of modules whose description can no longer be read (such as an
+  /// import that was cut short). They take space but can't be opened, so they
+  /// are listed only to be uninstalled.
+  List<String> get unreadableModules => const [];
+
+  /// Deletes the unreadable module folder [name].
+  Future<void> removeUnreadable(String name) async {}
+
   /// Loads persisted module metadata into memory.
   Future<void> load();
 
@@ -676,6 +684,20 @@ class DeviceSwordModuleStore extends SwordModuleStore {
 
   final Directory rootDirectory;
 
+  final List<String> _unreadable = [];
+
+  @override
+  List<String> get unreadableModules => List.unmodifiable(_unreadable);
+
+  @override
+  Future<void> removeUnreadable(String name) async {
+    if (!_unreadable.contains(name)) return;
+    final dir = _moduleDir(name);
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    _unreadable.remove(name);
+    notifyListeners();
+  }
+
   static final RegExp _safeId = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
 
   /// Opens `<appSupport>/sword_modules`. Falls back to memory if unavailable.
@@ -700,6 +722,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
       return;
     }
     final loaded = <SwordConf>[];
+    final unreadable = <String>[];
     for (final entity in rootDirectory.listSync()) {
       if (entity is! Directory) continue;
       final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
@@ -715,16 +738,19 @@ class DeviceSwordModuleStore extends SwordModuleStore {
         continue;
       }
       final confFile = File('${entity.path}/module.conf');
-      if (!confFile.existsSync()) continue;
       try {
         final bytes = await confFile.readAsBytes();
         final conf = SwordConf.parseBytes(bytes);
         final personal = File('${entity.path}/$_personalCopyMarker');
         loaded.add(personal.existsSync() ? conf.asPersonalCopy() : conf);
       } on Object {
-        // Ignore damaged local module descriptors.
+        // A damaged or missing description: listed so it can be uninstalled.
+        if (_safeId.hasMatch(name)) unreadable.add(name);
       }
     }
+    _unreadable
+      ..clear()
+      ..addAll(unreadable..sort());
     _setLoaded(loaded);
   }
 

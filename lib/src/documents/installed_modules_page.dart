@@ -38,39 +38,14 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
   }
 
   Future<void> _confirmUninstall(SwordConf conf) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Uninstall ${conf.id}?'),
-        content: Text(
-          '${conf.title} will be removed from this device. Your bookmarks, '
-          'notes and highlights are kept. You can import or download it '
-          'again later.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('confirm-uninstall'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Uninstall'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _removing.add(conf.id));
     try {
-      await widget.swordStore.remove(conf.id);
-      messenger.showSnackBar(
-        SnackBar(content: Text('Uninstalled ${conf.id}.')),
-      );
-    } on Object {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not uninstall ${conf.id}.')),
+      await confirmAndUninstallModule(
+        context,
+        widget.swordStore,
+        conf,
+        onConfirmed: () {
+          if (mounted) setState(() => _removing.add(conf.id));
+        },
       );
     } finally {
       if (mounted) setState(() => _removing.remove(conf.id));
@@ -82,9 +57,10 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
     final theme = Theme.of(context);
     final modules = [...widget.swordStore.installedModules]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final unreadable = widget.swordStore.unreadableModules;
     return Scaffold(
       appBar: AppBar(title: const Text('Installed modules')),
-      body: modules.isEmpty
+      body: modules.isEmpty && unreadable.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -110,10 +86,25 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
                   ),
                 ),
                 for (final conf in modules) _tile(conf),
+                for (final name in unreadable) _unreadableTile(name),
               ],
             ),
     );
   }
+
+  Widget _unreadableTile(String name) => ListTile(
+    key: ValueKey('unreadable-module-$name'),
+    leading: const Icon(Icons.error_outline),
+    title: Text(name),
+    subtitle: const Text('Damaged module that can no longer be opened'),
+    trailing: IconButton(
+      key: ValueKey('uninstall-module-$name'),
+      tooltip: 'Uninstall $name',
+      icon: const Icon(Icons.delete_outline),
+      onPressed: () =>
+          unawaited(_confirmRemoveUnreadable(context, widget.swordStore, name)),
+    ),
+  );
 
   Widget _tile(SwordConf conf) {
     final doc = conf.toLibraryDocument(installed: true);
@@ -135,5 +126,89 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
               onPressed: () => unawaited(_confirmUninstall(conf)),
             ),
     );
+  }
+}
+
+/// Asks before deleting the unreadable module folder [name].
+Future<void> _confirmRemoveUnreadable(
+  BuildContext context,
+  SwordModuleStore store,
+  String name,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Uninstall $name?'),
+      content: const Text(
+        'This module can no longer be read, so it only takes up space. '
+        'Uninstalling it removes its files from this device.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm-uninstall'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Uninstall'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  try {
+    await store.removeUnreadable(name);
+    messenger.showSnackBar(SnackBar(content: Text('Uninstalled $name.')));
+  } on Object {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not uninstall $name.')),
+    );
+  }
+}
+
+/// Asks before uninstalling [conf] from [store], then says how it went.
+/// Returns whether the module was removed.
+Future<bool> confirmAndUninstallModule(
+  BuildContext context,
+  SwordModuleStore store,
+  SwordConf conf, {
+  VoidCallback? onConfirmed,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Uninstall ${conf.id}?'),
+      content: Text(
+        '${conf.title} will be removed from this device. Your bookmarks, '
+        'notes and highlights are kept. You can import or download it '
+        'again later.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm-uninstall'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Uninstall'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return false;
+  onConfirmed?.call();
+  try {
+    await store.remove(conf.id);
+    messenger.showSnackBar(SnackBar(content: Text('Uninstalled ${conf.id}.')));
+    return true;
+  } on Object {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not uninstall ${conf.id}.')),
+    );
+    return false;
   }
 }

@@ -43,7 +43,7 @@ class StudyPage extends StatefulWidget {
   /// Optional SWORD module store for installed dictionaries and commentaries.
   final SwordModuleStore? swordStore;
 
-  /// Opens Download Documents when the reader wants to install commentaries.
+  /// Opens Manage Modules when the reader wants to install commentaries.
   final VoidCallback? onOpenDownloads;
 
   @override
