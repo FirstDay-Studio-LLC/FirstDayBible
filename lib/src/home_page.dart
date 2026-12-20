@@ -166,6 +166,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     widget.deepLinks?.addListener(_handlePendingLink);
     widget.annotations.addListener(_handleWaitingAnnotationLink);
+    widget.swordStore?.addListener(_dropUninstalledBibles);
     if (widget.deepLinks?.pending != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingLink());
     }
@@ -218,6 +219,21 @@ class _HomePageState extends State<HomePage> {
       chapter: place?.chapter ?? 1,
       compareWith: place?.compareWith,
     )..addListener(_savePlace);
+  }
+
+  /// Leaves an installed Bible that was just uninstalled: the reader goes
+  /// back to its bundled Bible, and split view beside it is turned off.
+  void _dropUninstalledBibles() {
+    final store = widget.swordStore;
+    if (store == null) return;
+    if (_reader.customTranslation case final c? when !store.isInstalled(c.id)) {
+      _reader.setTranslation(_reader.translation);
+    }
+    // Checked after the translation: switching it can move the uninstalled
+    // Bible into split view.
+    if (_reader.customCompareWith case final c? when !store.isInstalled(c.id)) {
+      _reader.setSwordCompareWith(null);
+    }
   }
 
   void _handlePendingLink() {
@@ -326,9 +342,14 @@ class _HomePageState extends State<HomePage> {
       _reader.chapter,
       compareWith: _reader.compareWith,
     );
-    widget.settings
-      ..noteBibleUsed(_reader.translation)
-      ..noteChapterRead(ChapterPlace(_reader.book, _reader.chapter));
+    if (_reader.customTranslation case final sword?) {
+      widget.settings.noteSwordBibleUsed(sword.id);
+    } else {
+      widget.settings.noteBibleUsed(_reader.translation);
+    }
+    widget.settings.noteChapterRead(
+      ChapterPlace(_reader.book, _reader.chapter),
+    );
     if (place == _savedPlace) return;
     _savedPlace = place;
     unawaited(place.save(widget.store));
@@ -433,6 +454,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     widget.deepLinks?.removeListener(_handlePendingLink);
     widget.annotations.removeListener(_handleWaitingAnnotationLink);
+    widget.swordStore?.removeListener(_dropUninstalledBibles);
     _readAloud.dispose();
     _studyPane.dispose();
     _churchStore.dispose();
@@ -594,6 +616,7 @@ class _HomePageState extends State<HomePage> {
       current: _reader.translation,
       currentSwordId: _reader.customTranslation?.id,
       recent: widget.settings.recentBibles,
+      recentKeys: widget.settings.recentBibleKeys,
       extraBibles: extras,
     );
     if (choice == null) return;

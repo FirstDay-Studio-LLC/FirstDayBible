@@ -181,6 +181,7 @@ class ReaderPage extends StatelessWidget {
       current: controller.translation,
       currentSwordId: controller.customTranslation?.id,
       recent: settings.recentBibles,
+      recentKeys: settings.recentBibleKeys,
       extraBibles: extras,
     );
     if (choice == null) return;

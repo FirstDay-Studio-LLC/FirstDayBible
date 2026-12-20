@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../sword/sword_conf.dart';
 import '../sword/sword_repository.dart';
 import 'copyrights_page.dart';
+import 'installed_modules_page.dart';
 import 'library.dart';
 
 typedef _DownloadItem = ({
@@ -344,6 +345,17 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
               )
             : const Text('Download Documents'),
         actions: [
+          if (widget.swordStore case final store?)
+            IconButton(
+              key: const ValueKey('installed-modules-button'),
+              tooltip: 'Installed modules',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => InstalledModulesPage(swordStore: store),
+                ),
+              ),
+            ),
           IconButton(
             key: const ValueKey('documents-search-button'),
             tooltip: _searching ? 'Close search' : 'Search',

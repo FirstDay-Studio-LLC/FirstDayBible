@@ -294,6 +294,107 @@ DistributionLicense=Public Domain
 
       expect(swordStore.isInstalled('ImpBible'), isTrue);
       expect(find.text('Installed 1 module.'), findsOneWidget);
+
+      // The imported module can be uninstalled from the same page.
+      await tester.tap(find.byKey(const ValueKey('installed-modules-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Imported Bible'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('uninstall-module-ImpBible')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(swordStore.isInstalled('ImpBible'), isTrue);
+
+      await tester.tap(find.byKey(const ValueKey('uninstall-module-ImpBible')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-uninstall')));
+      await tester.pumpAndSettle();
+      expect(swordStore.isInstalled('ImpBible'), isFalse);
+      expect(find.text('Imported Bible'), findsNothing);
+      expect(find.textContaining('No modules are installed'), findsOneWidget);
+    });
+
+    testWidgets('reader leaves a Bible module when it is uninstalled', (
+      tester,
+    ) async {
+      final gen11 = verseRefToKjvOrdinal(VerseRef(bibleBooks[0], 1, 1))!;
+      final dat = utf8.encode('In the beginning (imported).');
+      final vss = ByteData((gen11 + 1) * 6)
+        ..setUint32(gen11 * 6, 0, Endian.little)
+        ..setUint16(gen11 * 6 + 4, dat.length, Endian.little);
+      const conf = SwordConf(
+        id: 'ImpBible',
+        sourceRepo: 'Test',
+        fields: {
+          'moddrv': 'RawText',
+          'datapath': './modules/texts/rawtext/impbible/',
+          'description': 'Imported Bible',
+          'distributionlicense': 'Public Domain',
+        },
+      );
+      final swordStore = MemorySwordModuleStore();
+      await swordStore.load();
+      await swordStore.installFromFiles(conf, {
+        'ot': Uint8List.fromList(dat),
+        'ot.vss': vss.buffer.asUint8List(),
+      });
+
+      await tester.pumpWidget(
+        FirstDayBibleApp(
+          store: MemorySettingsStore(),
+          bibleLoader: FakeBibleLoader().call,
+          planLoader: fakePlanLoader,
+          lexiconLoader: fakeLexiconLoader,
+          interlinearLoader: fakeInterlinearLoader,
+          swordStore: swordStore,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      String subtitle() => tester
+          .widget<Text>(find.byKey(const ValueKey('translation-subtitle')))
+          .data!;
+
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bibles-all')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('bible-sword-ImpBible')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('bible-sword-ImpBible')));
+      await tester.pumpAndSettle();
+      expect(subtitle(), contains('Imported Bible'));
+
+      // Back to a bundled Bible: the imported one is in the Recent tab.
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bibles-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bible-KJV')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bibles-recent')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('bible-sword-ImpBible')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('bible-sword-ImpBible')));
+      await tester.pumpAndSettle();
+      expect(subtitle(), contains('Imported Bible'));
+
+      await swordStore.remove('ImpBible');
+      await tester.pumpAndSettle();
+      expect(subtitle(), isNot(contains('Imported Bible')));
+
+      // An uninstalled module is left out of the Recent tab.
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('bible-sword-ImpBible')), findsNothing);
     });
   });
 }
