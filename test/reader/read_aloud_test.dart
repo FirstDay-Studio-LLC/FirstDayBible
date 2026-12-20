@@ -198,6 +198,25 @@ void main() {
     aloud.dispose();
   });
 
+  test('keeps reading while the reader scrolls on, then goes on from '
+      'the chapter being read', () async {
+    final reader = await loadedReader(book: jhn, chapter: 1);
+    final speaker = FakeSpeaker();
+    final aloud = ReadAloud(reader: reader, speaker: speaker)..start();
+    await pumpEventQueue();
+    expect(speaker.said, ['John one one.']);
+
+    // Scrolling into John 3 is not being sent there.
+    reader.showChapter(jhn, 3);
+    expect(aloud.state, ReadAloudState.playing);
+
+    await speaker.finish();
+    expect((aloud.book, aloud.chapter), (jhn, 2));
+    expect((reader.book, reader.chapter), (jhn, 2));
+    expect(speaker.said.last, 'John two one.');
+    aloud.dispose();
+  });
+
   test(
     'stops when the reader moves elsewhere or changes translation',
     () async {

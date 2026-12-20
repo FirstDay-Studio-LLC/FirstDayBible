@@ -234,6 +234,25 @@ class ReaderController extends ChangeNotifier {
     _chapter = c;
     _focusStart = _focusEnd = null;
     _openAtEnd = atEnd;
+    _navigation++;
+    notifyListeners();
+  }
+
+  int _navigation = 0;
+
+  /// Changes each time the reader is sent somewhere (a chapter, passage,
+  /// next or previous), but not when [showChapter] follows scrolling, so a
+  /// continuous view knows when to start again from [book] and [chapter].
+  int get navigation => _navigation;
+
+  /// Records that the reader scrolled on into [chapter] of [book] without
+  /// being sent there: the title, saved place and history follow, but the
+  /// text stays where it is.
+  void showChapter(BibleBook book, int chapter) {
+    if (book == _book && chapter == _chapter) return;
+    _book = book;
+    _chapter = chapter.clamp(1, book.chapterCount);
+    _openAtEnd = false;
     notifyListeners();
   }
 
@@ -261,6 +280,7 @@ class ReaderController extends ChangeNotifier {
     _focusEnd = last;
     _focusRequest++;
     _openAtEnd = false;
+    _navigation++;
     notifyListeners();
   }
 
