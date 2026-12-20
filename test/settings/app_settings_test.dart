@@ -134,10 +134,10 @@ void main() {
     AppSettings(store)
       ..noteBibleUsed(BundledBible.kjv)
       ..noteSwordBibleUsed('ImpBible')
-      ..noteBibleUsed(BundledBible.web);
+      ..noteBibleUsed(BundledBible.asv);
     final back = AppSettings(store);
-    expect(back.recentBibleKeys, ['WEB', 'sword:ImpBible', 'KJV']);
-    expect(back.recentBibles, [BundledBible.web, BundledBible.kjv]);
+    expect(back.recentBibleKeys, ['ASV', 'sword:ImpBible', 'KJV']);
+    expect(back.recentBibles, [BundledBible.asv, BundledBible.kjv]);
 
     store.values[SettingKeys.recentBibles] = 'sword:../x,KJV,nope,sword:A';
     expect(AppSettings(store).recentBibleKeys, ['KJV', 'sword:A']);
