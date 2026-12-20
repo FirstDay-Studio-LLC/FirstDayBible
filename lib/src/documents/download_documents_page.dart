@@ -109,7 +109,11 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   List<_DownloadItem> get _shown {
     final list = [
       for (final item in _allEntries)
-        if ((_language == null || item.doc.language == _language) &&
+        // Modules on the device are listed whatever language is picked, so
+        // an imported module can always be found and uninstalled.
+        if ((_language == null ||
+                item.doc.language == _language ||
+                (widget.swordStore?.isInstalled(item.doc.id) ?? false)) &&
             (_type == null || item.doc.type == _type) &&
             item.doc.matches(_query.text))
           item,
@@ -296,7 +300,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                                     Navigator.of(sheetContext).pop();
                                   }
                                 },
-                          child: const Text('Remove'),
+                          child: const Text('Uninstall'),
                         ),
                     ],
                   ),
@@ -343,7 +347,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                 ),
                 onChanged: (_) => setState(() {}),
               )
-            : const Text('Download Documents'),
+            : const Text('Manage Modules'),
         actions: [
           if (widget.swordStore case final store?)
             IconButton(
@@ -439,7 +443,20 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                   ],
                 ),
               ),
-              trailing: item.doc.installed
+              trailing: widget.swordStore?.moduleById(item.doc.id) != null
+                  ? IconButton(
+                      key: ValueKey('uninstall-${item.doc.id}'),
+                      tooltip: 'Uninstall ${item.doc.id}',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => unawaited(
+                        confirmAndUninstallModule(
+                          context,
+                          widget.swordStore!,
+                          widget.swordStore!.moduleById(item.doc.id)!,
+                        ),
+                      ),
+                    )
+                  : item.doc.installed
                   ? Icon(
                       Icons.check,
                       semanticLabel: 'installed',

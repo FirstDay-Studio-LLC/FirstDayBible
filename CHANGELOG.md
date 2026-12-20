@@ -5,6 +5,15 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.9] - 2026-12-20
+
+### Changed
+- **Download Documents is now Manage Modules**: the page in the side menu that lists, downloads and uninstalls Bibles, commentaries and dictionaries has its new name everywhere in the app.
+- **Uninstall from the module list**: every module on the device, imported from a FirstDay backup or an AndBible modules backup or downloaded, has an uninstall button right on its row in Manage Modules (with a confirmation), and stays listed whatever language filter is picked. The details sheet's Remove button is now Uninstall.
+
+### Fixed
+- **Damaged modules can be uninstalled**: a module folder whose description can't be read (such as an import cut short) used to be hidden while still taking space. It is now listed on the Installed modules page as a damaged module that can be uninstalled.
+
 ## [1.1.8] - 2026-12-20
 
 ### Changed

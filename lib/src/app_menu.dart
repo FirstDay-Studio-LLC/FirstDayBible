@@ -134,8 +134,8 @@ class AppMenu extends StatelessWidget {
                     ),
                     item(
                       'menu-downloads',
-                      Icons.download_outlined,
-                      'Download Documents',
+                      Icons.extension_outlined,
+                      'Manage Modules',
                       onDownloads,
                     ),
                     item('menu-history', Icons.history, 'History', onHistory),

@@ -117,7 +117,7 @@ class _CommentaryPageState extends State<CommentaryPage> {
                     const SizedBox(height: 8),
                     Text(
                       'Download openly licensed SWORD commentaries in '
-                      'Download Documents or import a modules backup in '
+                      'Manage Modules or import a modules backup in '
                       'Backup and restore.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(

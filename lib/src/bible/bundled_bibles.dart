@@ -9,7 +9,7 @@ import 'bible_text.dart';
 
 /// A translation bundled with the app. Only the KJV, ASV and BSB ship in the
 /// app; every other translation (such as the WEB) is a download from
-/// Download Documents.
+/// Manage Modules.
 enum BundledBible {
   bsb('BSB', 'Berean Standard Bible'),
   kjv('KJV', 'King James Version'),

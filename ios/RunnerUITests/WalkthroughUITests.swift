@@ -414,10 +414,10 @@ final class WalkthroughUITests: XCTestCase {
     goBack(to: el("Study"), "the Study page")
     goBack(to: el("Choose Bible"), "the reader")
 
-    // 17. Download Documents (nothing downloaded, the online lists not opened)
-    openFromMenu("Download Documents")
-    expect(el("Download Documents"), "the Download Documents page")
-    capture("Download documents")
+    // 17. Manage Modules (nothing downloaded, the online lists not opened)
+    openFromMenu("Manage Modules")
+    expect(el("Manage Modules"), "the Manage Modules page")
+    capture("Manage modules")
     goBack(to: el("Choose Bible"), "the reader")
 
     // 18. History (nothing opened or cleared)
