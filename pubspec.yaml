@@ -1,7 +1,7 @@
 name: firstday_bible
 description: "FirstDay Bible: a free, offline Bible study and daily reading app."
 publish_to: 'none'
-version: 1.1.9+11
+version: 1.1.10+12
 
 environment:
   sdk: ^3.14.2
@@ -33,9 +33,10 @@ flutter:
   assets:
     - assets/bibles/
     - assets/plans/
-    - assets/lexicon/
-    - assets/interlinear/
+    # Only one Greek and one Hebrew dictionary ship in the app. The other
+    # study data in assets/ is a download (lib/src/documents/study_data.dart).
+    - assets/lexicon/greek.fdl.gz
+    - assets/lexicon/hebrew.fdl.gz
     - assets/crossrefs/
     - assets/tagged/
-    - assets/dictionary/
     - assets/brand/

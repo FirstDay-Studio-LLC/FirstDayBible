@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.10] - 2026-12-20
+
+### Changed
+- **One Greek and one Hebrew dictionary come with the app; the rest are free downloads**: STEPBible's brief Greek and Hebrew dictionaries are built in. The word-by-word Greek New Testament and Hebrew Old Testament, Strong's own Greek and Hebrew dictionaries (1890), and Easton's and Smith's Bible dictionaries are downloaded the first time you open them (the Greek or Hebrew button, a Strong's search, the Strong's dictionary switch or the Bible dictionary): a Download button shows the size, and once downloaded they work offline. They can also be downloaded or removed in Manage Modules. Files come from this project's public GitHub release and are checked against a pinned SHA-256 before they are kept. The app is about 9.4 MB smaller.
+
 ## [1.1.9] - 2026-12-20
 
 ### Changed

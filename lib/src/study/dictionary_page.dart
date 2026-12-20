@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/reference.dart';
+import '../documents/study_data.dart' show StudyDataNotInstalled;
+import '../documents/study_data_prompt.dart';
 import '../sword/sword_repository.dart';
 import 'dictionary.dart';
 
@@ -36,13 +38,20 @@ class DictionaryPage extends StatefulWidget {
 typedef OpenPassage = void Function(BuildContext context, Passage passage);
 
 class _DictionaryPageState extends State<DictionaryPage> {
-  late final Future<List<BibleDictionary>> _dictionaries = _loadAll();
+  late Future<List<BibleDictionary>> _dictionaries = _loadAll();
   final TextEditingController _query = TextEditingController();
   String _text = '';
 
   Future<List<BibleDictionary>> _loadAll() async {
-    final bundled = await (widget.loader ?? loadBundledDictionaries)();
     final store = widget.swordStore;
+    List<BibleDictionary> bundled;
+    try {
+      bundled = await (widget.loader ?? loadBundledDictionaries)();
+    } on StudyDataNotInstalled {
+      // Easton's and Smith's are downloads; downloaded modules still work.
+      if (store == null || store.installedDictionaries.isEmpty) rethrow;
+      bundled = const [];
+    }
     if (store == null || store.installedDictionaries.isEmpty) return bundled;
     final extra = <BibleDictionary>[];
     for (final conf in store.installedDictionaries) {
@@ -69,8 +78,10 @@ class _DictionaryPageState extends State<DictionaryPage> {
         future: _dictionaries,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('The dictionary could not be read.'),
+            return StudyDataErrorView(
+              error: snapshot.error,
+              message: 'The dictionary could not be read.',
+              onInstalled: () => setState(() => _dictionaries = _loadAll()),
             );
           }
           final dictionaries = snapshot.data;

@@ -2,6 +2,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../documents/study_data.dart';
+import '../documents/study_data_prompt.dart';
 import '../settings/app_settings.dart';
 import 'lexicon.dart';
 import 'study_page.dart';
@@ -61,10 +63,23 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
   final Map<StrongsDictionary, Future<List<Lexicon>>> _loaded = {};
 
   Future<List<Lexicon>> _lexicons(StrongsDictionary d) =>
-      _loaded[d] ??= Future.wait([
-        for (final l in LexiconLanguage.values)
-          (widget.loader ?? loadBundledStrongsDictionary)(d, l),
-      ]);
+      _loaded[d] ??= _load(d);
+
+  /// Loads both languages, naming every file still to download at once.
+  Future<List<Lexicon>> _load(StrongsDictionary d) async {
+    final load = widget.loader ?? loadBundledStrongsDictionary;
+    final missing = <StudyData>[];
+    final lexicons = <Lexicon>[];
+    for (final l in LexiconLanguage.values) {
+      try {
+        lexicons.add(await load(d, l));
+      } on StudyDataNotInstalled catch (e) {
+        missing.addAll(e.files);
+      }
+    }
+    if (missing.isNotEmpty) throw StudyDataNotInstalled(missing);
+    return lexicons;
+  }
 
   void _choose(StrongsDictionary d) {
     setState(() => _dictionary = d);
@@ -100,6 +115,14 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
               key: ValueKey(dictionary),
               future: _lexicons(dictionary),
               builder: (context, snapshot) {
+                if (snapshot.error is StudyDataNotInstalled) {
+                  return StudyDataErrorView(
+                    error: snapshot.error,
+                    message: '${dictionary.label} could not be read.',
+                    onInstalled: () =>
+                        setState(() => _loaded.remove(dictionary)),
+                  );
+                }
                 if (snapshot.hasError) {
                   return _Message(
                     key: const ValueKey('definition-error'),
