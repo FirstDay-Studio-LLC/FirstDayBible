@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/reference.dart';
+import '../documents/study_data_prompt.dart';
 import '../reader/compare_layout.dart' show plainVerseText;
 import '../study/interlinear.dart';
 import '../study/strong_search.dart';
@@ -58,6 +59,7 @@ class _SearchPageState extends State<SearchPage> {
   StrongQuery? _strong;
   StrongResults? _strongResults;
   bool _strongFailed = false;
+  Object? _strongError;
   bool _busy = false;
   int _runs = 0;
 
@@ -119,11 +121,12 @@ class _SearchPageState extends State<SearchPage> {
     Interlinear interlinear;
     try {
       interlinear = await load(strong.testament);
-    } catch (_) {
+    } catch (e) {
       if (!mounted || run != _runs) return;
       setState(() {
         _busy = false;
         _strongFailed = true;
+        _strongError = e;
       });
       return;
     }
@@ -238,8 +241,10 @@ class _SearchPageState extends State<SearchPage> {
     final strong = _strong;
     if (strong != null) {
       if (_strongFailed) {
-        return const Center(
-          child: Text('The Greek and Hebrew text could not be read.'),
+        return StudyDataErrorView(
+          error: _strongError,
+          message: 'The Greek and Hebrew text could not be read.',
+          onInstalled: () => unawaited(_runStrong(strong)),
         );
       }
       final found = _strongResults;

@@ -11,6 +11,7 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
+import '../documents/study_data.dart';
 import 'lexicon_format.dart';
 
 export 'lexicon_format.dart';
@@ -26,10 +27,10 @@ Future<Lexicon> loadBundledLexicon(
   StrongsDictionary dictionary = StrongsDictionary.brief,
   AssetBundle? bundle,
 }) async {
-  final data = await (bundle ?? rootBundle).load(
+  final bytes = await loadStudyData(
     dictionary.assetPath(language),
+    bundle: bundle,
   );
-  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   return Isolate.run(() => decodeBundledLexicon(bytes));
 }
 

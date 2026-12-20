@@ -6,7 +6,7 @@ FirstDay Bible is a free, offline Bible study and daily reading app for Android 
 
 ## Highlights
 - Public-domain translations bundled in the app: KJV (default), BSB and ASV. Other translations, such as the WEB, are free downloads from Manage Modules.
-- Study tools: Greek and Hebrew interlinear and lexicons, inline Strong's numbers, cross references, and Easton's and Smith's Bible dictionaries.
+- Study tools: Greek and Hebrew interlinear and lexicons, inline Strong's numbers, cross references, and Easton's and Smith's Bible dictionaries. One Greek and one Hebrew dictionary (STEPBible's brief lexicons) come with the app; the interlinear texts, Strong's 1890 dictionaries and Easton's and Smith's are free downloads from the `study-data` release, checked by SHA-256.
 - Daily reading plans with streaks, catch-up, local reminders and verse-image sharing.
 - SWORD module support in 1.1, through our own module reader.
 - Backup and import to a file.

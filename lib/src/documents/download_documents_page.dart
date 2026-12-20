@@ -9,6 +9,7 @@ import '../sword/sword_repository.dart';
 import 'copyrights_page.dart';
 import 'installed_modules_page.dart';
 import 'library.dart';
+import 'study_data.dart';
 
 typedef _DownloadItem = ({
   LibraryDocument doc,
@@ -27,12 +28,16 @@ class DownloadDocumentsPage extends StatefulWidget {
     this.swordStore,
     this.repository,
     this.initialType,
+    this.studyData,
   });
 
   final List<LibraryDocument> documents;
   final SwordModuleStore? swordStore;
   final SwordRepositoryClient? repository;
   final DocumentType? initialType;
+
+  /// Downloaded study data; the app's own store when null.
+  final StudyDataStore? studyData;
 
   @override
   State<DownloadDocumentsPage> createState() => _DownloadDocumentsPageState();
@@ -53,15 +58,29 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
       widget.repository ?? SwordRepositoryClient.standard();
   final TextEditingController _query = TextEditingController();
 
+  late final StudyDataStore _studyData =
+      widget.studyData ?? StudyDataStore.instance;
+
   @override
   void initState() {
     super.initState();
     widget.swordStore?.addListener(_onStoreChanged);
+    _studyData.addListener(_onStoreChanged);
+    unawaited(_studyData.load());
+  }
+
+  /// Whether [doc] is on this device: study data that is bundled or
+  /// downloaded, an installed module, or a document that comes with the app.
+  bool _isInstalled(LibraryDocument doc) {
+    final data = StudyData.forDocument(doc.id);
+    if (data != null) return _studyData.isInstalled(data);
+    return widget.swordStore?.isInstalled(doc.id) ?? doc.installed;
   }
 
   @override
   void dispose() {
     widget.swordStore?.removeListener(_onStoreChanged);
+    _studyData.removeListener(_onStoreChanged);
     _query.dispose();
     super.dispose();
   }
@@ -232,7 +251,8 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
         builder: (sheetContext) => StatefulBuilder(
           builder: (sheetContext, setSheetState) {
             final theme = Theme.of(sheetContext);
-            final isInstalled = store?.isInstalled(doc.id) ?? doc.installed;
+            final isInstalled = _isInstalled(doc);
+            final studyData = StudyData.forDocument(doc.id);
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
@@ -268,6 +288,59 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         ),
                         child: const Text('Copyright'),
                       ),
+                      if (studyData != null && !isInstalled)
+                        FilledButton(
+                          key: ValueKey('download-${doc.id}'),
+                          onPressed: working
+                              ? null
+                              : () async {
+                                  setSheetState(() => working = true);
+                                  try {
+                                    await _studyData.download(studyData);
+                                    if (sheetContext.mounted) {
+                                      Navigator.of(sheetContext).pop();
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Downloaded ${doc.title}.',
+                                        ),
+                                      ),
+                                    );
+                                  } on Object {
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() => working = false);
+                                    }
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Could not download ${doc.title}.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                          child: Text(
+                            working
+                                ? 'Downloading...'
+                                : 'Download (${studyData.sizeLabel})',
+                          ),
+                        ),
+                      if (studyData != null &&
+                          isInstalled &&
+                          !studyData.bundled)
+                        TextButton(
+                          key: ValueKey('remove-${doc.id}'),
+                          onPressed: working
+                              ? null
+                              : () async {
+                                  await _studyData.remove(studyData);
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop();
+                                  }
+                                },
+                          child: const Text('Remove'),
+                        ),
                       if (store != null && !isInstalled && catalogEntry != null)
                         FilledButton(
                           key: ValueKey('install-sword-${doc.id}'),
@@ -456,7 +529,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         ),
                       ),
                     )
-                  : item.doc.installed
+                  : _isInstalled(item.doc)
                   ? Icon(
                       Icons.check,
                       semanticLabel: 'installed',

@@ -1,0 +1,71 @@
+name: Publish study data downloads
+
+# Publishes the study data that the app downloads instead of bundling
+# (lib/src/documents/study_data.dart): the word-by-word Greek and Hebrew texts,
+# the Greek and Hebrew dictionaries and the English Bible dictionaries. Each
+# file becomes an asset of the `study-data` release of this public repository,
+# named <file>-<first 12 characters of its SHA-256>.<extensions>, so hosting is
+# free and an older app keeps getting exactly the file it was built for.
+# Existing assets are never replaced. GitHub-hosted runner only.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/interlinear/**'
+      - 'assets/lexicon/**'
+      - 'assets/dictionary/**'
+      - 'lib/src/documents/study_data.dart'
+      - '.github/workflows/study-data.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: study-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Upload study data to the study-data release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the release if it is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view study-data --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create study-data --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --latest=false \
+              --title 'Study data downloads' \
+              --notes 'Files the FirstDay Bible app downloads when you ask for them: word-by-word Greek and Hebrew texts and Bible dictionaries. Each file name carries the start of its SHA-256; the app checks the full checksum. Sources and licences are listed in the app under Copyrights and in docs/ROADMAP.md.'
+          fi
+      - name: Upload new files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing="$(gh release view study-data --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          failed=0
+          mkdir -p "$RUNNER_TEMP/study-data"
+          for f in assets/interlinear/*.gz assets/lexicon/*.gz assets/dictionary/*.gz; do
+            base="$(basename "$f")"
+            sum="$(sha256sum "$f" | cut -c1-12)"
+            name="${base%%.*}-${sum}.${base#*.}"
+            if grep -qxF "$name" <<<"$existing"; then
+              echo "Already published: $name"
+              continue
+            fi
+            cp "$f" "$RUNNER_TEMP/study-data/$name"
+            # Each file uploads on its own; one failure doesn't stop the rest.
+            if gh release upload study-data "$RUNNER_TEMP/study-data/$name" --repo "$GITHUB_REPOSITORY"; then
+              echo "Published: $name"
+            else
+              echo "::error::Could not upload $name"
+              failed=1
+            fi
+          done
+          exit "$failed"

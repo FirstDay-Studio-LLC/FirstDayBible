@@ -12,6 +12,7 @@ import 'dart:isolate';
 import 'package:flutter/services.dart';
 
 import '../bible/books.dart';
+import '../documents/study_data.dart';
 import 'interlinear_format.dart';
 
 export 'interlinear_format.dart';
@@ -40,16 +41,18 @@ Future<Interlinear> loadBundledInterlinear(
 
 Future<Interlinear> _loadOnce(Testament testament) async {
   try {
-    return await _load(rootBundle, testament);
+    return await _load(null, testament);
   } catch (_) {
     unawaited(_bundled.remove(testament)); // try again next time
     rethrow;
   }
 }
 
-Future<Interlinear> _load(AssetBundle bundle, Testament testament) async {
-  final data = await bundle.load(interlinearAssetPath(testament));
-  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+Future<Interlinear> _load(AssetBundle? bundle, Testament testament) async {
+  final bytes = await loadStudyData(
+    interlinearAssetPath(testament),
+    bundle: bundle,
+  );
   return Isolate.run(() => decodeBundledInterlinear(bytes));
 }
 

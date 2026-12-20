@@ -10,11 +10,13 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
+import '../documents/study_data.dart';
 import 'dictionary_format.dart';
 
 export 'dictionary_format.dart';
 
-/// The dictionaries bundled with the app, in the order they are offered.
+/// The Bible dictionaries the app offers, in order. They are downloads; see
+/// study_data.dart.
 const List<String> bundledDictionaryIds = ['easton', 'smith'];
 
 /// Where the build tool puts a dictionary in the app's assets.
@@ -35,17 +37,42 @@ Future<List<BibleDictionary>> loadBundledDictionaries() =>
 
 Future<List<BibleDictionary>> _loadOnce() async {
   try {
-    return await _load(rootBundle);
+    await StudyDataStore.instance.load();
+    final loaded = await _load(null);
+    // Keep looking for the others while some are not downloaded yet.
+    if (loaded.length < bundledDictionaryIds.length) _bundled = null;
+    return loaded;
   } catch (_) {
     _bundled = null; // try again next time
     rethrow;
   }
 }
 
-Future<List<BibleDictionary>> _load(AssetBundle bundle) async => [
-  for (final id in bundledDictionaryIds)
-    await loadBundledDictionary(id, bundle: bundle),
-];
+/// Loads the dictionaries that are on this device. Easton's and Smith's are
+/// downloads, so with neither downloaded this throws
+/// [StudyDataNotInstalled] naming both.
+Future<List<BibleDictionary>> _load(AssetBundle? bundle) async {
+  final ids = [
+    for (final id in bundledDictionaryIds)
+      if (bundle != null || _isOnDevice(id)) id,
+  ];
+  if (ids.isEmpty) {
+    throw StudyDataNotInstalled([
+      for (final id in bundledDictionaryIds) ?StudyData.forDocument(id),
+    ]);
+  }
+  return [
+    for (final id in ids) await loadBundledDictionary(id, bundle: bundle),
+  ];
+}
+
+bool _isOnDevice(String id) {
+  final data = StudyData.forDocument(id);
+  return data == null || StudyDataStore.instance.isInstalled(data);
+}
+
+/// Forgets the loaded dictionaries, so a new download is picked up.
+void reloadBundledDictionaries() => _bundled = null;
 
 /// Loads one bundled dictionary off the main isolate so the screen doesn't
 /// stutter.
@@ -53,7 +80,6 @@ Future<BibleDictionary> loadBundledDictionary(
   String id, {
   AssetBundle? bundle,
 }) async {
-  final data = await (bundle ?? rootBundle).load(dictionaryAsset(id));
-  final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  final bytes = await loadStudyData(dictionaryAsset(id), bundle: bundle);
   return Isolate.run(() => decodeBundledDictionary(bytes));
 }

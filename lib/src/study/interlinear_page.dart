@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/books.dart';
+import '../documents/study_data_prompt.dart';
 import 'interlinear.dart';
 import 'lexicon.dart';
 import 'study_page.dart';
@@ -59,7 +60,9 @@ class _InterlinearPageState extends State<InterlinearPage> {
     for (final b in bibleBooks)
       if (b.testament == _testament) b,
   ];
-  late final Future<Interlinear> _interlinear =
+  late Future<Interlinear> _interlinear = _loadInterlinear();
+
+  Future<Interlinear> _loadInterlinear() =>
       (widget.loader ?? loadBundledInterlinear)(_testament);
   Future<Lexicon>? _lexicon;
   late BibleBook _book = widget.book;
@@ -139,8 +142,11 @@ class _InterlinearPageState extends State<InterlinearPage> {
         future: _interlinear,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Text('The $_language text could not be read.'),
+            return StudyDataErrorView(
+              error: snapshot.error,
+              message: 'The $_language text could not be read.',
+              onInstalled: () =>
+                  setState(() => _interlinear = _loadInterlinear()),
             );
           }
           final interlinear = snapshot.data;
