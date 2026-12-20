@@ -177,29 +177,8 @@ Future<bool> confirmAndUninstallModule(
   VoidCallback? onConfirmed,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Uninstall ${conf.id}?'),
-      content: Text(
-        '${conf.title} will be removed from this device. Your bookmarks, '
-        'notes and highlights are kept. You can import or download it '
-        'again later.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('confirm-uninstall'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Uninstall'),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true) return false;
+  final confirmed = await askToUninstall(context, conf.id, conf.title);
+  if (!confirmed) return false;
   onConfirmed?.call();
   try {
     await store.remove(conf.id);
@@ -212,3 +191,33 @@ Future<bool> confirmAndUninstallModule(
     return false;
   }
 }
+
+/// Asks whether to uninstall [title] (shown as [name]); true to go ahead.
+Future<bool> askToUninstall(
+  BuildContext context,
+  String name,
+  String title,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Uninstall $name?'),
+        content: Text(
+          '$title will be removed from this device. Your bookmarks, notes '
+          'and highlights are kept. You can import or download it again '
+          'later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-uninstall'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Uninstall'),
+          ),
+        ],
+      ),
+    ) ==
+    true;

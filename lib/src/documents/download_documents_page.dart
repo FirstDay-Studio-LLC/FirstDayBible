@@ -69,12 +69,44 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     unawaited(_studyData.load());
   }
 
+  /// Downloaded study data for [doc] that can be uninstalled.
+  StudyData? _removableStudyData(LibraryDocument doc) {
+    final data = StudyData.forDocument(doc.id);
+    if (data == null || data.bundled || !_studyData.isInstalled(data)) {
+      return null;
+    }
+    return data;
+  }
+
+  /// Whether [doc] comes with the app, so it can't be uninstalled.
+  bool _isBuiltIn(LibraryDocument doc) =>
+      _isInstalled(doc) &&
+      widget.swordStore?.moduleById(doc.id) == null &&
+      _removableStudyData(doc) == null;
+
+  Future<void> _uninstallStudyData(LibraryDocument doc, StudyData data) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await askToUninstall(context, doc.abbreviation, doc.title)) return;
+    try {
+      await _studyData.remove(data);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Uninstalled ${doc.title}.')),
+      );
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not uninstall ${doc.title}.')),
+      );
+    }
+  }
+
   /// Whether [doc] is on this device: study data that is bundled or
   /// downloaded, an installed module, or a document that comes with the app.
   bool _isInstalled(LibraryDocument doc) {
     final data = StudyData.forDocument(doc.id);
     if (data != null) return _studyData.isInstalled(data);
-    return widget.swordStore?.isInstalled(doc.id) ?? doc.installed;
+    // A document that comes with the app is installed even when no module
+    // of that id is.
+    return (widget.swordStore?.isInstalled(doc.id) ?? false) || doc.installed;
   }
 
   @override
@@ -270,6 +302,16 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                   ),
                   const SizedBox(height: 12),
                   Text('Licence: ${doc.licence}'),
+                  if (_isBuiltIn(doc)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      "Comes with the app, so it can't be uninstalled.",
+                      key: const ValueKey('built-in-note'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -278,7 +320,13 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         color: theme.colorScheme.primary,
                       ),
                       const SizedBox(width: 8),
-                      Text(isInstalled ? 'Installed' : 'Not installed'),
+                      Text(
+                        !isInstalled
+                            ? 'Not installed'
+                            : _isBuiltIn(doc)
+                            ? 'Built in'
+                            : 'Installed',
+                      ),
                       const Spacer(),
                       TextButton(
                         onPressed: () => Navigator.of(sheetContext).push(
@@ -339,7 +387,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                                     Navigator.of(sheetContext).pop();
                                   }
                                 },
-                          child: const Text('Remove'),
+                          child: const Text('Uninstall'),
                         ),
                       if (store != null && !isInstalled && catalogEntry != null)
                         FilledButton(
@@ -529,11 +577,27 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                         ),
                       ),
                     )
+                  : _removableStudyData(item.doc) != null
+                  ? IconButton(
+                      key: ValueKey('uninstall-${item.doc.id}'),
+                      tooltip: 'Uninstall ${item.doc.title}',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => unawaited(
+                        _uninstallStudyData(
+                          item.doc,
+                          _removableStudyData(item.doc)!,
+                        ),
+                      ),
+                    )
                   : _isInstalled(item.doc)
-                  ? Icon(
-                      Icons.check,
-                      semanticLabel: 'installed',
-                      color: theme.colorScheme.primary,
+                  ? Tooltip(
+                      message: 'Comes with the app',
+                      child: Icon(
+                        Icons.lock_outline,
+                        key: ValueKey('built-in-${item.doc.id}'),
+                        semanticLabel: 'built in',
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     )
                   : const Icon(Icons.download_outlined),
               onTap: () =>
