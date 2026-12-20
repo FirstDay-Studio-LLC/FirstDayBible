@@ -204,7 +204,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('John 3'), findsOneWidget);
-    final view = tester.widget<ChapterView>(find.byType(ChapterView));
+    final view = tester.widget<ChapterView>(
+      find.byKey(const ValueKey('chapter JHN 3')),
+    );
     expect(view.focus, (16, 16));
   });
 
@@ -386,10 +388,12 @@ void main() {
       final (controller, store) = await start(tester);
       controller.openPassage(Passage.verses(gen12));
       await tester.pumpAndSettle();
-      expect(tester.widget<ChapterView>(find.byType(ChapterView)).focus, (
-        2,
-        2,
-      ));
+      expect(
+        tester
+            .widget<ChapterView>(find.byKey(const ValueKey('chapter GEN 1')))
+            .focus,
+        (2, 2),
+      );
 
       await tapVerse(tester, 'Gamma two.');
       expect(find.text('Genesis 1:2'), findsOneWidget);
@@ -399,7 +403,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.focusStart, isNull);
       expect(
-        tester.widget<ChapterView>(find.byType(ChapterView)).focus,
+        tester
+            .widget<ChapterView>(find.byKey(const ValueKey('chapter GEN 1')))
+            .focus,
         isNull,
       );
       // Nothing is left to remove, and still on the same chapter.

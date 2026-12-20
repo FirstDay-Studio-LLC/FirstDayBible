@@ -166,6 +166,7 @@ class ReadAloud extends ChangeNotifier {
     _translation = _reader.translation;
     _book = _reader.book;
     _chapter = _reader.chapter;
+    _navigation = _reader.navigation;
     _lines = lines;
     _index = index;
     if (wasActive) unawaited(_speaker.stop());
@@ -232,12 +233,17 @@ class ReadAloud extends ChangeNotifier {
   /// Moves the reader on to the next chapter and loads its lines. Returns
   /// false at the end of the Bible.
   bool _nextChapter() {
-    if (!_reader.hasNext) return false;
     _advancing = true;
     try {
+      // The reader may have scrolled on; go on from the chapter just read.
+      if (_book case final book? when _chapter != null) {
+        _reader.goTo(book, _chapter!);
+      }
+      if (!_reader.hasNext) return false;
       _reader.next();
     } finally {
       _advancing = false;
+      _navigation = _reader.navigation;
     }
     final lines = spokenLines(_reader.items);
     if (lines.isEmpty) return false;
@@ -251,12 +257,21 @@ class ReadAloud extends ChangeNotifier {
 
   void _readerChanged() {
     if (!isActive || _advancing) return;
-    if (_reader.translation != _translation ||
-        _reader.book != _book ||
-        _reader.chapter != _chapter) {
+    if (_reader.translation != _translation) {
+      stop();
+      return;
+    }
+    // Scrolling on through the text doesn't stop reading; being sent to
+    // another chapter does.
+    if (_reader.navigation != _navigation &&
+        (_reader.book != _book || _reader.chapter != _chapter)) {
       stop();
     }
+    _navigation = _reader.navigation;
   }
+
+  /// The reader's [ReaderController.navigation] when last seen.
+  int _navigation = 0;
 
   @override
   void dispose() {

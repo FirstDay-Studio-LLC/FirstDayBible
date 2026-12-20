@@ -26,6 +26,7 @@ class ChapterPager extends StatefulWidget {
     this.onSwipePrevious,
     this.onNext,
     this.swipe = true,
+    this.pull = true,
   });
 
   final Widget child;
@@ -42,6 +43,10 @@ class ChapterPager extends StatefulWidget {
 
   /// Whether a sideways swipe changes chapter.
   final bool swipe;
+
+  /// Whether pulling past the top or end changes chapter; off where the
+  /// text already scrolls on into the next chapter.
+  final bool pull;
 
   @override
   State<ChapterPager> createState() => _ChapterPagerState();
@@ -62,6 +67,7 @@ class _ChapterPagerState extends State<ChapterPager> {
   }
 
   bool _onScroll(ScrollNotification n) {
+    if (!widget.pull) return false;
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     switch (n) {
       case ScrollStartNotification():

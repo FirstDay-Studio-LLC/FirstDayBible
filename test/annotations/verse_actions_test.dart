@@ -83,7 +83,11 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    await tester.tap(find.text('Next'));
+    await tester.fling(
+      find.byKey(const ValueKey('chapter-scroll')),
+      const Offset(-300, 0),
+      1000,
+    );
     await tester.pumpAndSettle();
     await tapVerse(tester, 'Genesis two one.');
     await tester.tap(find.byKey(const ValueKey('bookmark-toggle')));

@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.8] - 2026-12-20
+
+### Changed
+- **The text scrolls on from chapter to chapter**: scrolling down past the end of a chapter carries straight on into the next one (and into the next book), and scrolling up past the top carries on into the chapter before, without stopping. Each chapter starts with a small "Chapter N" heading, and the book's name where a new book begins. The title, saved place and history follow the chapter at the top of the screen. Swiping sideways still jumps a chapter, and split view still changes chapter by pulling past its ends. Reading aloud keeps going while you scroll.
+
 ## [1.1.6] - 2026-12-20
 
 ### Added
