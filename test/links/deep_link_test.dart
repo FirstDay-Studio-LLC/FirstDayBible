@@ -56,10 +56,10 @@ void main() {
       expect(app.translation, isNull);
 
       final crossChapter = _parse<PassageDeepLink>(
-        '/bible/ROM.8.28-ROM.9.5?t=web',
+        '/bible/ROM.8.28-ROM.9.5?t=asv',
       );
       expect(crossChapter.passage.code, 'ROM.8.28-ROM.9.5');
-      expect(crossChapter.translation, BundledBible.web);
+      expect(crossChapter.translation, BundledBible.asv);
 
       final www = _parse<PassageDeepLink>(
         'https://www.firstdaysites.com/bible/GEN.1.1?t=unknown&church=Bad/Slug',
@@ -151,11 +151,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Settings'), findsOneWidget);
 
-      await _pushLink(tester, 'firstdaybible://bible/GEN.2.1?t=WEB');
+      await _pushLink(tester, 'firstdaybible://bible/GEN.2.1?t=ASV');
 
       expect(find.text('Settings'), findsNothing);
       expect(find.text('Genesis 2'), findsOneWidget);
-      expect(find.text('World English Bible'), findsWidgets);
+      expect(find.text('American Standard Version (1901)'), findsWidgets);
     });
 
     testWidgets('pad link opens a saved study pad or explains when missing', (

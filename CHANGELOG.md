@@ -5,13 +5,18 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.5] - 2026-12-20
+## [1.1.6] - 2026-12-20
 
 ### Added
 - **Uninstall imported modules**: a new Installed modules page lists every Bible, commentary and dictionary module on the device, whether it came from a FirstDay backup, an AndBible modules backup or a download, and uninstalls any of them after a confirmation. Open it with **Uninstall modules** under Restore on the Backup and restore page, or the bin button on the Download Documents page. Bookmarks, notes and highlights are kept. If the Bible you are reading (or the one in split view) is uninstalled, the reader goes back to a bundled Bible.
 
 ### Changed
 - **Recent Bibles include imported ones**: the Recent tab of the Bible picker now lists Bibles from a FirstDay backup, an AndBible modules backup or a download when you have read them lately, in order with the bundled translations. Before, only the bundled translations were remembered. Uninstalled modules drop out of the list.
+
+## [1.1.5] - 2026-12-20
+
+### Changed
+- **The app ships with three Bibles**: the King James Version (default), the American Standard Version and the Berean Standard Bible. Every other translation, including the World English Bible, is a free download from Download Documents (CrossWire and eBible.org). If you were reading or comparing with the bundled WEB, the app opens the KJV instead; download the WEB to keep using it. Your bookmarks, highlights and notes are kept, since they are stored by verse, not by translation. The app download is about 1.3 MB smaller.
 
 ## [1.1.4] - 2026-12-19
 

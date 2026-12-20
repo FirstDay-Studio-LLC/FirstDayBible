@@ -7,10 +7,11 @@ import 'package:flutter/services.dart';
 
 import 'bible_text.dart';
 
-/// A translation bundled with the app.
+/// A translation bundled with the app. Only the KJV, ASV and BSB ship in the
+/// app; every other translation (such as the WEB) is a download from
+/// Download Documents.
 enum BundledBible {
   bsb('BSB', 'Berean Standard Bible'),
-  web('WEB', 'World English Bible'),
   kjv('KJV', 'King James Version'),
   asv('ASV', 'American Standard Version (1901)');
 

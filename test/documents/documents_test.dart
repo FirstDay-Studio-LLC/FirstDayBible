@@ -44,7 +44,7 @@ void main() {
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('document-KJV'))).dy,
       lessThan(
-        tester.getTopLeft(find.byKey(const ValueKey('document-WEB'))).dy,
+        tester.getTopLeft(find.byKey(const ValueKey('document-ASV'))).dy,
       ),
     );
 

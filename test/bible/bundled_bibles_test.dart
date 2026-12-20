@@ -10,7 +10,6 @@ void main() {
   // Expected verse counts of the pinned sources.
   const expectedVerses = {
     BundledBible.bsb: 31086,
-    BundledBible.web: 31103,
     BundledBible.kjv: 31102,
     BundledBible.asv: 31102,
   };

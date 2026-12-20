@@ -154,20 +154,6 @@ const List<LibraryDocument> bundledDocuments = [
     source: 'https://ebible.org/Scriptures/engbsb_usfm.zip',
   ),
   LibraryDocument(
-    id: 'WEB',
-    abbreviation: 'WEB',
-    title: 'World English Bible',
-    type: DocumentType.bible,
-    language: DocumentLanguage.english,
-    publisher: 'eBible.org',
-    licence: 'Public domain',
-    copyright:
-        'The World English Bible is in the public domain. "World English '
-        'Bible" is a trademark of eBible.org, so the text is shown exactly '
-        'as published. See https://ebible.org/engwebp/copyright.htm',
-    source: 'https://ebible.org/Scriptures/engwebp_usfm.zip',
-  ),
-  LibraryDocument(
     id: 'ASV',
     abbreviation: 'ASV',
     title: 'American Standard Version (1901)',

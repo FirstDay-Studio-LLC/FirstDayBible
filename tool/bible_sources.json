@@ -14,13 +14,6 @@
       }
     },
     {
-      "abbreviation": "WEB",
-      "name": "World English Bible",
-      "url": "https://ebible.org/Scriptures/engwebp_usfm.zip",
-      "sha256": "97241a139e4ef0f0e8e544b28eb56e2cf2f3ccfdb7f40856851eb333e5065c1a",
-      "licence": "Public domain. World English Bible is a trademark; text kept unchanged. https://ebible.org/engwebp/copyright.htm"
-    },
-    {
       "abbreviation": "KJV",
       "name": "King James Version",
       "url": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
