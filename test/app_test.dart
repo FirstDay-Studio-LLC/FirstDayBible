@@ -69,7 +69,11 @@ void main() {
   testWidgets('history lists chapters read and opens one', (tester) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
+    await tester.fling(
+      find.byKey(const ValueKey('chapter-scroll')),
+      const Offset(-300, 0),
+      1000,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
@@ -160,7 +164,11 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next'));
+    await tester.fling(
+      find.byKey(const ValueKey('chapter-scroll')),
+      const Offset(-300, 0),
+      1000,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);
     expect(find.textContaining('Genesis two one.'), findsOneWidget);
@@ -210,7 +218,7 @@ void main() {
     await tester.tap(find.text('One translation'));
     await tester.pumpAndSettle();
     expect(find.byType(CompareView), findsNothing);
-    expect(find.byType(ChapterView), findsOneWidget);
+    expect(find.byType(ChapterView), findsWidgets);
     expect(store.values[SettingKeys.compareWith], '');
   });
 

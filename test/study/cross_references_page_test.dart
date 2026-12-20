@@ -103,7 +103,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('John 3'), findsOneWidget);
-    final view = tester.widget<ChapterView>(find.byType(ChapterView));
+    final view = tester.widget<ChapterView>(
+      find.byKey(const ValueKey('chapter JHN 3')),
+    );
     expect(view.focus, (16, 16));
   });
 

@@ -43,6 +43,7 @@ import 'bible_picker.dart';
 import 'chapter_layout.dart';
 import 'chapter_pager.dart';
 import 'compare_layout.dart';
+import 'continuous_chapters.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
@@ -618,15 +619,21 @@ class ReaderPage extends StatelessWidget {
 
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
-  (int, int)? get _focus {
+  (int, int)? get _focus =>
+      _focusFor(controller.book, controller.chapter, jump: true);
+
+  /// The verse being read aloud in [chapter] of [book], or else (with
+  /// [jump]) the verses the reader was asked to show, or null.
+  (int, int)? _focusFor(BibleBook book, int chapter, {required bool jump}) {
     final reading = readAloud.verse;
     if (reading != null &&
-        readAloud.book == controller.book &&
-        readAloud.chapter == controller.chapter) {
+        readAloud.book == book &&
+        readAloud.chapter == chapter) {
       return (reading, reading);
     }
     final start = controller.focusStart;
-    return start == null ? null : (start, controller.focusEnd ?? start);
+    if (!jump || start == null) return null;
+    return (start, controller.focusEnd ?? start);
   }
 
   /// Whether the marked verses on screen are the ones jumped to, not the
@@ -698,46 +705,71 @@ class ReaderPage extends StatelessWidget {
     StrongsDisplay display,
     TaggedText? tagged,
   ) {
+    final text = controller.text!;
     return _paged(
-      ChapterView(
-        key: ValueKey(
-          '${controller.translation.abbreviation} '
-          '${controller.book.code} ${controller.chapter}',
-        ),
-        blocks: layoutChapter(controller.items),
-        footer: controller.translation.name,
-        textSize: settings.textSize,
-        marks: annotations.inChapter(controller.book, controller.chapter),
-        focus: _focus,
-        focusRequest: controller.focusRequest,
+      pull: false,
+      ContinuousChapters(
+        key: ValueKey('${controller.translationId} ${controller.navigation}'),
+        anchor: (controller.book, controller.chapter),
+        hasText: (book, chapter) => text.chapter(book, chapter).isNotEmpty,
+        footer: controller.translationName,
+        onVisible: (c) => controller.showChapter(c.$1, c.$2),
         onClearFocus: _showsJumpMark ? controller.clearFocus : null,
-        onVerseTap: (number) => _verseActions(context, number),
-        // Only translations with Strong's numbers can look a word up.
-        onWordTap: biblesWithStrongs.contains(controller.translation)
-            ? (number, word) => _verseActions(context, number, word: word)
-            : null,
-        strongsDisplay: display,
-        taggedWords: tagged == null
-            ? null
-            : (verse) => tagged.forVerse(
-                VerseRef(controller.book, controller.chapter, verse),
-              ),
-        onStrongTap: (strong) => _openStrong(context, strong),
-        onTaggedWordTap: (verse, word) => word.strongs.length == 1
-            ? _openStrong(context, word.strongs.single)
-            : _openWords(
-                context,
-                VerseRef(
-                  controller.book,
-                  controller.chapter,
-                  verseStart(verse),
-                ),
-                word: word.text,
-              ),
-        onPrevious: controller.hasPrevious ? controller.previous : null,
-        onNext: controller.hasNext ? controller.next : null,
-        startAtEnd: controller.openAtEnd,
+        buildChapter: (book, chapter) =>
+            _chapterText(context, display, tagged, book, chapter),
       ),
+    );
+  }
+
+  /// One chapter's text inside the continuous scroll.
+  Widget _chapterText(
+    BuildContext context,
+    StrongsDisplay display,
+    TaggedText? tagged,
+    BibleBook book,
+    int chapter,
+  ) {
+    final isAnchor = book == controller.book && chapter == controller.chapter;
+    // Taps act on the chapter they were made in.
+    void here() => controller.showChapter(book, chapter);
+    return ChapterView(
+      key: ValueKey('chapter ${book.code} $chapter'),
+      embedded: true,
+      heading: ChapterHeading(book: book, chapter: chapter),
+      blocks: layoutChapter(controller.text!.chapter(book, chapter)),
+      footer: controller.translationName,
+      textSize: settings.textSize,
+      marks: annotations.inChapter(book, chapter),
+      focus: _focusFor(book, chapter, jump: isAnchor),
+      focusRequest: controller.focusRequest,
+      onVerseTap: (number) {
+        here();
+        _verseActions(context, number);
+      },
+      // Only translations with Strong's numbers can look a word up.
+      onWordTap: biblesWithStrongs.contains(controller.translation)
+          ? (number, word) {
+              here();
+              _verseActions(context, number, word: word);
+            }
+          : null,
+      strongsDisplay: display,
+      taggedWords: tagged == null
+          ? null
+          : (verse) => tagged.forVerse(VerseRef(book, chapter, verse)),
+      onStrongTap: (strong) => _openStrong(context, strong),
+      onTaggedWordTap: (verse, word) {
+        if (word.strongs.length == 1) {
+          _openStrong(context, word.strongs.single);
+          return;
+        }
+        here();
+        _openWords(
+          context,
+          VerseRef(book, chapter, verseStart(verse)),
+          word: word.text,
+        );
+      },
     );
   }
 
@@ -800,8 +832,9 @@ class ReaderPage extends StatelessWidget {
 
   /// Lets the reader pull past either end of [view], or swipe sideways,
   /// to change chapter.
-  Widget _paged(Widget view) => ChapterPager(
+  Widget _paged(Widget view, {bool pull = true}) => ChapterPager(
     swipe: settings.swipeChapters,
+    pull: pull,
     onPrevious: controller.hasPrevious
         ? () => controller.previous(atEnd: true)
         : null,
@@ -908,10 +941,20 @@ class ChapterView extends StatefulWidget {
     this.onPrevious,
     this.onNext,
     this.startAtEnd = false,
+    this.embedded = false,
+    this.heading,
   });
 
   /// Opens scrolled to the end of the chapter.
   final bool startAtEnd;
+
+  /// Whether the chapter is one of many in a [ContinuousChapters] scroll:
+  /// it then doesn't scroll by itself and has no previous and next
+  /// buttons, only [heading] above it.
+  final bool embedded;
+
+  /// Shown above the text when [embedded], such as "Chapter 3".
+  final Widget? heading;
 
   /// How Strong's numbers are shown; needs [taggedWords].
   final StrongsDisplay strongsDisplay;
@@ -1172,15 +1215,26 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     };
 
     final children = [
+      if (widget.embedded) ?widget.heading,
       for (final block in blocks) blockWidget(block),
-      ChapterEnd(
-        footer: widget.footer,
-        onPrevious: widget.onPrevious,
-        onNext: widget.onNext,
-      ),
+      if (!widget.embedded)
+        ChapterEnd(
+          footer: widget.footer,
+          onPrevious: widget.onPrevious,
+          onNext: widget.onNext,
+        ),
     ];
     for (final k in _wordTaps.keys.where((k) => k >= wordIndex).toList()) {
       _wordTaps.remove(k)?.dispose();
+    }
+    if (widget.embedded) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
     }
 
     // A chapter is short enough (Psalm 119 is the longest) to build all at

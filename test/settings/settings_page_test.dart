@@ -85,7 +85,11 @@ void main() {
     expect(find.text('John 2'), findsOneWidget);
     expect(find.text('American Standard Version (1901)'), findsWidgets);
 
-    await tester.tap(find.text('Next'));
+    await tester.fling(
+      find.byKey(const ValueKey('chapter-scroll')),
+      const Offset(-300, 0),
+      1000,
+    );
     await tester.pumpAndSettle();
     expect(find.text('John 3'), findsOneWidget);
     expect(store.values[SettingKeys.book], 'JHN');
