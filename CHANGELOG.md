@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-20
+
+### Added
+- **Uninstall imported modules**: a new Installed modules page lists every Bible, commentary and dictionary module on the device, whether it came from a FirstDay backup, an AndBible modules backup or a download, and uninstalls any of them after a confirmation. Open it with **Uninstall modules** under Restore on the Backup and restore page, or the bin button on the Download Documents page. Bookmarks, notes and highlights are kept. If the Bible you are reading (or the one in split view) is uninstalled, the reader goes back to a bundled Bible.
+
 ## [1.1.4] - 2026-12-19
 
 ### Changed

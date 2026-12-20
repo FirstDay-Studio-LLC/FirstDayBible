@@ -4,6 +4,7 @@ import 'dart:io' show File;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../documents/installed_modules_page.dart';
 import '../plans/plan_progress.dart' show dateCode;
 import '../sword/sword_repository.dart';
 import 'andbible_import.dart';
@@ -383,14 +384,31 @@ class _BackupPageState extends State<BackupPage> {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FilledButton.tonalIcon(
-                    key: const ValueKey('import-backup-button'),
-                    onPressed: _busy ? null : _importBackup,
-                    icon: const Icon(Icons.file_open_outlined),
-                    label: const Text('Import backup or modules'),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      key: const ValueKey('import-backup-button'),
+                      onPressed: _busy ? null : _importBackup,
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: const Text('Import backup or modules'),
+                    ),
+                    if (widget.swordStore case final store?)
+                      OutlinedButton.icon(
+                        key: const ValueKey('installed-modules-button'),
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      InstalledModulesPage(swordStore: store),
+                                ),
+                              ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Uninstall modules'),
+                      ),
+                  ],
                 ),
               ],
             ),
