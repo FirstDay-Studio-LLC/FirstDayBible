@@ -139,7 +139,7 @@ void main() {
     final jhn3 = ChapterPlace(bookByCode('JHN')!, 3);
     AppSettings(store)
       ..noteBibleUsed(BundledBible.kjv)
-      ..noteBibleUsed(BundledBible.web)
+      ..noteBibleUsed(BundledBible.asv)
       ..noteBibleUsed(BundledBible.kjv)
       ..noteChapterRead(gen1)
       ..noteChapterRead(jhn3)
@@ -148,7 +148,7 @@ void main() {
       ..booksDownColumns = true;
 
     final back = AppSettings(store);
-    expect(back.recentBibles, [BundledBible.kjv, BundledBible.web]);
+    expect(back.recentBibles, [BundledBible.kjv, BundledBible.asv]);
     expect(back.history, [gen1, jhn3]);
     expect(back.pickVerse, isTrue);
     expect(back.booksDownColumns, isTrue);
