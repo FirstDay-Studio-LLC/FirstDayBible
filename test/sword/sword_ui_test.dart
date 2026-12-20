@@ -368,9 +368,33 @@ DistributionLicense=Public Domain
       await tester.pumpAndSettle();
       expect(subtitle(), contains('Imported Bible'));
 
+      // Back to a bundled Bible: the imported one is in the Recent tab.
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bibles-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bible-KJV')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bibles-recent')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('bible-sword-ImpBible')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('bible-sword-ImpBible')));
+      await tester.pumpAndSettle();
+      expect(subtitle(), contains('Imported Bible'));
+
       await swordStore.remove('ImpBible');
       await tester.pumpAndSettle();
       expect(subtitle(), isNot(contains('Imported Bible')));
+
+      // An uninstalled module is left out of the Recent tab.
+      await tester.tap(find.byTooltip('Choose Bible'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('bible-sword-ImpBible')), findsNothing);
     });
   });
 }

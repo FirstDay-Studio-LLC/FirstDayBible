@@ -129,6 +129,20 @@ void main() {
     });
   });
 
+  test('recent Bibles keep imported modules in order with bundled ones', () {
+    final store = MemorySettingsStore();
+    AppSettings(store)
+      ..noteBibleUsed(BundledBible.kjv)
+      ..noteSwordBibleUsed('ImpBible')
+      ..noteBibleUsed(BundledBible.web);
+    final back = AppSettings(store);
+    expect(back.recentBibleKeys, ['WEB', 'sword:ImpBible', 'KJV']);
+    expect(back.recentBibles, [BundledBible.web, BundledBible.kjv]);
+
+    store.values[SettingKeys.recentBibles] = 'sword:../x,KJV,nope,sword:A';
+    expect(AppSettings(store).recentBibleKeys, ['KJV', 'sword:A']);
+  });
+
   test('the default Bible is the KJV', () {
     expect(defaultBible, BundledBible.kjv);
   });

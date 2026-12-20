@@ -342,9 +342,14 @@ class _HomePageState extends State<HomePage> {
       _reader.chapter,
       compareWith: _reader.compareWith,
     );
-    widget.settings
-      ..noteBibleUsed(_reader.translation)
-      ..noteChapterRead(ChapterPlace(_reader.book, _reader.chapter));
+    if (_reader.customTranslation case final sword?) {
+      widget.settings.noteSwordBibleUsed(sword.id);
+    } else {
+      widget.settings.noteBibleUsed(_reader.translation);
+    }
+    widget.settings.noteChapterRead(
+      ChapterPlace(_reader.book, _reader.chapter),
+    );
     if (place == _savedPlace) return;
     _savedPlace = place;
     unawaited(place.save(widget.store));
@@ -611,6 +616,7 @@ class _HomePageState extends State<HomePage> {
       current: _reader.translation,
       currentSwordId: _reader.customTranslation?.id,
       recent: widget.settings.recentBibles,
+      recentKeys: widget.settings.recentBibleKeys,
       extraBibles: extras,
     );
     if (choice == null) return;

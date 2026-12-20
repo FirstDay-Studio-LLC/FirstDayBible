@@ -55,9 +55,7 @@ class AppSettings extends ChangeNotifier {
         ReadAloudSpeed.values,
         ReadAloudSpeed.normal,
       ),
-      _recentBibles = _readRecentBibles(
-        _store.values[SettingKeys.recentBibles],
-      ),
+      _recentKeys = _readRecentKeys(_store.values[SettingKeys.recentBibles]),
       _history = _readHistory(_store.values[SettingKeys.history]),
       _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
       _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
@@ -78,7 +76,7 @@ class AppSettings extends ChangeNotifier {
   AccentChoice _accent;
   double _textSize;
   ReadAloudSpeed _readAloudSpeed;
-  List<BundledBible> _recentBibles;
+  List<String> _recentKeys;
   List<ChapterPlace> _history;
   bool _pickVerse;
   bool _booksDownColumns;
@@ -104,7 +102,7 @@ class AppSettings extends ChangeNotifier {
       ReadAloudSpeed.values,
       ReadAloudSpeed.normal,
     );
-    _recentBibles = _readRecentBibles(_store.values[SettingKeys.recentBibles]);
+    _recentKeys = _readRecentKeys(_store.values[SettingKeys.recentBibles]);
     _history = _readHistory(_store.values[SettingKeys.history]);
     _pickVerse = _store.values[SettingKeys.pickVerse] == 1;
     _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
@@ -177,22 +175,41 @@ class AppSettings extends ChangeNotifier {
   /// Most chapters kept in [history].
   static const int historyLength = 50;
 
-  /// Translations opened lately, newest first.
-  List<BundledBible> get recentBibles => List.unmodifiable(_recentBibles);
+  /// Bundled translations opened lately, newest first.
+  List<BundledBible> get recentBibles => List.unmodifiable([
+    for (final key in _recentKeys)
+      ...BundledBible.values.where((b) => b.abbreviation == key),
+  ]);
+
+  /// Every Bible opened lately, newest first: a bundled translation's
+  /// abbreviation, or [swordRecentPrefix] and the id of an installed module
+  /// (imported from a backup or downloaded).
+  List<String> get recentBibleKeys => List.unmodifiable(_recentKeys);
 
   /// Chapters read lately, newest first.
   List<ChapterPlace> get history => List.unmodifiable(_history);
 
+  /// Marks an installed Bible module in [recentBibleKeys].
+  static const String swordRecentPrefix = 'sword:';
+
+  /// Most Bibles kept in [recentBibleKeys].
+  static const int recentBiblesLength = 20;
+
   /// Puts [bible] first in [recentBibles].
-  void noteBibleUsed(BundledBible bible) {
-    if (_recentBibles.isNotEmpty && _recentBibles.first == bible) return;
-    _recentBibles = [bible, ..._recentBibles.where((b) => b != bible)];
+  void noteBibleUsed(BundledBible bible) => _noteRecent(bible.abbreviation);
+
+  /// Puts the installed Bible module [id] first in [recentBibleKeys].
+  void noteSwordBibleUsed(String id) => _noteRecent('$swordRecentPrefix$id');
+
+  void _noteRecent(String key) {
+    if (_recentKeys.isNotEmpty && _recentKeys.first == key) return;
+    _recentKeys = [
+      key,
+      ..._recentKeys.where((k) => k != key),
+    ].take(recentBiblesLength).toList();
     notifyListeners();
     unawaited(
-      _store.setString(
-        SettingKeys.recentBibles,
-        _recentBibles.map((b) => b.abbreviation).join(','),
-      ),
+      _store.setString(SettingKeys.recentBibles, _recentKeys.join(',')),
     );
   }
 
@@ -269,12 +286,17 @@ class AppSettings extends ChangeNotifier {
     return def;
   }
 
-  static List<BundledBible> _readRecentBibles(Object? saved) {
+  static final RegExp _swordId = RegExp(r'^[A-Za-z0-9_.\-]+$');
+
+  static List<String> _readRecentKeys(Object? saved) {
     if (saved is! String) return [];
-    return <BundledBible>{
-      for (final a in saved.split(','))
-        ...BundledBible.values.where((b) => b.abbreviation == a),
-    }.toList();
+    return <String>{
+      for (final key in saved.split(','))
+        if (BundledBible.values.any((b) => b.abbreviation == key) ||
+            (key.startsWith(swordRecentPrefix) &&
+                _swordId.hasMatch(key.substring(swordRecentPrefix.length))))
+          key,
+    }.take(recentBiblesLength).toList();
   }
 
   static List<ChapterPlace> _readHistory(Object? saved) {
