@@ -9,7 +9,9 @@ FirstDay Bible releases are built exclusively on GitHub-hosted runners (`ubuntu-
 
 ## Required GitHub Actions configuration
 
-### Repository secrets (sensitive)
+### Secrets (sensitive, organization level)
+
+All of these live in the FirstDay-Studio-LLC organization secrets (Settings → Secrets and variables → Actions at org level, all repositories), not in this repository. Do not add app-specific copies.
 
 | Secret | Used by | Purpose |
 |---|---|---|
@@ -18,10 +20,10 @@ FirstDay Bible releases are built exclusively on GitHub-hosted runners (`ubuntu-
 | `ASC_KEY_ID` | `ios-testflight.yml`, `ios-store-shots.yml` | App Store Connect API Key ID |
 | `ASC_ISSUER_ID` | `ios-testflight.yml`, `ios-store-shots.yml` | App Store Connect Issuer UUID |
 | `ASC_KEY_P8` | `ios-testflight.yml`, `ios-store-shots.yml` | App Store Connect API `.p8` private key |
-| `FIRSTDAY_BIBLE_ANDROID_KEYSTORE_BASE64` | `android-release.yml` | Base64-encoded Android upload PKCS12 keystore |
-| `FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD` | `android-release.yml` | Password for the Android keystore |
-| `FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS` | `android-release.yml` | Upload key alias inside the Android keystore |
-| `FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD` | `android-release.yml` | Password for the Android upload key |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | `android-release.yml` | Base64-encoded Android upload PKCS12 keystore |
+| `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | `android-release.yml` | Password for the Android keystore |
+| `ANDROID_UPLOAD_KEY_ALIAS` | `android-release.yml` | Upload key alias inside the Android keystore |
+| `ANDROID_UPLOAD_KEY_PASSWORD` | `android-release.yml` | Password for the Android upload key |
 | `PLAY_SERVICE_ACCOUNT_JSON` | `android-release.yml` | Google Play service account JSON (internal testing track only) |
 
 ### Repository variables (public)
@@ -34,7 +36,7 @@ FirstDay Bible releases are built exclusively on GitHub-hosted runners (`ubuntu-
 
 ### Android (`.github/workflows/android-release.yml`)
 
-1. Ensure the four `FIRSTDAY_BIBLE_ANDROID_*` secrets are set in **Settings → Secrets and variables → Actions**.
+1. Ensure the four `ANDROID_UPLOAD_*` secrets are set in the **organization** settings (**Settings → Secrets and variables → Actions** for FirstDay-Studio-LLC).
 2. Optionally set `PLAY_SERVICE_ACCOUNT_JSON` (secret).
 3. Run **Actions → Android release → Run workflow** on `main`:
    - Leave `tag` blank for an internal test upload only, or set `tag` (for example `v1.0.0`, matching `pubspec.yaml` and `CHANGELOG.md`) to create/attach `FirstDayBible-android-X.Y.Z.aab` and `.apk` to a GitHub Release.
