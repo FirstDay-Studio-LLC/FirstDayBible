@@ -64,6 +64,15 @@ void main() {
       await settle(tester);
     }
     await tester.tap(original);
+    await settle(tester);
+    // the words are a free download: a picture of the Download button says nothing about the feature
+    final download = find.byKey(const ValueKey('download-study-data'));
+    if (download.evaluate().isNotEmpty) {
+      await tester.tap(download);
+      for (var i = 0; i < 120 && download.evaluate().isNotEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
     await shot('3-original');
     await tester.pageBack();
     await settle(tester);

@@ -74,6 +74,8 @@ const _shortNames = {
   '2TI': '2 Tim',
   'TIT': 'Titus',
   'PHP': 'Phil',
+  '1CO': '1 Cor',
+  '2CO': '2 Cor',
   'PHM': 'Phlm',
   'JAS': 'James',
   '1PE': '1 Pet',
