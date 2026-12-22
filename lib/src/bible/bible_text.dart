@@ -168,7 +168,11 @@ class BibleText {
           if (!_verseNumber.hasMatch(number)) {
             throw FormatException('Bad verse number', line, i);
           }
-          chapter.add(Verse(number, rest.substring(t + 1)));
+          // The KJV file keeps the printed paragraph sign beside its own
+          // paragraph break; only the break is wanted on screen.
+          chapter.add(
+            Verse(number, rest.substring(t + 1).replaceAll(_paragraphSign, '')),
+          );
         default:
           if (kind.startsWith('#') && book == null) {
             meta[kind.substring(1)] = rest;
@@ -179,6 +183,8 @@ class BibleText {
     }
     return BibleText._(header[1], header[2], meta, chapters);
   }
+
+  static final RegExp _paragraphSign = RegExp('¶ ?');
 
   static final RegExp _verseNumber = RegExp(r'^\d{1,3}(-\d{1,3})?[a-z]?$');
 }

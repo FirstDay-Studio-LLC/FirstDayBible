@@ -284,6 +284,37 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  ({BibleBook book, int chapter, Set<int> verses})? _selection;
+
+  /// Verses being picked to copy, highlight or bookmark together, all in
+  /// one chapter; null when not picking.
+  ({BibleBook book, int chapter, Set<int> verses})? get selection => _selection;
+
+  /// Starts picking verses in the current chapter, with [verse] picked.
+  void startSelection(BibleBook book, int chapter, int verse) {
+    _selection = (book: book, chapter: chapter, verses: {verse});
+    notifyListeners();
+  }
+
+  /// Picks [verse], or drops it when it was picked. A verse in another
+  /// chapter starts over there.
+  void toggleSelected(BibleBook book, int chapter, int verse) {
+    final s = _selection;
+    if (s == null) return;
+    if (s.book != book || s.chapter != chapter) {
+      startSelection(book, chapter, verse);
+      return;
+    }
+    if (!s.verses.remove(verse)) s.verses.add(verse);
+    notifyListeners();
+  }
+
+  void endSelection() {
+    if (_selection == null) return;
+    _selection = null;
+    notifyListeners();
+  }
+
   /// Removes the mark from the verses the reader was asked to show,
   /// staying where it is. Saved highlights are not touched.
   void clearFocus() {

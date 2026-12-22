@@ -1,7 +1,7 @@
 {
   "comment": "Cross references from OpenBible.info (CC BY 4.0). The download is checked against its SHA-256 before use. OpenBible.info rebuilds this file from time to time; when the checksum stops matching, review the change and update the checksum on purpose.",
   "url": "https://a.openbible.info/data/cross-references.zip",
-  "sha256": "ab02b3c0e5d53cdeafcf7328026dddfd75ca3be661f6e61d8e3bb26f940decd8",
+  "sha256": "eb555c29fd4e27c1c6bde5c8271a20147e834ba9dcdba93101ae8b36aca49192",
   "minVotes": 0,
   "licence": "CC BY 4.0. https://creativecommons.org/licenses/by/4.0/",
   "credit": "OpenBible.info cross references (https://www.openbible.info/labs/cross-references/)",

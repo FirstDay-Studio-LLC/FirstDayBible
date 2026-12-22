@@ -368,9 +368,25 @@ class _PassageRow extends StatelessWidget {
               ],
             ),
       onTap: () {
-        store.setPassageDone(plan, day, index, true);
+        final messenger = ScaffoldMessenger.of(context);
         onOpen(passage);
         Navigator.of(context).popUntil((r) => r.isFirst);
+        messenger.hideCurrentSnackBar();
+        if (done) return;
+        // Opening isn't reading: the mark waits here until it's tapped.
+        messenger.showSnackBar(
+          SnackBar(
+            key: const ValueKey('mark-read-bar'),
+            content: Text('Daily Reading: ${passage.label}'),
+            duration: const Duration(days: 1),
+            persist: true,
+            showCloseIcon: true,
+            action: SnackBarAction(
+              label: 'Mark as read',
+              onPressed: () => store.setPassageDone(plan, day, index, true),
+            ),
+          ),
+        );
       },
     );
   }

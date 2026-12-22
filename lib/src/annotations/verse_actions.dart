@@ -19,6 +19,7 @@ class VerseActionsSheet extends StatelessWidget {
     required this.ref,
     required this.annotations,
     this.onCopy,
+    this.onSelectMore,
     this.onReadAloud,
     this.onMemorize,
     this.onShare,
@@ -37,6 +38,9 @@ class VerseActionsSheet extends StatelessWidget {
 
   /// Copies the verse text to the clipboard; hidden when null.
   final VoidCallback? onCopy;
+
+  /// Starts picking more verses with this one; hidden when null.
+  final VoidCallback? onSelectMore;
 
   /// Starts reading aloud from [ref]; the item is hidden when null.
   final VoidCallback? onReadAloud;
@@ -78,6 +82,7 @@ class VerseActionsSheet extends StatelessWidget {
     required VerseRef ref,
     required Annotations annotations,
     VoidCallback? onCopy,
+    VoidCallback? onSelectMore,
     VoidCallback? onReadAloud,
     VoidCallback? onMemorize,
     VoidCallback? onShare,
@@ -97,6 +102,7 @@ class VerseActionsSheet extends StatelessWidget {
       ref: ref,
       annotations: annotations,
       onCopy: onCopy,
+      onSelectMore: onSelectMore,
       onReadAloud: onReadAloud,
       onMemorize: onMemorize,
       onShare: onShare,
@@ -225,25 +231,35 @@ class VerseActionsSheet extends StatelessWidget {
                         ),
                   onTap: () => _editNote(context, note),
                 ),
-                if (onReadAloud case final readAloud?)
+                if (onSelectMore case final selectMore?)
                   ListTile(
-                    key: const ValueKey('read-aloud-from-here'),
-                    leading: const Icon(Icons.volume_up_outlined),
-                    title: const Text('Read aloud from here'),
+                    key: const ValueKey('select-verses'),
+                    leading: const Icon(Icons.checklist),
+                    title: const Text('Select more verses'),
+                    subtitle: const Text(
+                      'Copy, highlight or bookmark together',
+                    ),
                     onTap: () {
                       Navigator.of(context).pop();
-                      readAloud();
+                      selectMore();
                     },
                   ),
-                if (onMemorize case final memorize?)
+                if ((word, onWord) case (final w?, final open?))
                   ListTile(
-                    key: const ValueKey('memorize-verse'),
-                    leading: const Icon(Icons.psychology_outlined),
-                    title: const Text('Memorize this verse'),
+                    key: const ValueKey('verse-word'),
+                    leading: const Icon(Icons.translate),
+                    title: Text('Original word for "${plainWord(w)}"'),
                     onTap: () {
                       Navigator.of(context).pop();
-                      memorize();
+                      open();
                     },
+                  ),
+                if (onCrossReferences != null ||
+                    onCommentaries != null ||
+                    onWords != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                    child: Text('Study', style: theme.textTheme.titleSmall),
                   ),
                 if (onCrossReferences case final crossReferences?)
                   ListTile(
@@ -265,16 +281,6 @@ class VerseActionsSheet extends StatelessWidget {
                       commentaries();
                     },
                   ),
-                if ((word, onWord) case (final w?, final open?))
-                  ListTile(
-                    key: const ValueKey('verse-word'),
-                    leading: const Icon(Icons.translate),
-                    title: Text('Original word for "${plainWord(w)}"'),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      open();
-                    },
-                  ),
                 if (onWords case final words?)
                   ListTile(
                     key: const ValueKey('verse-words'),
@@ -285,6 +291,13 @@ class VerseActionsSheet extends StatelessWidget {
                       words();
                     },
                   ),
+                if (onReadAloud != null ||
+                    onMemorize != null ||
+                    onShare != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                    child: Text('More', style: theme.textTheme.titleSmall),
+                  ),
                 if (onShare case final share?)
                   ListTile(
                     key: const ValueKey('share-verse'),
@@ -293,6 +306,26 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       share();
+                    },
+                  ),
+                if (onReadAloud case final readAloud?)
+                  ListTile(
+                    key: const ValueKey('read-aloud-from-here'),
+                    leading: const Icon(Icons.volume_up_outlined),
+                    title: const Text('Read aloud from here'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      readAloud();
+                    },
+                  ),
+                if (onMemorize case final memorize?)
+                  ListTile(
+                    key: const ValueKey('memorize-verse'),
+                    leading: const Icon(Icons.psychology_outlined),
+                    title: const Text('Memorize this verse'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      memorize();
                     },
                   ),
                 ListTile(
@@ -441,6 +474,7 @@ void showVerseActions(
   required VerseRef ref,
   required Annotations annotations,
   VoidCallback? onCopy,
+  VoidCallback? onSelectMore,
   VoidCallback? onReadAloud,
   VoidCallback? onMemorize,
   VoidCallback? onShare,
@@ -458,6 +492,7 @@ void showVerseActions(
     ref: ref,
     annotations: annotations,
     onCopy: onCopy,
+    onSelectMore: onSelectMore,
     onReadAloud: onReadAloud,
     onMemorize: onMemorize,
     onShare: onShare,

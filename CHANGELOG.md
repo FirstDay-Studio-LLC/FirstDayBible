@@ -5,6 +5,22 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.12] - 2026-12-21
+
+### Added
+- **Select several verses**: tap a verse, choose Select more verses, tap the others, then copy, highlight or bookmark them together. Copied text has the verse numbers and one reference, such as John 3:16-18.
+- **A bar along the bottom on phones**: Read, Search, Today and Study, one tap from the text. Tablets keep the side menu.
+
+### Changed
+- **More room in the top bar**: the translation is a button with its short name (KJV), its full name shows without being cut off, and Strong's numbers and the word-by-word Greek or Hebrew are in the menu, named in words. Tablets keep their buttons.
+- **Book names people know**: the book list says John, Mark, Phil and Song instead of Jhn, Mrk, Php and Sng.
+- **The verse menu is grouped** into marking, Study and More.
+- **Daily Reading waits for you**: opening a passage no longer marks it read. A Mark as read button stays under the text until you tap it.
+
+### Fixed
+- **Stray paragraph signs (¶) in the KJV** are gone.
+- **Cross references build again**: OpenBible.info rebuilt its cross-reference file on December 21, 2026, so the pinned checksum is updated (343,633 references in the usual form, none dropped).
+
 ## [1.1.11] - 2026-12-20
 
 ### Changed

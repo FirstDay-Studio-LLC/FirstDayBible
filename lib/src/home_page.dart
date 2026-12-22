@@ -688,6 +688,7 @@ class _HomePageState extends State<HomePage> {
           : (ref) => unawaited(_openCommentaries(context, ref)),
       swordStore: widget.swordStore,
       onStudy: () => unawaited(_openStudy(context)),
+      onToday: () => unawaited(_openToday(context)),
       interlinearLoader: widget.interlinearLoader,
       crossReferenceLoader: widget.crossReferenceLoader,
       strongsLoader: widget.strongsLoader,

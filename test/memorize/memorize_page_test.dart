@@ -42,6 +42,8 @@ void main() {
     final store = await start(tester);
 
     await tapVerse(tester, 'Gamma two.');
+    await tester.ensureVisible(find.byKey(const ValueKey('memorize-verse')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('memorize-verse')));
     await tester.pumpAndSettle();
 

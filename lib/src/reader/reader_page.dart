@@ -47,6 +47,7 @@ import 'continuous_chapters.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
+import 'verse_selection.dart';
 
 /// The Read screen: one chapter of one translation. The top bar shows the
 /// place and the translation (tap either to change it), buttons for the
@@ -70,6 +71,7 @@ class ReaderPage extends StatelessWidget {
     this.onFindVerses,
     this.drawer,
     this.onStudy,
+    this.onToday,
     this.studyPane,
   });
 
@@ -83,6 +85,9 @@ class ReaderPage extends StatelessWidget {
 
   /// Opens the study tools; null hides the button.
   final VoidCallback? onStudy;
+
+  /// Opens today's reading from the bottom bar; null hides it.
+  final VoidCallback? onToday;
 
   /// Loads the cross references; null uses the bundled file.
   final CrossReferenceLoader? crossReferenceLoader;
@@ -271,6 +276,11 @@ class ReaderPage extends StatelessWidget {
         final title = '${controller.book.name} ${controller.chapter}';
         final subtitle = controller.subtitleLabel;
         final oldTestament = controller.book.testament == Testament.old;
+        // Phones: the everyday places are in a bar at the bottom, and the
+        // study choices move into the menu so the title has room. Tablets
+        // keep everything along the top, beside their side menu.
+        final phone = drawer != null;
+        final hasStrongs = biblesWithStrongs.contains(controller.translation);
         final pane = studyPane;
         final paneShown =
             pane != null && pane.isOpen && showsStudyPane(context);
@@ -348,13 +358,41 @@ class ReaderPage extends StatelessWidget {
               ],
             ),
             actions: [
-              IconButton(
-                key: const ValueKey('translation-menu'),
-                tooltip: 'Choose Bible',
-                icon: const Icon(Icons.menu_book),
-                onPressed: () => _pickBible(context),
-              ),
-              if (biblesWithStrongs.contains(controller.translation))
+              if (phone)
+                Tooltip(
+                  message: 'Choose Bible',
+                  child: TextButton(
+                    key: const ValueKey('translation-menu'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    onPressed: () => _pickBible(context),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              controller.translationId,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const Icon(Icons.arrow_drop_down, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  key: const ValueKey('translation-menu'),
+                  tooltip: 'Choose Bible',
+                  icon: const Icon(Icons.menu_book),
+                  onPressed: () => _pickBible(context),
+                ),
+              if (!phone && hasStrongs)
                 IconButton(
                   key: const ValueKey('strongs-button'),
                   tooltip: "Strong's numbers: ${settings.strongsDisplay.label}",
@@ -373,14 +411,14 @@ class ReaderPage extends StatelessWidget {
                   ),
                   onPressed: () => unawaited(_pickStrongsDisplay(context)),
                 ),
-              if (onStudy != null)
+              if (!phone && onStudy != null)
                 IconButton(
                   key: const ValueKey('study-button'),
                   tooltip: 'Study tools',
                   icon: const Icon(Icons.local_library_outlined),
                   onPressed: onStudy,
                 ),
-              if (onOriginal != null)
+              if (!phone && onOriginal != null)
                 IconButton(
                   key: const ValueKey('original-button'),
                   tooltip: oldTestament
@@ -410,6 +448,10 @@ class ReaderPage extends StatelessWidget {
                       unawaited(_openSearch(context));
                     case _ReaderAction.compare:
                       unawaited(_pickCompare(context));
+                    case _ReaderAction.strongs:
+                      unawaited(_pickStrongsDisplay(context));
+                    case _ReaderAction.original:
+                      onOriginal!(controller.book, controller.chapter);
                   }
                 },
                 itemBuilder: (context) => [
@@ -449,15 +491,46 @@ class ReaderPage extends StatelessWidget {
                       title: const Text('Split view'),
                     ),
                   ),
+                  if (phone && onOriginal != null)
+                    PopupMenuItem(
+                      key: const ValueKey('original-button'),
+                      value: _ReaderAction.original,
+                      child: ListTile(
+                        leading: const Icon(Icons.translate),
+                        title: Text(
+                          oldTestament
+                              ? 'Hebrew word by word'
+                              : 'Greek word by word',
+                        ),
+                      ),
+                    ),
+                  if (phone && hasStrongs)
+                    PopupMenuItem(
+                      key: const ValueKey('strongs-button'),
+                      value: _ReaderAction.strongs,
+                      child: ListTile(
+                        leading: const Icon(Icons.tag),
+                        title: const Text("Strong's numbers"),
+                        subtitle: Text(settings.strongsDisplay.label),
+                      ),
+                    ),
                 ],
               ),
             ],
           ),
           body: bodyWithWarning,
-          bottomNavigationBar: readAloud.isActive
-              ? ReadAloudBar(readAloud: readAloud, settings: settings)
-              : null,
+          bottomNavigationBar: _bottomBar(context, phone: phone),
         );
+        if (controller.selection != null) {
+          // Back stops picking verses before it leaves the reader.
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) controller.endSelection();
+            },
+            child: scaffold,
+          );
+        }
         if (!paneShown) return scaffold;
         // Back closes the study pane before it leaves the reader.
         return PopScope(
@@ -468,6 +541,52 @@ class ReaderPage extends StatelessWidget {
           child: scaffold,
         );
       },
+    );
+  }
+
+  /// Read, Search, Today and Study on phones, with the read-aloud controls
+  /// above them while it reads; or the choices for the verses being picked.
+  Widget? _bottomBar(BuildContext context, {required bool phone}) {
+    if (controller.selection != null) {
+      return VerseSelectionBar(reader: controller, annotations: annotations);
+    }
+    final aloud = readAloud.isActive
+        ? ReadAloudBar(readAloud: readAloud, settings: settings)
+        : null;
+    // A phone turned sideways has too little height for the bar.
+    final tall = MediaQuery.sizeOf(context).height >= 480;
+    if (!phone || !tall || onToday == null) return aloud;
+    final places = <(String, IconData, String, VoidCallback?)>[
+      ('nav-read', Icons.menu_book, 'Read', null),
+      (
+        'nav-search',
+        Icons.search,
+        'Search',
+        () => unawaited(_openSearch(context)),
+      ),
+      ('nav-today', Icons.event_note_outlined, 'Today', onToday),
+      if (onStudy != null)
+        ('study-button', Icons.local_library_outlined, 'Study', onStudy),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?aloud,
+        NavigationBar(
+          key: const ValueKey('bottom-bar'),
+          height: 64,
+          selectedIndex: 0,
+          onDestinationSelected: (i) => places[i].$4?.call(),
+          destinations: [
+            for (final (key, icon, label, _) in places)
+              NavigationDestination(
+                key: ValueKey(key),
+                icon: Icon(icon),
+                label: label,
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -570,6 +689,9 @@ class ReaderPage extends StatelessWidget {
       ref: ref,
       annotations: annotations,
       onCopy: () => _copyVerse(context, ref),
+      onSelectMore: controller.compareWithId != null
+          ? null
+          : () => controller.startSelection(ref.book, ref.chapter, ref.verse),
       onReadAloud: () => readAloud.start(fromVerse: ref.verse),
       onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
       onShare: () => _shareVerse(context, ref),
@@ -732,6 +854,10 @@ class ReaderPage extends StatelessWidget {
     final isAnchor = book == controller.book && chapter == controller.chapter;
     // Taps act on the chapter they were made in.
     void here() => controller.showChapter(book, chapter);
+    final picking = controller.selection;
+    // While verses are being picked, a tap anywhere on one picks or drops it.
+    void pick(String number) =>
+        controller.toggleSelected(book, chapter, verseStart(number));
     return ChapterView(
       key: ValueKey('chapter ${book.code} $chapter'),
       embedded: true,
@@ -742,13 +868,19 @@ class ReaderPage extends StatelessWidget {
       marks: annotations.inChapter(book, chapter),
       focus: _focusFor(book, chapter, jump: isAnchor),
       focusRequest: controller.focusRequest,
+      selected:
+          picking != null && picking.book == book && picking.chapter == chapter
+          ? {...picking.verses}
+          : const {},
       onVerseTap: (number) {
+        if (picking != null) return pick(number);
         here();
         _verseActions(context, number);
       },
       // Only translations with Strong's numbers can look a word up.
       onWordTap: biblesWithStrongs.contains(controller.translation)
           ? (number, word) {
+              if (picking != null) return pick(number);
               here();
               _verseActions(context, number, word: word);
             }
@@ -757,8 +889,11 @@ class ReaderPage extends StatelessWidget {
       taggedWords: tagged == null
           ? null
           : (verse) => tagged.forVerse(VerseRef(book, chapter, verse)),
-      onStrongTap: (strong) => _openStrong(context, strong),
+      onStrongTap: (strong) {
+        if (picking == null) _openStrong(context, strong);
+      },
       onTaggedWordTap: (verse, word) {
+        if (picking != null) return pick(verse);
         if (word.strongs.length == 1) {
           _openStrong(context, word.strongs.single);
           return;
@@ -845,7 +980,7 @@ class ReaderPage extends StatelessWidget {
 }
 
 /// Choices in the reader's overflow menu.
-enum _ReaderAction { readAloud, search, compare }
+enum _ReaderAction { readAloud, search, compare, strongs, original }
 
 /// Controls shown while a chapter is read aloud: what is being read,
 /// pause or go on, speed, and stop.
@@ -929,6 +1064,7 @@ class ChapterView extends StatefulWidget {
     required this.footer,
     this.textSize = defaultTextSize,
     this.marks = const {},
+    this.selected = const {},
     this.focus,
     this.focusRequest = 0,
     this.onClearFocus,
@@ -989,6 +1125,9 @@ class ChapterView extends StatefulWidget {
 
   /// Marks on this chapter's verses, by verse number.
   final Map<int, VerseMark> marks;
+
+  /// Verses being picked, shown marked.
+  final Set<int> selected;
 
   /// Called with the verse number (such as `16`) when a verse is tapped.
   final ValueChanged<String>? onVerseTap;
@@ -1067,7 +1206,15 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     // Word taps are numbered through the chapter so each keeps its recognizer.
     var wordIndex = 0;
 
+    bool isSelected(String? verse) =>
+        verse != null && widget.selected.contains(verseStart(verse));
+    final selectedStyle = TextStyle(
+      backgroundColor: theme.colorScheme.primaryContainer,
+      color: theme.colorScheme.onPrimaryContainer,
+    );
+
     TextStyle? textStyle(String? verse) => switch (markOf(verse)?.highlight) {
+      _ when isSelected(verse) => selectedStyle,
       final c? => TextStyle(backgroundColor: c.backgroundFor(theme.brightness)),
       null when inFocus(verse) => TextStyle(backgroundColor: focusColor),
       null => null,
@@ -1176,7 +1323,9 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
             ),
           TextSpan(
             text: '$number ',
-            style: inFocus(number)
+            style: isSelected(number)
+                ? numberStyle.merge(selectedStyle)
+                : inFocus(number)
                 ? numberStyle.copyWith(backgroundColor: focusColor)
                 : numberStyle,
             semanticsLabel: 'verse $number ',
