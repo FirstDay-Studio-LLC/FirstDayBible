@@ -57,9 +57,13 @@ void main() {
     Navigator.of(tester.element(find.byKey(const ValueKey('book-grid')))).pop();
     await settle(tester);
 
-    await tester.tap(find.byKey(const ValueKey('reader-more')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('original-button')));
+    // a button of its own on iPad, in the menu on iPhone
+    final original = find.byKey(const ValueKey('original-button'));
+    if (original.evaluate().isEmpty) {
+      await tester.tap(find.byKey(const ValueKey('reader-more')));
+      await settle(tester);
+    }
+    await tester.tap(original);
     await shot('3-original');
     await tester.pageBack();
     await settle(tester);
