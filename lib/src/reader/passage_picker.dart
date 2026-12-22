@@ -45,15 +45,59 @@ BookGroup bookGroup(BibleBook book) {
   return BookGroup.revelation;
 }
 
-/// A short name for a book tile, made from its USFM code: `GEN` → `Gen`,
-/// `1SA` → `1 Sa`.
-String bookShortName(BibleBook book) {
-  final code = book.code;
-  final digit = RegExp(r'^\d').hasMatch(code);
-  final letters = digit ? code.substring(1) : code;
-  final word = letters[0] + letters.substring(1).toLowerCase();
-  return digit ? '${code[0]} $word' : word;
-}
+/// Book tiles whose short name isn't simply the start of the book's name.
+const _shortNames = {
+  'JDG': 'Judg',
+  'EST': 'Esth',
+  'JOB': 'Job',
+  'PSA': 'Psalm',
+  'PRO': 'Prov',
+  'ECC': 'Eccl',
+  'SNG': 'Song',
+  'EZK': 'Ezek',
+  'JOL': 'Joel',
+  'AMO': 'Amos',
+  'OBA': 'Obad',
+  'JON': 'Jonah',
+  'MIC': 'Micah',
+  'NAM': 'Nah',
+  'ZEP': 'Zeph',
+  'ZEC': 'Zech',
+  'MAT': 'Matt',
+  'MRK': 'Mark',
+  'LUK': 'Luke',
+  'JHN': 'John',
+  'ACT': 'Acts',
+  '1TH': '1 Thes',
+  '2TH': '2 Thes',
+  '1TI': '1 Tim',
+  '2TI': '2 Tim',
+  'TIT': 'Titus',
+  'PHP': 'Phil',
+  'PHM': 'Phlm',
+  'JAS': 'James',
+  '1PE': '1 Pet',
+  '2PE': '2 Pet',
+  '1JN': '1 John',
+  '2JN': '2 John',
+  '3JN': '3 John',
+  'JUD': 'Jude',
+  'EXO': 'Exod',
+  'DEU': 'Deut',
+  'JOS': 'Josh',
+  'RUT': 'Ruth',
+  '1SA': '1 Sam',
+  '2SA': '2 Sam',
+  '1KI': '1 Kgs',
+  '2KI': '2 Kgs',
+  '1CH': '1 Chr',
+  '2CH': '2 Chr',
+  'EZR': 'Ezra',
+};
+
+/// A short name for a book tile, as Bibles print it: `Gen`, `1 Sam`, `Mark`.
+String bookShortName(BibleBook book) =>
+    _shortNames[book.code] ?? book.name.substring(0, 3);
 
 /// The index in [bibleBooks] of the book in grid cell [cell] (counted
 /// across rows). Across, books go left to right then down; down, they go

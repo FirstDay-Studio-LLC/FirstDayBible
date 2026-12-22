@@ -57,6 +57,8 @@ void main() {
     Navigator.of(tester.element(find.byKey(const ValueKey('book-grid')))).pop();
     await settle(tester);
 
+    await tester.tap(find.byKey(const ValueKey('reader-more')));
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('original-button')));
     await shot('3-original');
     await tester.pageBack();

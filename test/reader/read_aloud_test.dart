@@ -317,6 +317,10 @@ void main() {
       final origin = paragraph.localToGlobal(Offset.zero);
       await tester.tapAt(origin + boxes.first.toRect().center);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('read-aloud-from-here')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('read-aloud-from-here')));
       await tester.pumpAndSettle();
 

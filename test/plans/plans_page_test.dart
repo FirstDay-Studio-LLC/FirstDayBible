@@ -67,10 +67,13 @@ void main() {
     expect(find.text('Genesis 1'), findsOneWidget);
     expect(find.text('Genesis 2'), findsOneWidget);
 
-    // Opening a passage marks it read.
+    // Opening a passage doesn't mark it read; the bar under it does.
     await tester.tap(find.text('Genesis 1'));
     await tester.pumpAndSettle();
     expect(opened.map((p) => p.code), ['GEN.1']);
+    expect(progress['test-plan']!.isPassageDone(0, 0), isFalse);
+    await tester.tap(find.text('Mark as read'));
+    await tester.pumpAndSettle();
     expect(progress['test-plan']!.isPassageDone(0, 0), isTrue);
     expect(find.text('Streak: 1 day in a row'), findsOneWidget);
 

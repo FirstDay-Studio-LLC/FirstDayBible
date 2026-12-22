@@ -39,7 +39,8 @@ void main() {
     expect(find.text('First heading'), findsOneWidget);
     expect(find.textContaining('KJV alpha one.'), findsOneWidget);
     expect(find.text('King James Version'), findsWidgets);
-    expect(find.byType(NavigationBar), findsNothing);
+    // Read, Search, Today and Study along the bottom.
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('the side menu opens daily reading and study tools', (
@@ -225,6 +226,8 @@ void main() {
   testWidgets('the interlinear button opens Hebrew or Greek', (tester) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reader-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('original-button')));
     await tester.pumpAndSettle();
     expect(find.textContaining('· Hebrew'), findsOneWidget);
@@ -242,6 +245,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('John 3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('reader-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('original-button')));
     await tester.pumpAndSettle();
     expect(find.text('John 3 · Greek'), findsOneWidget);
