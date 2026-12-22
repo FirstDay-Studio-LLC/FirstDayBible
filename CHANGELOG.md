@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Stray paragraph signs (¶) in the KJV** are gone.
+- **Cross references build again**: OpenBible.info rebuilt its cross-reference file on December 21, 2026, so the pinned checksum is updated (343,633 references in the usual form, none dropped).
 
 ## [1.1.11] - 2026-12-20
 
