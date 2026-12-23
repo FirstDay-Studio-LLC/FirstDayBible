@@ -1,0 +1,11 @@
+{
+  "bible": {
+    "colors": ["#9A2A3E", "#5A1422"],
+    "shots": {
+      "reader": ["A Bible that works offline", "KJV, BSB and ASV built in"],
+      "books": ["Every book, one tap away", "Pick a book, chapter and verse"],
+      "original": ["Greek and Hebrew word study", "Strong's numbers and interlinear"],
+      "today": ["Daily Bible reading plans", "Read through the Bible in a year"]
+    }
+  }
+}

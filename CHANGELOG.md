@@ -5,6 +5,11 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.13] - 2026-12-23
+
+### Added
+- **A Privacy page** in the menu says in plain words what stays on your device and when the app goes online, with the address of the full privacy policy.
+
 ## [1.1.12] - 2026-12-21
 
 ### Added

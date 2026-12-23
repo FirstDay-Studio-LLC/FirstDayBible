@@ -42,7 +42,8 @@ class _StudyDataErrorViewState extends State<StudyDataErrorView> {
       );
       if (!mounted) return;
       widget.onInstalled();
-    } on Object {
+    } on Object catch (e) {
+      debugPrint('Study data download failed: $e');
       if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _working = false);

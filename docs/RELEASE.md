@@ -42,6 +42,10 @@ All of these live in the FirstDay-Studio-LLC organization secrets (Settings → 
    - Leave `tag` blank for an internal test upload only, or set `tag` (for example `v1.0.0`, matching `pubspec.yaml` and `CHANGELOG.md`) to create/attach `FirstDayBible-android-X.Y.Z.aab` and `.apk` to a GitHub Release.
    - `play` defaults to `internal` (`draft` status while the app is before first Store launch; skips cleanly if `PLAY_SERVICE_ACCOUNT_JSON` is not set). Production promotion stays manual in Google Play Console.
 
+### Google Play listing (`.github/workflows/play-listing.yml`)
+
+The listing's texts, contact details and feature graphic are in `tool/android/store/`. Run **Actions → Google Play listing → Run workflow** on `main` with `upload` on to take new phone and tablet screenshots and replace the listing in Google Play. It never changes a release.
+
 ### iOS (`.github/workflows/ios-testflight.yml` and `ios-store-shots.yml`)
 
 1. Run **Actions → iOS TestFlight → Run workflow** on `main` (default `version: 1.0`, matching the App Store Connect listing) to archive, sign, and upload to TestFlight.

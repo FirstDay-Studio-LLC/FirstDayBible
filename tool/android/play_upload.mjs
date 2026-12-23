@@ -22,7 +22,7 @@ export const PACKAGES = ['app.firstdaystudio.bible'];
 // Only the internal testing track: production stays a manual decision in Play Console.
 export const TRACKS = ['internal'];
 export const STATUSES = ['draft', 'completed'];
-const GOOGLE = {
+export const GOOGLE = {
   token: 'https://oauth2.googleapis.com/token',
   api: 'https://androidpublisher.googleapis.com/androidpublisher/v3',
   upload: 'https://androidpublisher.googleapis.com/upload/androidpublisher/v3',
@@ -61,7 +61,7 @@ export function assertion(email, key, tokenUrl, now = Math.floor(Date.now() / 10
   return `${head}.${body}.${b64url(s.sign(key))}`;
 }
 
-async function call(fetchFn, url, init, what) {
+export async function call(fetchFn, url, init, what) {
   const r = await fetchFn(url, init);
   const text = await r.text();
   if (!r.ok) throw new Error(`${what} failed: HTTP ${r.status} ${text.slice(0, 2000)}`);
@@ -70,6 +70,26 @@ async function call(fetchFn, url, init, what) {
   } catch {
     throw new Error(`${what}: the answer was not JSON`);
   }
+}
+
+/** Signs in as the service account; returns the Authorization header. */
+export async function signIn(keyJson, { urls = GOOGLE, fetchFn = fetch } = {}) {
+  const { email, key } = readKey(keyJson);
+  const tok = await call(
+    fetchFn,
+    urls.token,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: assertion(email, key, urls.token),
+      }).toString(),
+    },
+    'Signing in as the service account',
+  );
+  if (!tok.access_token) throw new Error('Signing in as the service account: no access token in the answer');
+  return { Authorization: `Bearer ${tok.access_token}` };
 }
 
 export function checkOptions(o) {
@@ -90,22 +110,7 @@ export function checkOptions(o) {
  */
 export async function upload(o, { urls = GOOGLE, fetchFn = fetch, log = console.log } = {}) {
   checkOptions(o);
-  const { email, key } = readKey(o.keyJson);
-  const tok = await call(
-    fetchFn,
-    urls.token,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: assertion(email, key, urls.token),
-      }).toString(),
-    },
-    'Signing in as the service account',
-  );
-  if (!tok.access_token) throw new Error('Signing in as the service account: no access token in the answer');
-  const auth = { Authorization: `Bearer ${tok.access_token}` };
+  const auth = await signIn(o.keyJson, { urls, fetchFn });
   const app = `${urls.api}/applications/${encodeURIComponent(o.pkg)}`;
 
   const edit = await call(fetchFn, `${app}/edits`, { method: 'POST', headers: auth }, 'Starting the edit');

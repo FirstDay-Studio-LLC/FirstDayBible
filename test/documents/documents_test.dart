@@ -73,12 +73,13 @@ void main() {
     expect(find.text('No documents match.'), findsOneWidget);
   });
 
-  testWidgets('the side menu opens both pages', (tester) async {
+  testWidgets('the side menu opens these pages', (tester) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
     for (final (key, title) in [
       ('menu-downloads', 'Manage Modules'),
       ('menu-copyrights', 'Copyrights'),
+      ('menu-privacy', 'Privacy'),
     ]) {
       await tester.tap(find.byKey(const ValueKey('menu-button')));
       await tester.pumpAndSettle();

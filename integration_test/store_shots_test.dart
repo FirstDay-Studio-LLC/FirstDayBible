@@ -67,12 +67,18 @@ void main() {
     await settle(tester);
     // the words are a free download: a picture of the Download button says nothing about the feature
     final download = find.byKey(const ValueKey('download-study-data'));
-    if (download.evaluate().isNotEmpty) {
+    for (var tries = 0; tries < 3 && download.evaluate().isNotEmpty; tries++) {
       await tester.tap(download);
+      await tester.pump();
       for (var i = 0; i < 120 && download.evaluate().isNotEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 500));
+        if (find.textContaining('Could not download').evaluate().isNotEmpty) {
+          break;
+        }
       }
     }
+    // never take a picture of a failed download
+    expect(download, findsNothing);
     await shot('3-original');
     await tester.pageBack();
     await settle(tester);
