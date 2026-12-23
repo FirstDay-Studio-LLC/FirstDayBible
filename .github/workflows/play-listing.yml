@@ -84,7 +84,7 @@ jobs:
         env:
           SHOTS_IN_LOG: '1'
         run: |
-          emulator -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator -avd shots -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -dns-server 8.8.8.8,1.1.1.1 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
             { echo "::error::the emulator did not start"; tail -n 40 "$RUNNER_TEMP/emulator.log"; exit 1; }
           bash tool/android/store_shots.sh build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/shots"

@@ -14,6 +14,13 @@ PKG=app.firstdaystudio.bible
 mkdir -p "$OUT"
 
 adb install -r -g "$APK" || exit 1
+# the word study picture needs a download, so wait until the emulator can look up github.com (GitHub's runners drop pings,
+# so only the lookup counts)
+for i in $(seq 30); do
+  adb shell ping -c 1 -W 1 github.com 2>&1 | grep -q '^PING github.com' && { echo "network ready"; break; }
+  [ "$i" = 30 ] && { echo "::warning::the emulator can't look up github.com"; adb shell dumpsys connectivity | head -n 30; }
+  sleep 2
+done
 # a tidy status bar: 9:41, full signal and battery, no notifications
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
@@ -40,7 +47,7 @@ shoot() {   # shoot <size> <WxH> <density>
       echo "took $name"; seen=$((seen + 1)); continue
     fi
     grep -q 'STORE_SHOTS done' "$log" && break
-    if [ "$waited" -ge 300 ] || grep -qE 'Some tests failed|EXCEPTION CAUGHT|Test failed' "$log"; then
+    if [ "$waited" -ge 300 ] || grep -qE 'Some tests failed|\[E\]|EXCEPTION CAUGHT|Test failed' "$log"; then
       echo "::error::the $size screenshots failed or hung"; tail -n 60 "$log"
       adb exec-out screencap -p > "$OUT/hang-$size.png"; return 1
     fi
