@@ -167,9 +167,9 @@ jobs:
 
       - name: Build signed release AAB and APK
         env:
-          FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD || 'throwaway-pass' }}
-          FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS || 'throwaway' }}
-          FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD || 'throwaway-pass' }}
+          FIRSTDAY_BIBLE_ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD || 'throwaway-pass' }}
+          FIRSTDAY_BIBLE_ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEY_ALIAS || 'throwaway' }}
+          FIRSTDAY_BIBLE_ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_UPLOAD_KEY_PASSWORD || 'throwaway-pass' }}
           GRADLE_OPTS: -Dorg.gradle.daemon=false
         run: |
           flutter build appbundle --release --build-number="$GITHUB_RUN_NUMBER"
