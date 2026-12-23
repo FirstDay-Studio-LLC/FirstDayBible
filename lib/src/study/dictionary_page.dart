@@ -81,7 +81,9 @@ class _DictionaryPageState extends State<DictionaryPage> {
             return StudyDataErrorView(
               error: snapshot.error,
               message: 'The dictionary could not be read.',
-              onInstalled: () => setState(() => _dictionaries = _loadAll()),
+              onInstalled: () => setState(() {
+                _dictionaries = _loadAll();
+              }),
             );
           }
           final dictionaries = snapshot.data;

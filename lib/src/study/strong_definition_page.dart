@@ -1,5 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../documents/study_data.dart';
@@ -119,8 +121,9 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
                   return StudyDataErrorView(
                     error: snapshot.error,
                     message: '${dictionary.label} could not be read.',
-                    onInstalled: () =>
-                        setState(() => _loaded.remove(dictionary)),
+                    onInstalled: () => setState(() {
+                      unawaited(_loaded.remove(dictionary));
+                    }),
                   );
                 }
                 if (snapshot.hasError) {

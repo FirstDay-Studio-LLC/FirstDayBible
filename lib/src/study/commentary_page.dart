@@ -45,7 +45,9 @@ class _CommentaryPageState extends State<CommentaryPage> {
 
   void _reload() {
     if (!mounted) return;
-    setState(() => _future = _loadAll());
+    setState(() {
+      _future = _loadAll();
+    });
   }
 
   Future<List<SwordCommentary>> _loadAll() async {

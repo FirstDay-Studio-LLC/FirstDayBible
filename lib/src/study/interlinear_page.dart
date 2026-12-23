@@ -145,8 +145,9 @@ class _InterlinearPageState extends State<InterlinearPage> {
             return StudyDataErrorView(
               error: snapshot.error,
               message: 'The $_language text could not be read.',
-              onInstalled: () =>
-                  setState(() => _interlinear = _loadInterlinear()),
+              onInstalled: () => setState(() {
+                _interlinear = _loadInterlinear();
+              }),
             );
           }
           final interlinear = snapshot.data;

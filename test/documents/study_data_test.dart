@@ -1,11 +1,15 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/documents/study_data.dart';
 import 'package:firstday_bible/src/documents/study_data_prompt.dart';
+import 'package:firstday_bible/src/study/interlinear.dart';
+import 'package:firstday_bible/src/study/interlinear_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -160,6 +164,40 @@ void main() {
       ),
     );
     expect(find.text('Could not be read.'), findsOneWidget);
+  });
+
+  testWidgets('the word-by-word page reads the text again after a download', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('study-data');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final bytes = File(StudyData.greekNt.assetPath).readAsBytesSync();
+    final before = StudyDataStore.instance;
+    addTearDown(() => StudyDataStore.instance = before);
+    StudyDataStore.instance = StudyDataStore(
+      directory: () async => dir,
+      httpGet: (_) async => bytes,
+    );
+    var loads = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InterlinearPage(
+          book: bibleBooks.firstWhere((b) => b.code == 'JHN'),
+          chapter: 3,
+          loader: (_) => ++loads == 1
+              ? Future.error(const StudyDataNotInstalled([StudyData.greekNt]))
+              : Completer<Interlinear>().future,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('download-study-data')));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pump();
+    expect(loads, 2);
+    expect(find.textContaining('Could not download'), findsNothing);
   });
 }
 
