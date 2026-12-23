@@ -22,6 +22,7 @@ import 'church/sermon_notes.dart';
 import 'church/sites_feature.dart';
 import 'documents/copyrights_page.dart';
 import 'documents/download_documents_page.dart';
+import 'documents/privacy_page.dart';
 import 'layout.dart';
 import 'links/deep_link.dart';
 import 'memorize/memorize_page.dart';
@@ -662,6 +663,10 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => CopyrightsPage(swordStore: widget.swordStore),
           ),
         ),
+      ),
+      onPrivacy: () => go(
+        (context) => Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const PrivacyPage())),
       ),
     );
   }

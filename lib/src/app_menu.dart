@@ -21,6 +21,7 @@ class AppMenu extends StatelessWidget {
     required this.onSettings,
     required this.onDownloads,
     required this.onCopyrights,
+    required this.onPrivacy,
     this.permanent = false,
   });
 
@@ -42,6 +43,7 @@ class AppMenu extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback onDownloads;
   final VoidCallback onCopyrights;
+  final VoidCallback onPrivacy;
 
   @override
   Widget build(BuildContext context) {
@@ -173,6 +175,12 @@ class AppMenu extends StatelessWidget {
                       Icons.copyright_outlined,
                       'Copyrights',
                       onCopyrights,
+                    ),
+                    item(
+                      'menu-privacy',
+                      Icons.privacy_tip_outlined,
+                      'Privacy',
+                      onPrivacy,
                     ),
                   ],
                 ),
