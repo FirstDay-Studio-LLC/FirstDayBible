@@ -30,3 +30,9 @@ Copyright (C) 2026 FirstDay Studio LLC.
 FirstDay Bible is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for details.
 
 Bundled content (Bible texts, study data, maps) keeps its own licence, as listed in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Branding and marketing files (owner, Dec 23, 2026)
+
+The full set of logos, app icons, banners and store pictures for every FirstDay and SouthernStar product is in the owner's Google Drive, folder "FirstDay Studio Secured" > "Marketing" (private).
+This repository keeps the copies it builds from. When a logo, icon or store picture here is added or changed, put the
+approved version in that folder too. If you cannot reach the folder, say so in the pull request.
