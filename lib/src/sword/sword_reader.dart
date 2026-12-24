@@ -52,7 +52,13 @@ class SwordReader {
   const SwordReader._();
 
   /// Reads a SWORD Bible module into [BibleText].
-  static BibleText readBible(SwordConf conf, Map<String, Uint8List> files) {
+  ///
+  /// With [only], just that chapter is read, which is much quicker.
+  static BibleText readBible(
+    SwordConf conf,
+    Map<String, Uint8List> files, {
+    (BibleBook, int)? only,
+  }) {
     if (conf.type != SwordModuleType.bible) {
       throw FormatException(
         'Module ${conf.id} is not a Bible (${conf.driver})',
@@ -62,8 +68,9 @@ class SwordReader {
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
-    final slots = _readTestamentTextSlots(conf, files);
+    final slots = _readTestamentTextSlots(conf, files, only);
     final chapters = <String, List<List<ChapterItem>>>{};
+    var strongs = false;
 
     for (final book in bibleBooks) {
       final list = List<List<ChapterItem>>.generate(
@@ -73,6 +80,9 @@ class SwordReader {
       var any = false;
       for (var c = 1; c <= book.chapterCount; c++) {
         final rawVerses = slots[book.index][c];
+        // The break after one verse belongs to the start of the next.
+        var carried = '';
+        var first = true;
         for (final entry in rawVerses) {
           final extracted = SwordMarkup.extractVerse(entry.text);
           if (entry.verse == 0) {
@@ -84,17 +94,35 @@ class SwordReader {
           }
           for (final h in extracted.headings) {
             list[c - 1].add(Heading(h));
+            first = true;
           }
-          if (extracted.text.isNotEmpty) {
-            list[c - 1].add(Verse('${entry.verse}', extracted.text));
-            any = true;
+          final lead = SwordMarkup.leadingBreak(extracted.text);
+          final rest = extracted.text.substring(lead.length);
+          if (rest.isEmpty) {
+            carried = _joinBreaks(carried, lead);
+            continue;
           }
+          final trail = SwordMarkup.trailingBreak(rest);
+          final opening = _joinBreaks(carried, lead);
+          final text =
+              // A chapter or section starts on a new line anyway.
+              (first && opening.length < 2 ? '' : opening) +
+              rest.substring(0, rest.length - trail.length);
+          carried = trail;
+          first = false;
+          strongs = strongs || SwordMarkup.hasStrongs(entry.text);
+          list[c - 1].add(
+            SwordMarkup.hasExtras(entry.text)
+                ? SwordVerse('${entry.verse}', text, entry.text)
+                : Verse('${entry.verse}', text),
+          );
+          any = true;
         }
       }
       if (any) chapters[book.code] = list;
     }
 
-    if (chapters.isEmpty) {
+    if (chapters.isEmpty && only == null) {
       throw FormatException(
         'Bible module ${conf.id} contained no readable text',
       );
@@ -107,16 +135,28 @@ class SwordReader {
         'licence': decision.shortLabel,
         if (conf.copyright.isNotEmpty) 'copyright': conf.copyright,
         'driver': conf.driver,
+        if (strongs) BibleText.strongsMeta: 'yes',
       },
       chapters: chapters,
     );
   }
 
-  /// Reads a SWORD Commentary module into [SwordCommentary].
+  /// One break for the end of a verse and the start of the next.
+  static String _joinBreaks(String end, String start) {
+    if (end.isEmpty) return start;
+    if (start.isEmpty) return end;
+    return end.startsWith(paragraphBreak)
+        ? paragraphBreak + start.substring(1)
+        : start;
+  }
+
+  /// Reads a SWORD Commentary module into [SwordCommentary]; with [only],
+  /// just the notes on that chapter.
   static SwordCommentary readCommentary(
     SwordConf conf,
-    Map<String, Uint8List> files,
-  ) {
+    Map<String, Uint8List> files, {
+    (BibleBook, int)? only,
+  }) {
     if (conf.type != SwordModuleType.commentary) {
       throw FormatException(
         'Module ${conf.id} is not a commentary (${conf.driver})',
@@ -126,7 +166,7 @@ class SwordReader {
     if (!decision.allowed) {
       throw FormatException(decision.reason);
     }
-    final slots = _readTestamentTextSlots(conf, files);
+    final slots = _readTestamentTextSlots(conf, files, only);
     final verseNotes = <VerseRef, String>{};
     final chapterNotes = <String, String>{};
 
@@ -221,6 +261,7 @@ class SwordReader {
   static List<List<List<_SlotText>>> _readTestamentTextSlots(
     SwordConf conf,
     Map<String, Uint8List> files,
+    (BibleBook, int)? only,
   ) {
     final byLower = _indexByLowerBasename(files);
     final result = List<List<List<_SlotText>>>.generate(
@@ -236,6 +277,17 @@ class SwordReader {
     final fourByte = conf.isFourByteIndex;
     final otSlots = _kjvTestamentOrdinals(isNt: false);
     final ntSlots = _kjvTestamentOrdinals(isNt: true);
+    if (conf.versification.toLowerCase() == 'nrsv') _addNrsvVerses(ntSlots);
+    if (only case (final book, final chapter)) {
+      for (final slots in [otSlots, ntSlots]) {
+        for (var i = 0; i < slots.length; i++) {
+          final s = slots[i];
+          if (s?.bookIndex != book.index || s?.chapter != chapter) {
+            slots[i] = null;
+          }
+        }
+      }
+    }
 
     if (isCompressed) {
       _populateCompressedTestament(
@@ -597,7 +649,11 @@ List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
     ),
   )!;
 
-  final slots = List<_SlotCoord?>.filled(endOrdinal - startOrdinal + 1, null);
+  final slots = List<_SlotCoord?>.filled(
+    endOrdinal - startOrdinal + 1,
+    null,
+    growable: true,
+  );
 
   // Track chapter intro slots (chapter 1..N verse 0) vs numbered verses.
   for (var b = firstBook; b <= lastBook; b++) {
@@ -620,6 +676,23 @@ List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
     }
   }
   return slots;
+}
+
+/// The NRSV numbering used by some modules (such as newer English ones) is
+/// the KJV's with two more verses: 3 John 15 and Revelation 12:18. Without
+/// them every verse after each one would be read one place too early.
+void _addNrsvVerses(List<_SlotCoord?> ntSlots) {
+  for (final (code, chapter, last) in [('3JN', 1, 14), ('REV', 12, 17)]) {
+    final book = bookByCode(code)!.index;
+    final at = ntSlots.indexWhere(
+      (s) =>
+          s != null &&
+          s.bookIndex == book &&
+          s.chapter == chapter &&
+          s.verse == last,
+    );
+    ntSlots.insert(at + 1, _SlotCoord(book, chapter, last + 1));
+  }
 }
 
 int _lastVerseCount(int bookIndex) {

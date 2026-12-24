@@ -21,6 +21,8 @@ class VerseWordsPage extends StatefulWidget {
     super.key,
     required this.verse,
     this.bible = BundledBible.kjv,
+    this.words,
+    this.wordsFrom,
     this.word,
     this.loader,
     this.lexiconLoader,
@@ -33,6 +35,12 @@ class VerseWordsPage extends StatefulWidget {
 
   /// The translation whose words are shown.
   final BundledBible bible;
+
+  /// The verse's words from an installed Bible, shown instead of [bible]'s.
+  final List<TaggedWord>? words;
+
+  /// The name of the Bible [words] come from.
+  final String? wordsFrom;
 
   /// The word tapped in the reader; only its Hebrew or Greek is shown, with
   /// a button for the rest of the verse. Null shows every word.
@@ -60,11 +68,14 @@ class VerseWordsPage extends StatefulWidget {
 }
 
 class _VerseWordsPageState extends State<VerseWordsPage> {
-  late final Future<(TaggedText?, List<Lexicon>)> _data = _load();
+  late final Future<(List<TaggedWord>?, List<Lexicon>)> _data = _load();
   late bool _allWords = widget.word == null;
 
-  Future<(TaggedText?, List<Lexicon>)> _load() async {
-    final tagged = await (widget.loader ?? loadBundledStrongs)(widget.bible);
+  Future<(List<TaggedWord>?, List<Lexicon>)> _load() async {
+    final tagged =
+        widget.words ??
+        (await (widget.loader ?? loadBundledStrongs)(widget.bible))
+            ?.forVerse(widget.verse);
     if (tagged == null) return (null, const <Lexicon>[]);
     final LexiconLoader load = widget.lexiconLoader ?? loadBundledLexicon;
     final lexicons = await Future.wait([
@@ -93,7 +104,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
               : '"${plainWord(widget.word!)}": ${widget.verse.label}',
         ),
       ),
-      body: FutureBuilder<(TaggedText?, List<Lexicon>)>(
+      body: FutureBuilder<(List<TaggedWord>?, List<Lexicon>)>(
         future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -114,7 +125,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
                   'included in this build of the app.',
             );
           }
-          return _list(context, tagged.forVerse(widget.verse), lexicons);
+          return _list(context, tagged, lexicons);
         },
       ),
     );
@@ -129,7 +140,10 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     final credit = Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Text(
-        '${strongsCredit(widget.bible)} $lexiconCredit',
+        widget.words == null
+            ? '${strongsCredit(widget.bible)} $lexiconCredit'
+            : "Strong's numbers from ${widget.wordsFrom ?? 'this Bible'}. "
+                  '$lexiconCredit',
         key: const ValueKey('words-credit'),
         style: theme.textTheme.bodySmall,
       ),

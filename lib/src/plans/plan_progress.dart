@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../bible/reference.dart';
 import '../settings/settings_store.dart';
 import 'reading_plan.dart';
 
@@ -227,7 +228,7 @@ class PlanProgress {
 class PlanProgressStore extends ChangeNotifier {
   /// Reads the saved progress from [store]. A damaged value starts empty,
   /// and damaged entries are skipped.
-  PlanProgressStore(this._store, {DateTime Function()? clock})
+  PlanProgressStore(this._store, {DateTime Function()? clock, this.onRead})
     : _clock = clock ?? DateTime.now {
     final saved = _store.values[SettingKeys.planProgress];
     if (saved is! String || saved.length > maxProgressLength) return;
@@ -258,6 +259,9 @@ class PlanProgressStore extends ChangeNotifier {
   }
 
   final SettingsStore _store;
+
+  /// Told each time passages are marked read.
+  final void Function(Iterable<Passage> passages)? onRead;
   final DateTime Function() _clock;
   final Map<String, PlanProgress> _plans = {};
   final Set<DateTime> _dates = {};
@@ -364,6 +368,7 @@ class PlanProgressStore extends ChangeNotifier {
       }
       return p.copyWith(done: {...p.done, day: marks});
     }, read: done);
+    if (done) onRead?.call([plan.days[day][passage]]);
   }
 
   /// Marks every passage of [day] read or unread, such as when it was read
@@ -382,6 +387,7 @@ class PlanProgressStore extends ChangeNotifier {
       ),
       read: done,
     );
+    if (done) onRead?.call(plan.days[day]);
   }
 
   void _update(

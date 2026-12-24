@@ -15,6 +15,7 @@ class AppMenu extends StatelessWidget {
     required this.onMemoryVerses,
     required this.onDailyReading,
     required this.onStudyTools,
+    required this.onProgress,
     required this.onHistory,
     this.onChurch,
     required this.onBackup,
@@ -37,6 +38,7 @@ class AppMenu extends StatelessWidget {
   final VoidCallback onMemoryVerses;
   final VoidCallback onDailyReading;
   final VoidCallback onStudyTools;
+  final VoidCallback onProgress;
   final VoidCallback onHistory;
   final VoidCallback? onChurch;
   final VoidCallback onBackup;
@@ -139,6 +141,12 @@ class AppMenu extends StatelessWidget {
                       Icons.extension_outlined,
                       'Manage Modules',
                       onDownloads,
+                    ),
+                    item(
+                      'menu-progress',
+                      Icons.bar_chart,
+                      'Reading Progress',
+                      onProgress,
                     ),
                     item('menu-history', Icons.history, 'History', onHistory),
                     if (onChurch case final church?)

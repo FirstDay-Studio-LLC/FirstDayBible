@@ -19,7 +19,8 @@ class PrivacyPage extends StatelessWidget {
       'What stays on your device',
       'Your notes, highlights, bookmarks, reading plans, progress and '
           'settings are stored only on this device. FirstDay Studio never '
-          'receives them.',
+          'receives them. The motion sensor is read only while Tilt to '
+          'scroll is on, and nothing from it is kept.',
     ),
     (
       'When the app goes online',

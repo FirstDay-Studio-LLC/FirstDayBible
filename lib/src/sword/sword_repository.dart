@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import '../backup/zip_file_reader.dart';
 import '../backup/zip_reader.dart';
 import '../bible/bible_text.dart';
+import '../bible/books.dart';
 import '../study/dictionary_format.dart';
 import 'sword_conf.dart';
 import 'sword_reader.dart';
@@ -592,14 +593,43 @@ abstract class SwordModuleStore extends ChangeNotifier {
   Future<BibleText> loadBible(String id) async {
     final conf = _requireModule(id, SwordModuleType.bible);
     final files = await readModuleFiles(id);
-    return SwordReader.readBible(conf, files);
+    return parse(() => SwordReader.readBible(conf, files));
   }
+
+  /// Reads one chapter of an installed SWORD Bible module, without the rest.
+  Future<BibleText> loadBibleChapter(
+    String id,
+    BibleBook book,
+    int chapter,
+  ) async {
+    final conf = _requireModule(id, SwordModuleType.bible);
+    final files = await readModuleFiles(id);
+    return parse(
+      () => SwordReader.readBible(conf, files, only: (book, chapter)),
+    );
+  }
+
+  /// Reads one chapter's notes in an installed SWORD commentary module.
+  Future<SwordCommentary> loadCommentaryChapter(
+    String id,
+    BibleBook book,
+    int chapter,
+  ) async {
+    final conf = _requireModule(id, SwordModuleType.commentary);
+    final files = await readModuleFiles(id);
+    return parse(
+      () => SwordReader.readCommentary(conf, files, only: (book, chapter)),
+    );
+  }
+
+  /// Runs the slow part of opening a module.
+  Future<T> parse<T>(T Function() work) => Future.sync(work);
 
   /// Parses and returns an installed SWORD commentary module.
   Future<SwordCommentary> loadCommentary(String id) async {
     final conf = _requireModule(id, SwordModuleType.commentary);
     final files = await readModuleFiles(id);
-    return SwordReader.readCommentary(conf, files);
+    return parse(() => SwordReader.readCommentary(conf, files));
   }
 
   /// Parses and returns an installed SWORD dictionary module.
@@ -685,6 +715,10 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   final Directory rootDirectory;
 
   final List<String> _unreadable = [];
+
+  /// Away from the screen, which would freeze for a second or more.
+  @override
+  Future<T> parse<T>(T Function() work) => Isolate.run(work);
 
   @override
   List<String> get unreadableModules => List.unmodifiable(_unreadable);

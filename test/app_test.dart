@@ -78,6 +78,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('menu-button')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('menu-history')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('menu-history')));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2'), findsOneWidget);

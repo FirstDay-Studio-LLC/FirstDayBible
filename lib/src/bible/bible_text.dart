@@ -1,6 +1,8 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import '../study/tagged_text_format.dart' show TaggedWord;
 import 'books.dart';
+import 'reference.dart';
 
 /// Starts a new paragraph inside verse text.
 const String paragraphBreak = ' ';
@@ -42,6 +44,39 @@ class Verse extends ChapterItem {
 
   /// First verse number as an integer.
   int get first => verseStart(number);
+
+  /// The verse's words with their Strong's numbers, when the text itself
+  /// carries them (downloaded and imported Bibles), in order.
+  List<TaggedWord> get words => const [];
+
+  /// Footnotes and cross-reference marks inside [text], in order.
+  List<VerseNote> get notes => const [];
+}
+
+/// A footnote or a cross-reference mark in a verse.
+class VerseNote {
+  const VerseNote({
+    required this.offset,
+    required this.label,
+    required this.text,
+    this.isCrossReference = false,
+    this.passages = const [],
+  });
+
+  /// Where the mark stands in the verse's text, in characters.
+  final int offset;
+
+  /// The mark as shown, such as `a` or `1`.
+  final String label;
+
+  /// What the note says.
+  final String text;
+
+  /// Whether this lists related verses rather than explaining the text.
+  final bool isCrossReference;
+
+  /// The passages the note points to.
+  final List<Passage> passages;
 }
 
 final RegExp _leadingDigits = RegExp(r'^\d+');
@@ -87,6 +122,12 @@ class BibleText {
   final Map<String, String> meta;
 
   final Map<String, List<List<ChapterItem>>> _chapters;
+
+  /// Whether the text itself carries Strong's numbers ([Verse.words]).
+  bool get hasStrongs => meta[strongsMeta] == 'yes';
+
+  /// Name of the [meta] value behind [hasStrongs].
+  static const String strongsMeta = 'strongs';
 
   /// Books present in this translation, in canonical order.
   List<BibleBook> get books => [

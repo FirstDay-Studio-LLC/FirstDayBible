@@ -123,6 +123,11 @@ const Set<String> settingKeys = {
   SettingKeys.churchConnection,
   SettingKeys.churchReadingPlan,
   SettingKeys.sermonNotes,
+  SettingKeys.readingStyle,
+  SettingKeys.workspaces,
+  SettingKeys.chaptersRead,
+  SettingKeys.installedBible,
+  SettingKeys.installedCompare,
 };
 
 /// Names of the saved values.
@@ -149,6 +154,11 @@ abstract final class SettingKeys {
   static const String churchConnection = 'church_connection';
   static const String churchReadingPlan = 'church_reading_plan';
   static const String sermonNotes = 'sermon_notes';
+  static const String readingStyle = 'reading_style';
+  static const String workspaces = 'workspaces';
+  static const String chaptersRead = 'chapters_read';
+  static const String installedBible = 'last_installed_bible';
+  static const String installedCompare = 'compare_installed_bible';
 }
 
 /// Saved by Google Drive backup, which was removed in 1.1.1. They stay
