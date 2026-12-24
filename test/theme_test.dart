@@ -5,6 +5,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test('the absolute black background is only for dark mode', () {
+    final black = buildTheme(brightness: Brightness.dark, black: true);
+    expect(black.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(black.appBarTheme.backgroundColor, const Color(0xFF000000));
+    expect(black.navigationBarTheme.backgroundColor, const Color(0xFF000000));
+    // Menus and sheets still stand out from the page.
+    expect(black.colorScheme.surfaceContainerLow, isNot(Colors.black));
+
+    expect(
+      buildTheme(brightness: Brightness.dark).scaffoldBackgroundColor,
+      isNot(Colors.black),
+    );
+    expect(
+      buildTheme(
+        brightness: Brightness.light,
+        black: true,
+      ).scaffoldBackgroundColor,
+      buildTheme(brightness: Brightness.light).scaffoldBackgroundColor,
+    );
+  });
+
   testWidgets('the top bar keeps its colour when text scrolls under it', (
     tester,
   ) async {

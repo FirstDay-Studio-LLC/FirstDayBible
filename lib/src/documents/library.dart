@@ -4,16 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 /// What kind of document something is, as shown in the library filters.
 enum DocumentType {
-  bible('Bible', Icons.menu_book_outlined),
-  commentary('Commentary', Icons.comment_outlined),
-  dictionary('Dictionary', Icons.translate),
-  book('Book', Icons.auto_stories_outlined),
-  map('Map', Icons.map_outlined),
-  addOn('Add-ons', Icons.extension_outlined);
+  bible('Bible', 'Bibles', Icons.menu_book_outlined),
+  commentary('Commentary', 'Commentaries', Icons.comment_outlined),
+  dictionary('Dictionary', 'Dictionaries', Icons.translate),
 
-  const DocumentType(this.label, this.icon);
+  /// Cross references and the Greek and Hebrew texts word by word.
+  study('Study', 'Study', Icons.local_library_outlined),
+  addOn('Add-on', 'Add-ons', Icons.extension_outlined);
+
+  const DocumentType(this.label, this.plural, this.icon);
 
   final String label;
+
+  /// The name of the whole group, as shown on the filter chips.
+  final String plural;
   final IconData icon;
 }
 
@@ -170,7 +174,7 @@ const List<LibraryDocument> bundledDocuments = [
     id: 'TAGNT',
     abbreviation: 'Greek NT',
     title: 'Greek New Testament, word by word (TAGNT)',
-    type: DocumentType.bible,
+    type: DocumentType.study,
     language: DocumentLanguage.greek,
     publisher: 'Tyndale House Cambridge and STEP Bible',
     licence: 'CC BY 4.0',
@@ -188,7 +192,7 @@ const List<LibraryDocument> bundledDocuments = [
     id: 'TAHOT',
     abbreviation: 'Hebrew OT',
     title: 'Hebrew Old Testament, word by word (TAHOT)',
-    type: DocumentType.bible,
+    type: DocumentType.study,
     language: DocumentLanguage.hebrew,
     publisher: 'Tyndale House Cambridge and STEP Bible',
     licence: 'CC BY 4.0',
@@ -296,7 +300,7 @@ const List<LibraryDocument> bundledDocuments = [
     id: 'openbible-xrefs',
     abbreviation: 'Cross refs',
     title: 'Cross references',
-    type: DocumentType.addOn,
+    type: DocumentType.study,
     language: DocumentLanguage.english,
     publisher: 'OpenBible.info',
     licence: 'CC BY 4.0',

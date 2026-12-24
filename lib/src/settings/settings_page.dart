@@ -56,6 +56,13 @@ class SettingsPage extends StatelessWidget {
                   onSelectionChanged: (s) => settings.themeMode = s.single,
                 ),
               ),
+              SwitchListTile(
+                key: const ValueKey('black-background'),
+                title: const Text('Absolute black background'),
+                subtitle: const Text('Used whenever the app is dark'),
+                value: settings.blackBackground,
+                onChanged: (v) => settings.blackBackground = v,
+              ),
               const _Header('Accent color'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -44,6 +44,7 @@ import 'chapter_layout.dart';
 import 'chapter_pager.dart';
 import 'compare_layout.dart';
 import 'continuous_chapters.dart';
+import 'full_screen.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
@@ -73,7 +74,12 @@ class ReaderPage extends StatelessWidget {
     this.onStudy,
     this.onToday,
     this.studyPane,
+    this.fullScreen,
   });
+
+  /// Double-tapping the text turns this on and off; null leaves double taps
+  /// alone.
+  final FullScreen? fullScreen;
 
   /// On tablets in landscape, verse study tools (cross references and
   /// original words) open here, beside the text. Null always opens them
@@ -270,6 +276,7 @@ class ReaderPage extends StatelessWidget {
         annotations,
         readAloud,
         ?studyPane,
+        ?fullScreen,
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
@@ -307,236 +314,252 @@ class ReaderPage extends StatelessWidget {
                   Expanded(child: mainBody),
                 ],
               );
+        final full = fullScreen?.isOn ?? false;
         final scaffold = Scaffold(
           drawer: drawer,
-          appBar: AppBar(
-            leading: drawer == null
-                ? null
-                : Builder(
-                    builder: (context) => IconButton(
-                      key: const ValueKey('menu-button'),
-                      tooltip: 'Menu',
-                      icon: const Icon(Icons.menu),
-                      onPressed: () => Scaffold.of(context).openDrawer(),
-                    ),
-                  ),
-            titleSpacing: drawer == null ? null : 0,
-            // Only the place opens the book chooser. The translation name
-            // below it is just a label: the Bible button changes it.
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                InkWell(
-                  key: const ValueKey('passage-button'),
-                  onTap: () => _pickPassage(context),
-                  borderRadius: BorderRadius.circular(8),
-                  // The whole book name on one line: long names such as
-                  // "1 Thessalonians 5" shrink to fit instead of being cut
-                  // off or split.
-                  child: FittedBox(
-                    key: const ValueKey('passage-title'),
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
-                    ),
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  key: const ValueKey('translation-subtitle'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              if (phone)
-                Tooltip(
-                  message: 'Choose Bible',
-                  child: TextButton(
-                    key: const ValueKey('translation-menu'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    onPressed: () => _pickBible(context),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              controller.translationId,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+          appBar: full
+              ? null
+              : AppBar(
+                  leading: drawer == null
+                      ? null
+                      : Builder(
+                          builder: (context) => IconButton(
+                            key: const ValueKey('menu-button'),
+                            tooltip: 'Menu',
+                            icon: const Icon(Icons.menu),
+                            onPressed: () => Scaffold.of(context).openDrawer(),
+                          ),
+                        ),
+                  titleSpacing: drawer == null ? null : 0,
+                  // Only the place opens the book chooser. The translation name
+                  // below it is just a label: the Bible button changes it.
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        key: const ValueKey('passage-button'),
+                        onTap: () => _pickPassage(context),
+                        borderRadius: BorderRadius.circular(8),
+                        // The whole book name on one line: long names such as
+                        // "1 Thessalonians 5" shrink to fit instead of being cut
+                        // off or split.
+                        child: FittedBox(
+                          key: const ValueKey('passage-title'),
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontSize: 19,
                             ),
                           ),
-                          const Icon(Icons.arrow_drop_down, size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                )
-              else
-                IconButton(
-                  key: const ValueKey('translation-menu'),
-                  tooltip: 'Choose Bible',
-                  icon: const Icon(Icons.menu_book),
-                  onPressed: () => _pickBible(context),
-                ),
-              if (!phone && hasStrongs)
-                IconButton(
-                  key: const ValueKey('strongs-button'),
-                  tooltip: "Strong's numbers: ${settings.strongsDisplay.label}",
-                  // The icon shows the current choice; dimmed when off.
-                  icon: Icon(
-                    switch (settings.strongsDisplay) {
-                      StrongsDisplay.numbers => Icons.tag,
-                      StrongsDisplay.words => Icons.format_underlined,
-                      StrongsDisplay.off => Icons.tag,
-                    },
-                    color: settings.strongsDisplay == StrongsDisplay.off
-                        ? theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.5,
-                          )
-                        : null,
-                  ),
-                  onPressed: () => unawaited(_pickStrongsDisplay(context)),
-                ),
-              if (!phone && onStudy != null)
-                IconButton(
-                  key: const ValueKey('study-button'),
-                  tooltip: 'Study tools',
-                  icon: const Icon(Icons.local_library_outlined),
-                  onPressed: onStudy,
-                ),
-              if (!phone && onOriginal != null)
-                IconButton(
-                  key: const ValueKey('original-button'),
-                  tooltip: oldTestament
-                      ? 'Hebrew interlinear'
-                      : 'Greek interlinear',
-                  icon: Text(
-                    oldTestament ? 'אב' : 'αβ',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  onPressed: () =>
-                      onOriginal!(controller.book, controller.chapter),
-                ),
-              PopupMenuButton<_ReaderAction>(
-                key: const ValueKey('reader-more'),
-                tooltip: 'More',
-                onSelected: (action) {
-                  switch (action) {
-                    case _ReaderAction.readAloud:
-                      if (readAloud.isActive) {
-                        readAloud.stop();
-                      } else {
-                        readAloud.start();
-                      }
-                    case _ReaderAction.search:
-                      unawaited(_openSearch(context));
-                    case _ReaderAction.compare:
-                      unawaited(_pickCompare(context));
-                    case _ReaderAction.strongs:
-                      unawaited(_pickStrongsDisplay(context));
-                    case _ReaderAction.original:
-                      onOriginal!(controller.book, controller.chapter);
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    key: const ValueKey('read-aloud-button'),
-                    value: _ReaderAction.readAloud,
-                    enabled: readAloud.isActive || controller.items.isNotEmpty,
-                    child: ListTile(
-                      leading: Icon(
-                        readAloud.isActive
-                            ? Icons.volume_off_outlined
-                            : Icons.headphones_outlined,
-                      ),
-                      title: Text(
-                        readAloud.isActive ? 'Stop reading' : 'Read aloud',
-                      ),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    key: const ValueKey('search-button'),
-                    value: _ReaderAction.search,
-                    enabled: controller.text != null,
-                    child: const ListTile(
-                      leading: Icon(Icons.search),
-                      title: Text('Find'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    key: const ValueKey('compare-menu'),
-                    value: _ReaderAction.compare,
-                    child: ListTile(
-                      leading: Icon(
-                        controller.compareWith == null
-                            ? Icons.vertical_split_outlined
-                            : Icons.vertical_split,
-                      ),
-                      title: const Text('Split view'),
-                    ),
-                  ),
-                  if (phone && onOriginal != null)
-                    PopupMenuItem(
-                      key: const ValueKey('original-button'),
-                      value: _ReaderAction.original,
-                      child: ListTile(
-                        leading: const Icon(Icons.translate),
-                        title: Text(
-                          oldTestament
-                              ? 'Hebrew word by word'
-                              : 'Greek word by word',
                         ),
                       ),
-                    ),
-                  if (phone && hasStrongs)
-                    PopupMenuItem(
-                      key: const ValueKey('strongs-button'),
-                      value: _ReaderAction.strongs,
-                      child: ListTile(
-                        leading: const Icon(Icons.tag),
-                        title: const Text("Strong's numbers"),
-                        subtitle: Text(settings.strongsDisplay.label),
+                      Text(
+                        subtitle,
+                        key: const ValueKey('translation-subtitle'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
+                    ],
+                  ),
+                  actions: [
+                    if (phone)
+                      Tooltip(
+                        message: 'Choose Bible',
+                        child: TextButton(
+                          key: const ValueKey('translation-menu'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: () => _pickBible(context),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 96),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    controller.translationId,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const Icon(Icons.arrow_drop_down, size: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        key: const ValueKey('translation-menu'),
+                        tooltip: 'Choose Bible',
+                        icon: const Icon(Icons.menu_book),
+                        onPressed: () => _pickBible(context),
+                      ),
+                    if (!phone && hasStrongs)
+                      IconButton(
+                        key: const ValueKey('strongs-button'),
+                        tooltip:
+                            "Strong's numbers: ${settings.strongsDisplay.label}",
+                        // The icon shows the current choice; dimmed when off.
+                        icon: Icon(
+                          switch (settings.strongsDisplay) {
+                            StrongsDisplay.numbers => Icons.tag,
+                            StrongsDisplay.words => Icons.format_underlined,
+                            StrongsDisplay.off => Icons.tag,
+                          },
+                          color: settings.strongsDisplay == StrongsDisplay.off
+                              ? theme.colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.5,
+                                )
+                              : null,
+                        ),
+                        onPressed: () =>
+                            unawaited(_pickStrongsDisplay(context)),
+                      ),
+                    if (!phone && onStudy != null)
+                      IconButton(
+                        key: const ValueKey('study-button'),
+                        tooltip: 'Study tools',
+                        icon: const Icon(Icons.local_library_outlined),
+                        onPressed: onStudy,
+                      ),
+                    if (!phone && onOriginal != null)
+                      IconButton(
+                        key: const ValueKey('original-button'),
+                        tooltip: oldTestament
+                            ? 'Hebrew interlinear'
+                            : 'Greek interlinear',
+                        icon: Text(
+                          oldTestament ? 'אב' : 'αβ',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () =>
+                            onOriginal!(controller.book, controller.chapter),
+                      ),
+                    PopupMenuButton<_ReaderAction>(
+                      key: const ValueKey('reader-more'),
+                      tooltip: 'More',
+                      onSelected: (action) {
+                        switch (action) {
+                          case _ReaderAction.readAloud:
+                            if (readAloud.isActive) {
+                              readAloud.stop();
+                            } else {
+                              readAloud.start();
+                            }
+                          case _ReaderAction.search:
+                            unawaited(_openSearch(context));
+                          case _ReaderAction.compare:
+                            unawaited(_pickCompare(context));
+                          case _ReaderAction.strongs:
+                            unawaited(_pickStrongsDisplay(context));
+                          case _ReaderAction.original:
+                            onOriginal!(controller.book, controller.chapter);
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          key: const ValueKey('read-aloud-button'),
+                          value: _ReaderAction.readAloud,
+                          enabled:
+                              readAloud.isActive || controller.items.isNotEmpty,
+                          child: ListTile(
+                            leading: Icon(
+                              readAloud.isActive
+                                  ? Icons.volume_off_outlined
+                                  : Icons.headphones_outlined,
+                            ),
+                            title: Text(
+                              readAloud.isActive
+                                  ? 'Stop reading'
+                                  : 'Read aloud',
+                            ),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          key: const ValueKey('search-button'),
+                          value: _ReaderAction.search,
+                          enabled: controller.text != null,
+                          child: const ListTile(
+                            leading: Icon(Icons.search),
+                            title: Text('Find'),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          key: const ValueKey('compare-menu'),
+                          value: _ReaderAction.compare,
+                          child: ListTile(
+                            leading: Icon(
+                              controller.compareWith == null
+                                  ? Icons.vertical_split_outlined
+                                  : Icons.vertical_split,
+                            ),
+                            title: const Text('Split view'),
+                          ),
+                        ),
+                        if (phone && onOriginal != null)
+                          PopupMenuItem(
+                            key: const ValueKey('original-button'),
+                            value: _ReaderAction.original,
+                            child: ListTile(
+                              leading: const Icon(Icons.translate),
+                              title: Text(
+                                oldTestament
+                                    ? 'Hebrew word by word'
+                                    : 'Greek word by word',
+                              ),
+                            ),
+                          ),
+                        if (phone && hasStrongs)
+                          PopupMenuItem(
+                            key: const ValueKey('strongs-button'),
+                            value: _ReaderAction.strongs,
+                            child: ListTile(
+                              leading: const Icon(Icons.tag),
+                              title: const Text("Strong's numbers"),
+                              subtitle: Text(settings.strongsDisplay.label),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+          // Without the top bar the text has to clear the camera cut-out.
+          body: SafeArea(
+            top: full,
+            left: full,
+            right: full,
+            bottom: false,
+            child: bodyWithWarning,
           ),
-          body: bodyWithWarning,
-          bottomNavigationBar: _bottomBar(context, phone: phone),
+          bottomNavigationBar: _bottomBar(context, phone: phone && !full),
         );
-        if (controller.selection != null) {
-          // Back stops picking verses before it leaves the reader.
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) controller.endSelection();
-            },
-            child: scaffold,
-          );
-        }
-        if (!paneShown) return scaffold;
-        // Back closes the study pane before it leaves the reader.
+        // Back stops picking verses, then closes the study pane, then leaves
+        // full screen, before it leaves the reader. Always in the tree, so
+        // the text stays where it was scrolled when one of these changes.
+        final picking = controller.selection != null;
         return PopScope(
-          canPop: false,
+          canPop: !picking && !paneShown && !full,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) pane.close();
+            if (didPop) return;
+            if (picking) {
+              controller.endSelection();
+            } else if (paneShown) {
+              pane.close();
+            } else {
+              fullScreen?.leave();
+            }
           },
           child: scaffold,
         );
@@ -975,7 +998,11 @@ class ReaderPage extends StatelessWidget {
         : null,
     onSwipePrevious: controller.hasPrevious ? controller.previous : null,
     onNext: controller.hasNext ? controller.next : null,
-    child: view,
+    child: DoubleTapText(
+      // While verses are being picked, each tap picks or drops one.
+      onDoubleTap: controller.selection == null ? fullScreen?.toggle : null,
+      child: view,
+    ),
   );
 }
 
@@ -1713,21 +1740,23 @@ class ChapterEnd extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              OutlinedButton.icon(
-                onPressed: onPrevious,
-                icon: const Icon(Icons.chevron_left),
-                label: const Text('Previous'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onNext,
-                icon: const Icon(Icons.chevron_right),
-                iconAlignment: IconAlignment.end,
-                label: const Text('Next'),
-              ),
-            ],
+          NoDoubleTap(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onPrevious,
+                  icon: const Icon(Icons.chevron_left),
+                  label: const Text('Previous'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onNext,
+                  icon: const Icon(Icons.chevron_right),
+                  iconAlignment: IconAlignment.end,
+                  label: const Text('Next'),
+                ),
+              ],
+            ),
           ),
         ],
       ),

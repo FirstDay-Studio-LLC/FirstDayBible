@@ -123,18 +123,27 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
       widget.swordStore ?? MemorySwordModuleStore();
   final DeepLinkController _deepLinks = DeepLinkController();
 
+  /// Tells the reader when another page covers it.
+  final RouteObserver<PageRoute<void>> _pages = RouteObserver();
+
   AccentChoice? _cachedAccent;
+  bool? _cachedBlack;
   late ThemeData _lightTheme;
   late ThemeData _darkTheme;
 
-  void _ensureThemes(AccentChoice accent) {
-    if (_cachedAccent == accent) return;
+  void _ensureThemes(AccentChoice accent, {required bool black}) {
+    if (_cachedAccent == accent && _cachedBlack == black) return;
     _cachedAccent = accent;
+    _cachedBlack = black;
     _lightTheme = buildTheme(
       brightness: Brightness.light,
       accent: accent.color,
     );
-    _darkTheme = buildTheme(brightness: Brightness.dark, accent: accent.color);
+    _darkTheme = buildTheme(
+      brightness: Brightness.dark,
+      accent: accent.color,
+      black: black,
+    );
   }
 
   @override
@@ -181,6 +190,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     plans: _plans,
     reminder: _reminder,
     deepLinks: _deepLinks,
+    pages: _pages,
     backupFileIO: widget.backupFileIO,
     swordStore: _swordStore,
     swordRepository: widget.swordRepository,
@@ -200,13 +210,14 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     return ListenableBuilder(
       listenable: _settings,
       builder: (context, _) {
-        _ensureThemes(_settings.accent);
+        _ensureThemes(_settings.accent, black: _settings.blackBackground);
         return MaterialApp(
           title: appTitle,
           debugShowCheckedModeBanner: false,
           theme: _lightTheme,
           darkTheme: _darkTheme,
           themeMode: _settings.themeMode,
+          navigatorObservers: [_pages],
           onGenerateInitialRoutes: (_) => [
             MaterialPageRoute<void>(builder: (_) => _home()),
           ],

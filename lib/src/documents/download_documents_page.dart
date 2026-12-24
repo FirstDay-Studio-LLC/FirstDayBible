@@ -10,6 +10,7 @@ import 'copyrights_page.dart';
 import 'installed_modules_page.dart';
 import 'library.dart';
 import 'study_data.dart';
+import 'type_filter_bar.dart';
 
 typedef _DownloadItem = ({
   LibraryDocument doc,
@@ -157,22 +158,42 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     return items;
   }
 
-  List<_DownloadItem> get _shown {
+  /// Everything that fits the language and search, whatever its type.
+  List<_DownloadItem> get _matching => [
+    for (final item in _allEntries)
+      // Modules on the device are listed whatever language is picked, so
+      // an imported module can always be found and uninstalled.
+      if ((_language == null ||
+              item.doc.language == _language ||
+              (widget.swordStore?.isInstalled(item.doc.id) ?? false)) &&
+          item.doc.matches(_query.text))
+        item,
+  ];
+
+  List<_DownloadItem> _shownOf(List<_DownloadItem> matching) {
     final list = [
-      for (final item in _allEntries)
-        // Modules on the device are listed whatever language is picked, so
-        // an imported module can always be found and uninstalled.
-        if ((_language == null ||
-                item.doc.language == _language ||
-                (widget.swordStore?.isInstalled(item.doc.id) ?? false)) &&
-            (_type == null || item.doc.type == _type) &&
-            item.doc.matches(_query.text))
-          item,
+      for (final item in matching)
+        if (_type == null || item.doc.type == _type) item,
     ];
     return [
       ...list.where((d) => d.doc.recommended),
       ...list.where((d) => !d.doc.recommended),
     ];
+  }
+
+  /// Shown when nothing fits the filters. Commentaries and more Bibles are
+  /// only listed once the online library is loaded, so point to it.
+  String get _emptyText {
+    final canBrowse =
+        widget.swordStore != null &&
+        _catalog == null &&
+        (_type == DocumentType.bible ||
+            _type == DocumentType.commentary ||
+            _type == DocumentType.dictionary);
+    return canBrowse
+        ? 'No ${_type!.plural.toLowerCase()} match on this device. Tap '
+              '"Browse online modules" below to find some to download.'
+        : 'No documents match.';
   }
 
   /// Loads the FirstDay module list, or with [everything] (or when the list
@@ -233,21 +254,6 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
     setState(
       () => _language = choice < 0 ? null : DocumentLanguage.values[choice],
     );
-  }
-
-  Future<void> _pickType() async {
-    final choice = await showModalBottomSheet<int>(
-      context: context,
-      builder: (context) => _ChoiceSheet(
-        key: const ValueKey('type-sheet'),
-        allLabel: 'All types',
-        allIcon: Icons.select_all,
-        selected: _type?.index,
-        options: [for (final t in DocumentType.values) (t.label, t.icon)],
-      ),
-    );
-    if (choice == null) return;
-    setState(() => _type = choice < 0 ? null : DocumentType.values[choice]);
   }
 
   Future<void> _installSwordModule({
@@ -437,7 +443,8 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final shown = _shown;
+    final matching = _matching;
+    final shown = _shownOf(matching);
     final String footerText;
     if (widget.swordStore == null) {
       footerText = 'Everything above comes with the app and works offline.';
@@ -506,13 +513,21 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                   label: _language?.label ?? 'All languages',
                   onPressed: _pickLanguage,
                 ),
-                _FilterButton(
-                  key: const ValueKey('type-filter'),
-                  label: _type?.label ?? 'All types',
-                  onPressed: _pickType,
-                ),
               ],
             ),
+          ),
+          const SizedBox(height: 4),
+          TypeFilterBar(
+            counts: countTypes(matching.map((item) => item.doc.type)),
+            // Shown even when empty: there are more to download.
+            always: const {
+              DocumentType.bible,
+              DocumentType.commentary,
+              DocumentType.dictionary,
+              DocumentType.study,
+            },
+            selected: _type,
+            onSelected: (type) => setState(() => _type = type),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -604,9 +619,13 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                   _showDetails(item.doc, catalogEntry: item.catalogEntry),
             ),
           if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No documents match.')),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _emptyText,
+                key: const ValueKey('no-documents'),
+                textAlign: TextAlign.center,
+              ),
             ),
           Padding(
             padding: const EdgeInsets.all(16),

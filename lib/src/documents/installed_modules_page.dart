@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sword/sword_conf.dart';
 import '../sword/sword_repository.dart';
+import 'library.dart';
+import 'type_filter_bar.dart';
 
 /// Lists every installed SWORD module (downloaded, or imported from a backup
 /// or another Bible app's modules backup) and lets the reader uninstall it.
@@ -20,6 +22,7 @@ class InstalledModulesPage extends StatefulWidget {
 
 class _InstalledModulesPageState extends State<InstalledModulesPage> {
   final Set<String> _removing = {};
+  DocumentType? _type;
 
   @override
   void initState() {
@@ -58,6 +61,9 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
     final modules = [...widget.swordStore.installedModules]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     final unreadable = widget.swordStore.unreadableModules;
+    final counts = countTypes(modules.map((m) => m.documentType));
+    // Uninstalling the last module of a type goes back to all of them.
+    final type = counts.containsKey(_type) ? _type : null;
     return Scaffold(
       appBar: AppBar(title: const Text('Installed modules')),
       body: modules.isEmpty && unreadable.isEmpty
@@ -85,8 +91,16 @@ class _InstalledModulesPageState extends State<InstalledModulesPage> {
                     ),
                   ),
                 ),
-                for (final conf in modules) _tile(conf),
-                for (final name in unreadable) _unreadableTile(name),
+                if (counts.length > 1)
+                  TypeFilterBar(
+                    counts: counts,
+                    selected: type,
+                    onSelected: (type) => setState(() => _type = type),
+                  ),
+                for (final conf in modules)
+                  if (type == null || conf.documentType == type) _tile(conf),
+                if (type == null)
+                  for (final name in unreadable) _unreadableTile(name),
               ],
             ),
     );

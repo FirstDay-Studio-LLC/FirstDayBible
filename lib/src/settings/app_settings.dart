@@ -59,6 +59,7 @@ class AppSettings extends ChangeNotifier {
       _history = _readHistory(_store.values[SettingKeys.history]),
       _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
       _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
+      _blackBackground = _store.values[SettingKeys.blackBackground] == 1,
       _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0,
       _strongsDictionary = _readEnum(
         _store.values[SettingKeys.strongsDictionary],
@@ -80,6 +81,7 @@ class AppSettings extends ChangeNotifier {
   List<ChapterPlace> _history;
   bool _pickVerse;
   bool _booksDownColumns;
+  bool _blackBackground;
   bool _swipeChapters;
   StrongsDictionary _strongsDictionary;
   StrongsDisplay _strongsDisplay;
@@ -106,6 +108,7 @@ class AppSettings extends ChangeNotifier {
     _history = _readHistory(_store.values[SettingKeys.history]);
     _pickVerse = _store.values[SettingKeys.pickVerse] == 1;
     _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
+    _blackBackground = _store.values[SettingKeys.blackBackground] == 1;
     _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0;
     _strongsDictionary = _readEnum(
       _store.values[SettingKeys.strongsDictionary],
@@ -239,6 +242,16 @@ class AppSettings extends ChangeNotifier {
 
   /// Light, dark or the phone's setting.
   ThemeMode get themeMode => _themeMode;
+
+  /// Whether dark mode uses an absolute black background.
+  bool get blackBackground => _blackBackground;
+
+  set blackBackground(bool value) {
+    if (value == _blackBackground) return;
+    _blackBackground = value;
+    notifyListeners();
+    unawaited(_store.setInt(SettingKeys.blackBackground, value ? 1 : 0));
+  }
 
   /// The accent colour.
   AccentChoice get accent => _accent;

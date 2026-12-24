@@ -10,6 +10,7 @@ import 'package:firstday_bible/src/reader/compare_layout.dart';
 import 'package:firstday_bible/src/reader/reader_controller.dart';
 import 'package:firstday_bible/src/reader/reader_page.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -286,6 +287,8 @@ void main() {
     // The left margin holds no verse.
     final scroll = tester.getRect(find.byKey(const ValueKey('chapter-scroll')));
     await tester.tapAt(Offset(scroll.left + 4, tester.getCenter(verse).dy));
+    // A second tap could still come, so a single tap waits for it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
 
     expect(cleared, 1);
@@ -295,6 +298,8 @@ void main() {
 
     // With nothing marked, another tap does nothing.
     await tester.tapAt(Offset(scroll.left + 4, tester.getCenter(verse).dy));
+    // A second tap could still come, so a single tap waits for it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(cleared, 1);
   });
@@ -321,6 +326,8 @@ void main() {
     await tester.tapAt(
       paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
     );
+    // A second tap could still come, so a single tap waits for it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(tapped, ['3']);
     expect(cleared, 0);
@@ -345,6 +352,8 @@ void main() {
     final scroll = tester.getRect(find.byKey(const ValueKey('compare-scroll')));
     // Below the chapter's end there is nothing to tap.
     await tester.tapAt(Offset(scroll.center.dx, scroll.bottom - 4));
+    // A second tap could still come, so a single tap waits for it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pump();
     expect(cleared, 1);
   });
@@ -378,6 +387,8 @@ void main() {
       );
       final origin = paragraph.localToGlobal(Offset.zero);
       await tester.tapAt(origin + boxes.first.toRect().center);
+      // A second tap could still come, so a single tap waits for it.
+      await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
     }
 
@@ -456,6 +467,8 @@ void main() {
         find.byKey(const ValueKey('chapter-scroll')),
       );
       await tester.tapAt(Offset(scroll.left + 4, scroll.top + 40));
+      // A second tap could still come, so a single tap waits for it.
+      await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
 
       expect(controller.focusStart, isNull);

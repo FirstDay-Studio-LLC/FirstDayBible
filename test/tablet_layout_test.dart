@@ -3,6 +3,7 @@
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/layout.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,8 @@ Future<void> tapVerse(WidgetTester tester, String text) async {
   await tester.tapAt(
     paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
   );
+  // A second tap could still come, so a single tap waits for it.
+  await tester.pump(kDoubleTapTimeout);
   await tester.pumpAndSettle();
 }
 
