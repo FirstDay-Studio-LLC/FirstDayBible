@@ -34,7 +34,6 @@ import '../study/tagged_text.dart'
         TaggedText,
         TaggedTextLoader,
         TaggedWord,
-        biblesWithStrongs,
         loadBundledStrongs;
 import '../study/verse_words_page.dart';
 import '../sword/sword_conf.dart';
@@ -48,6 +47,9 @@ import 'full_screen.dart';
 import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
+import 'reading_style.dart';
+import 'verse_finder.dart';
+import 'verse_note_sheet.dart';
 import 'verse_selection.dart';
 
 /// The Read screen: one chapter of one translation. The top bar shows the
@@ -287,7 +289,7 @@ class ReaderPage extends StatelessWidget {
         // study choices move into the menu so the title has room. Tablets
         // keep everything along the top, beside their side menu.
         final phone = drawer != null;
-        final hasStrongs = biblesWithStrongs.contains(controller.translation);
+        final hasStrongs = controller.hasStrongs;
         final pane = studyPane;
         final paneShown =
             pane != null && pane.isOpen && showsStudyPane(context);
@@ -501,7 +503,7 @@ class ReaderPage extends StatelessWidget {
                           value: _ReaderAction.compare,
                           child: ListTile(
                             leading: Icon(
-                              controller.compareWith == null
+                              controller.compareWithId == null
                                   ? Icons.vertical_split_outlined
                                   : Icons.vertical_split,
                             ),
@@ -644,8 +646,7 @@ class ReaderPage extends StatelessWidget {
     if (bible == null) return;
     final text = verseTextAt(bible, ref.book, ref.chapter, ref.verse);
     if (text.isEmpty) return;
-    final formatted =
-        '$text\n— ${ref.label} (${controller.translation.abbreviation})';
+    final formatted = '$text\n— ${ref.label} (${controller.translationId})';
     unawaited(Clipboard.setData(ClipboardData(text: formatted)));
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(SnackBar(content: Text('Copied ${ref.label}')));
@@ -747,9 +748,14 @@ class ReaderPage extends StatelessWidget {
     final page = VerseWordsPage(
       verse: ref,
       // Translations without Strong's numbers show the KJV's words.
-      bible: biblesWithStrongs.contains(controller.translation)
+      bible: controller.customTranslation == null && controller.hasStrongs
           ? controller.translation
           : BundledBible.kjv,
+      // Installed Bibles carry their own.
+      words: controller.customTranslation != null && controller.hasStrongs
+          ? _ownWords(ref)
+          : null,
+      wordsFrom: controller.translationName,
       word: word,
       loader: strongsLoader,
       lexiconLoader: lexiconLoader,
@@ -761,6 +767,13 @@ class ReaderPage extends StatelessWidget {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
   }
+
+  /// The words with Strong's numbers that an installed Bible has for [ref].
+  List<TaggedWord> _ownWords(VerseRef ref) => [
+    for (final v
+        in controller.text?.verses(ref.book, ref.chapter) ?? const <Verse>[])
+      if (v.first == ref.verse) ...v.words,
+  ];
 
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
@@ -810,24 +823,30 @@ class ReaderPage extends StatelessWidget {
         ),
       );
     }
-    final compareWith = controller.compareWith;
+    final compareId = controller.compareWithId;
+    final style = settings.readingStyle;
     if (controller.text == null ||
-        (compareWith != null && controller.compareText == null)) {
+        (compareId != null && controller.compareText == null)) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (compareWith != null) {
+    if (compareId != null) {
+      final compareName =
+          controller.customCompareWith?.title ??
+          controller.compareWith?.name ??
+          compareId;
       return _paged(
         CompareView(
           key: ValueKey(
-            '${controller.translation.abbreviation} '
-            '${compareWith.abbreviation} '
+            '${controller.translationId} $compareId '
             '${controller.book.code} ${controller.chapter}',
           ),
-          leftTitle: controller.translation.abbreviation,
-          rightTitle: compareWith.abbreviation,
+          leftTitle: controller.translationId,
+          rightTitle: compareId,
           rows: pairVerses(controller.items, controller.compareItems),
-          footer: '${controller.translation.name} · ${compareWith.name}',
+          footer: '${controller.translationName} · $compareName',
+          place: (controller.book, controller.chapter),
           textSize: settings.textSize,
+          style: style,
           focus: _focus,
           focusRequest: controller.focusRequest,
           onClearFocus: _showsJumpMark ? controller.clearFocus : null,
@@ -838,7 +857,10 @@ class ReaderPage extends StatelessWidget {
       );
     }
     final display = _strongsDisplay;
-    if (display == StrongsDisplay.off) return _chapter(context, display, null);
+    // An installed Bible has its Strong's numbers in its own text.
+    if (display == StrongsDisplay.off || controller.customTranslation != null) {
+      return _chapter(context, display, null);
+    }
     return FutureBuilder<TaggedText?>(
       future: (strongsLoader ?? loadBundledStrongs)(controller.translation),
       builder: (context, snapshot) => _chapter(context, display, snapshot.data),
@@ -858,6 +880,7 @@ class ReaderPage extends StatelessWidget {
         anchor: (controller.book, controller.chapter),
         hasText: (book, chapter) => text.chapter(book, chapter).isNotEmpty,
         footer: controller.translationName,
+        margin: settings.readingStyle.margin.size,
         onVisible: (c) => controller.showChapter(c.$1, c.$2),
         onClearFocus: _showsJumpMark ? controller.clearFocus : null,
         buildChapter: (book, chapter) =>
@@ -874,6 +897,7 @@ class ReaderPage extends StatelessWidget {
     BibleBook book,
     int chapter,
   ) {
+    final style = settings.readingStyle;
     final isAnchor = book == controller.book && chapter == controller.chapter;
     // Taps act on the chapter they were made in.
     void here() => controller.showChapter(book, chapter);
@@ -885,9 +909,27 @@ class ReaderPage extends StatelessWidget {
       key: ValueKey('chapter ${book.code} $chapter'),
       embedded: true,
       heading: ChapterHeading(book: book, chapter: chapter),
-      blocks: layoutChapter(controller.text!.chapter(book, chapter)),
+      blocks: layoutChapter(
+        controller.text!.chapter(book, chapter),
+        versePerLine: style.versePerLine,
+        notes: style.notes,
+      ),
+      place: (book, chapter),
       footer: controller.translationName,
       textSize: settings.textSize,
+      style: style,
+      onNoteTap: (verse, note) {
+        if (picking != null) return pick(verse);
+        unawaited(
+          showVerseNote(
+            context,
+            verse: VerseRef(book, chapter, verseStart(verse)),
+            note: note,
+            bible: controller.text!,
+            onOpen: controller.openPassage,
+          ),
+        );
+      },
       marks: annotations.inChapter(book, chapter),
       focus: _focusFor(book, chapter, jump: isAnchor),
       focusRequest: controller.focusRequest,
@@ -901,7 +943,7 @@ class ReaderPage extends StatelessWidget {
         _verseActions(context, number);
       },
       // Only translations with Strong's numbers can look a word up.
-      onWordTap: biblesWithStrongs.contains(controller.translation)
+      onWordTap: controller.hasStrongs
           ? (number, word) {
               if (picking != null) return pick(number);
               here();
@@ -909,7 +951,9 @@ class ReaderPage extends StatelessWidget {
             }
           : null,
       strongsDisplay: display,
-      taggedWords: tagged == null
+      taggedWords: controller.customTranslation != null
+          ? (verse) => _ownWords(VerseRef(book, chapter, verse))
+          : tagged == null
           ? null
           : (verse) => tagged.forVerse(VerseRef(book, chapter, verse)),
       onStrongTap: (strong) {
@@ -968,9 +1012,7 @@ class ReaderPage extends StatelessWidget {
 
   /// How Strong's numbers show in the current translation.
   StrongsDisplay get _strongsDisplay =>
-      biblesWithStrongs.contains(controller.translation)
-      ? settings.strongsDisplay
-      : StrongsDisplay.off;
+      controller.hasStrongs ? settings.strongsDisplay : StrongsDisplay.off;
 
   /// Opens a Strong's number's definition in the chosen dictionary.
   void _openStrong(BuildContext context, String strong) {
@@ -1001,7 +1043,7 @@ class ReaderPage extends StatelessWidget {
     child: DoubleTapEmptySpace(
       // While verses are being picked, each tap picks or drops one.
       onDoubleTap: controller.selection == null ? fullScreen?.toggle : null,
-      child: view,
+      child: VerseFinder(controller: controller, child: view),
     ),
   );
 }
@@ -1090,6 +1132,9 @@ class ChapterView extends StatefulWidget {
     required this.blocks,
     required this.footer,
     this.textSize = defaultTextSize,
+    this.style = const ReadingStyle(),
+    this.place,
+    this.onNoteTap,
     this.marks = const {},
     this.selected = const {},
     this.focus,
@@ -1149,6 +1194,16 @@ class ChapterView extends StatefulWidget {
 
   /// Size of the Bible text in logical pixels.
   final double textSize;
+
+  /// Spacing, typeface and what is shown.
+  final ReadingStyle style;
+
+  /// The chapter's book and number, so its verses can be found on screen.
+  final (BibleBook, int)? place;
+
+  /// Called with the verse number when a footnote or cross-reference mark is
+  /// tapped.
+  final void Function(String verse, VerseNote note)? onNoteTap;
 
   /// Marks on this chapter's verses, by verse number.
   final Map<int, VerseMark> marks;
@@ -1210,9 +1265,9 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final body = theme.textTheme.bodyLarge!.copyWith(
-      fontSize: widget.textSize,
-      height: 1.6,
+    final style = widget.style;
+    final body = style.apply(
+      theme.textTheme.bodyLarge!.copyWith(fontSize: widget.textSize),
     );
     final numberStyle = body.copyWith(
       fontSize: (widget.textSize * 2 / 3).roundToDouble(),
@@ -1255,6 +1310,39 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
       color: theme.colorScheme.tertiary,
     );
 
+    /// Superscript mark of a footnote or cross reference.
+    InlineSpan noteMark(VerseNote note, String verse) {
+      final dark = theme.brightness == Brightness.dark;
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.top,
+        child: Semantics(
+          button: true,
+          label: note.isCrossReference ? 'cross references' : 'footnote',
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => widget.onNoteTap?.call(verse, note),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
+              child: Text(
+                note.label,
+                style: TextStyle(
+                  fontSize: widget.textSize * 0.66,
+                  height: 1.2,
+                  color: switch ((note.isCrossReference, dark)) {
+                    (true, true) => const Color(0xFFFFB74D),
+                    (true, false) => const Color(0xFF9A5B00),
+                    (false, true) => const Color(0xFFCE93D8),
+                    (false, false) => const Color(0xFF7B1FA2),
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     InlineSpan plainSpan(String text, String? verse) {
       final onWordTap = widget.onWordTap;
       if (onWordTap == null || verse == null) {
@@ -1280,47 +1368,99 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     TapGestureRecognizer tap(VoidCallback onTap) =>
         (_wordTaps[wordIndex++] ??= TapGestureRecognizer())..onTap = onTap;
 
-    InlineSpan textSpan(String text, String? verse) {
-      final display = widget.strongsDisplay;
-      final tagged = widget.taggedWords;
-      if (display == StrongsDisplay.off || tagged == null || verse == null) {
-        return plainSpan(text, verse);
+    /// The spans of one piece of text: its words, the Strong's numbers that
+    /// go with them and the marks of its notes.
+    List<InlineSpan> textSpans(TextPiece piece) {
+      final TextPiece(:text, :verse, :notes) = piece;
+      if (verse == null) return [plainSpan(text, verse)];
+      var nextNote = 0;
+      // Splits [part], which starts at [from] in the piece, around its notes.
+      List<InlineSpan> marked(
+        String part,
+        int from,
+        InlineSpan Function(String text) span,
+      ) {
+        final out = <InlineSpan>[];
+        var done = 0;
+        for (; nextNote < notes.length; nextNote++) {
+          final (at, note) = notes[nextNote];
+          if (at >= from + part.length) break;
+          if (at - from > done) {
+            out.add(span(part.substring(done, at - from)));
+            done = at - from;
+          }
+          out.add(noteMark(note, verse));
+        }
+        if (done < part.length) out.add(span(part.substring(done)));
+        return out;
       }
-      final words = tagged(verseStart(verse));
-      if (words.isEmpty) return plainSpan(text, verse);
-      final (runs, next) = alignTaggedWords(text, words, tagCursor[verse] ?? 0);
+
+      final display = widget.strongsDisplay;
+      final words = display == StrongsDisplay.off
+          ? const <TaggedWord>[]
+          : widget.taggedWords?.call(verseStart(verse)) ?? const [];
+      final (runs, next) = words.isEmpty
+          ? ([StrongsRun(text)], 0)
+          : alignTaggedWords(text, words, tagCursor[verse] ?? 0);
       tagCursor[verse] = next;
-      return TextSpan(
-        style: textStyle(verse),
-        children: [
-          for (final run in runs)
-            if (run.word case final word?)
-              if (display == StrongsDisplay.words)
+      final spans = <InlineSpan>[];
+      var at = 0;
+      for (final run in runs) {
+        final word = run.word;
+        if (word != null && display == StrongsDisplay.words) {
+          spans.addAll(
+            marked(
+              run.text,
+              at,
+              (text) => TextSpan(
+                text: text,
+                style: TextStyle(
+                  decoration: TextDecoration.underline,
+                  decorationStyle: TextDecorationStyle.dotted,
+                  decorationColor: theme.colorScheme.onSurfaceVariant,
+                ),
+                recognizer: tap(
+                  () => widget.onTaggedWordTap?.call(verse, word),
+                ),
+              ),
+            ),
+          );
+        } else {
+          spans.addAll(marked(run.text, at, (text) => plainSpan(text, verse)));
+          if (word != null) {
+            for (final (n, strong) in word.strongs.indexed) {
+              spans.add(
                 TextSpan(
-                  text: run.text,
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                    decorationStyle: TextDecorationStyle.dotted,
-                    decorationColor: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  recognizer: tap(
-                    () => widget.onTaggedWordTap?.call(verse, word),
-                  ),
-                )
-              else ...[
-                plainSpan(run.text, verse),
-                for (final (n, strong) in word.strongs.indexed)
-                  TextSpan(
-                    text: '${n == 0 ? ' ' : ','}${shortStrong(strong)}',
-                    style: strongStyle,
-                    semanticsLabel: "Strong's $strong",
-                    recognizer: tap(() => widget.onStrongTap?.call(strong)),
-                  ),
-              ]
-            else
-              plainSpan(run.text, verse),
-        ],
-      );
+                  text: '${n == 0 ? ' ' : ','}${shortStrong(strong)}',
+                  style: strongStyle,
+                  semanticsLabel: "Strong's $strong",
+                  recognizer: tap(() => widget.onStrongTap?.call(strong)),
+                ),
+              );
+            }
+          }
+        }
+        at += run.text.length;
+      }
+      for (; nextNote < notes.length; nextNote++) {
+        spans.add(noteMark(notes[nextNote].$2, verse));
+      }
+      return spans;
+    }
+
+    InlineSpan verseSpan(TextPiece piece) {
+      final spans = textSpans(piece);
+      final verse = piece.verse;
+      final marked = verse == null || spans.length < 2
+          ? spans
+          : [TextSpan(style: textStyle(verse), children: spans)];
+      final place = widget.place;
+      return verse == null || place == null
+          ? TextSpan(children: marked)
+          : VerseSpan(
+              VerseRef(place.$1, place.$2, verseStart(verse)),
+              children: marked,
+            );
     }
 
     InlineSpan numberSpan(String number) {
@@ -1348,15 +1488,16 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
                 ),
               ),
             ),
-          TextSpan(
-            text: '$number ',
-            style: isSelected(number)
-                ? numberStyle.merge(selectedStyle)
-                : inFocus(number)
-                ? numberStyle.copyWith(backgroundColor: focusColor)
-                : numberStyle,
-            semanticsLabel: 'verse $number ',
-          ),
+          if (style.verseNumbers)
+            TextSpan(
+              text: '$number ',
+              style: isSelected(number)
+                  ? numberStyle.merge(selectedStyle)
+                  : inFocus(number)
+                  ? numberStyle.copyWith(backgroundColor: focusColor)
+                  : numberStyle,
+              semanticsLabel: 'verse $number ',
+            ),
         ],
       );
     }
@@ -1374,15 +1515,16 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
         ),
       ),
       final ParagraphBlock p => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.only(bottom: style.versePerLine ? 6 : 10),
         child: Text.rich(
+          textAlign: style.justify ? TextAlign.justify : null,
           TextSpan(
             style: body,
             children: [
               for (final piece in p.pieces)
                 switch (piece) {
                   VerseNumberPiece(:final number) => numberSpan(number),
-                  TextPiece(:final text, :final verse) => textSpan(text, verse),
+                  final TextPiece text => verseSpan(text),
                 },
             ],
           ),
@@ -1392,7 +1534,9 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
 
     final children = [
       if (widget.embedded) ?widget.heading,
-      for (final block in blocks) blockWidget(block),
+      for (final block in blocks)
+        if (style.headings || block is! HeadingBlock || block.isPsalmTitle)
+          blockWidget(block),
       if (!widget.embedded)
         ChapterEnd(
           footer: widget.footer,
@@ -1421,7 +1565,12 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
         key: const ValueKey('chapter-scroll'),
         controller: scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          style.margin.size,
+          12,
+          style.margin.size,
+          24,
+        ),
         child: MaxWidth(
           maxWidth: readingWidth,
           child: Column(
@@ -1443,7 +1592,9 @@ class CompareView extends StatefulWidget {
     required this.rightTitle,
     required this.rows,
     required this.footer,
+    this.place,
     this.textSize = defaultTextSize,
+    this.style = const ReadingStyle(),
     this.focus,
     this.focusRequest = 0,
     this.onClearFocus,
@@ -1467,6 +1618,12 @@ class CompareView extends StatefulWidget {
 
   /// Small text under the chapter, such as the translations' names.
   final String footer;
+
+  /// The chapter's book and number, so its verses can be found on screen.
+  final (BibleBook, int)? place;
+
+  /// Spacing and typeface.
+  final ReadingStyle style;
 
   /// Size of the Bible text in logical pixels.
   final double textSize;
@@ -1511,16 +1668,17 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
       :rightTitle,
       :rows,
       :footer,
+      :place,
       :textSize,
+      :style,
       :focus,
       :onClearFocus,
       :onPrevious,
       :onNext,
     ) = widget;
     final theme = Theme.of(context);
-    final body = theme.textTheme.bodyLarge!.copyWith(
-      fontSize: textSize,
-      height: 1.5,
+    final body = style.apply(
+      theme.textTheme.bodyLarge!.copyWith(fontSize: textSize),
     );
     final numberStyle = body.copyWith(
       fontSize: (textSize * 2 / 3).roundToDouble(),
@@ -1552,7 +1710,13 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
                   style: numberStyle,
                   semanticsLabel: 'verse ${v.number} ',
                 ),
-              TextSpan(text: '${plainVerseText(v.text)} '),
+              if (place case (final book, final chapter))
+                VerseSpan(
+                  VerseRef(book, chapter, v.first),
+                  children: [TextSpan(text: '${plainVerseText(v.text)} ')],
+                )
+              else
+                TextSpan(text: '${plainVerseText(v.text)} '),
             ],
           ],
         ),

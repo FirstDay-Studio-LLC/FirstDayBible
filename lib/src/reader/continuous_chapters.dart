@@ -33,6 +33,7 @@ class ContinuousChapters extends StatefulWidget {
     required this.hasText,
     required this.buildChapter,
     required this.footer,
+    this.margin = 20,
     this.onVisible,
     this.onClearFocus,
   });
@@ -49,6 +50,9 @@ class ContinuousChapters extends StatefulWidget {
 
   /// Small text at the very end, such as the translation's name.
   final String footer;
+
+  /// Empty space on each side of the text.
+  final double margin;
 
   final ValueChanged<ChapterRef>? onVisible;
 
@@ -109,7 +113,7 @@ class _ContinuousChaptersState extends State<ContinuousChapters> {
     return KeyedSubtree(
       key: _keys[index] ??= GlobalKey(debugLabel: '${book.code} $chapter'),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: EdgeInsets.symmetric(horizontal: widget.margin),
         child: MaxWidth(
           maxWidth: readingWidth,
           child: widget.buildChapter(book, chapter),

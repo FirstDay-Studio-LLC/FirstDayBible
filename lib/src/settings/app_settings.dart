@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../reader/read_aloud.dart';
+import '../reader/reading_style.dart';
 import '../study/lexicon_format.dart' show StrongsDictionary;
 import '../study/strongs_inline.dart' show StrongsDisplay;
 import '../theme.dart';
@@ -61,6 +62,9 @@ class AppSettings extends ChangeNotifier {
       _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
       _blackBackground = _store.values[SettingKeys.blackBackground] == 1,
       _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0,
+      _readingStyle = ReadingStyle.decode(
+        _store.values[SettingKeys.readingStyle],
+      ),
       _strongsDictionary = _readEnum(
         _store.values[SettingKeys.strongsDictionary],
         StrongsDictionary.values,
@@ -85,6 +89,7 @@ class AppSettings extends ChangeNotifier {
   bool _swipeChapters;
   StrongsDictionary _strongsDictionary;
   StrongsDisplay _strongsDisplay;
+  ReadingStyle _readingStyle;
 
   /// Re-reads every setting from the store (such as after restoring a backup).
   void reload() {
@@ -110,6 +115,9 @@ class AppSettings extends ChangeNotifier {
     _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1;
     _blackBackground = _store.values[SettingKeys.blackBackground] == 1;
     _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0;
+    _readingStyle = ReadingStyle.decode(
+      _store.values[SettingKeys.readingStyle],
+    );
     _strongsDictionary = _readEnum(
       _store.values[SettingKeys.strongsDictionary],
       StrongsDictionary.values,
@@ -123,7 +131,41 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// How Strong's numbers show in the reading view (KJV and BSB).
+  /// Settings that say how the Bible text looks; each workspace keeps its own.
+  static const Set<String> viewKeys = {
+    SettingKeys.textSize,
+    SettingKeys.readingStyle,
+    SettingKeys.strongsDisplay,
+  };
+
+  /// The saved [viewKeys] settings; those never changed are left out.
+  Map<String, Object> get view => {
+    for (final key in viewKeys) key: ?_store.values[key],
+  };
+
+  /// Makes the Bible text look as it did when [view] was read.
+  void applyView(Map<String, Object> view) {
+    for (final key in viewKeys) {
+      unawaited(switch (view[key]) {
+        final String value => _store.setString(key, value),
+        final int value => _store.setInt(key, value),
+        _ => _store.remove(key),
+      });
+    }
+    reload();
+  }
+
+  /// How the Bible text is set: spacing, typeface, margins and what shows.
+  ReadingStyle get readingStyle => _readingStyle;
+
+  set readingStyle(ReadingStyle value) {
+    if (value == _readingStyle) return;
+    _readingStyle = value;
+    notifyListeners();
+    unawaited(_store.setString(SettingKeys.readingStyle, value.encode()));
+  }
+
+  /// How Strong's numbers show in the reading view, in Bibles that have them.
   StrongsDisplay get strongsDisplay => _strongsDisplay;
 
   set strongsDisplay(StrongsDisplay value) {

@@ -9,6 +9,7 @@ import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
+import '../study/tagged_text.dart' show biblesWithStrongs;
 import '../sword/sword_conf.dart';
 
 /// Loads the text of a bundled translation.
@@ -342,6 +343,29 @@ class ReaderController extends ChangeNotifier {
       _goTo(prev, prev.chapterCount, atEnd: atEnd);
     }
   }
+
+  /// Lists the verses on screen from the top down; set by the reader's view.
+  List<VerseRef> Function()? verseFinder;
+
+  /// The verse being read: the one the reader jumped to while it is on
+  /// screen, or else the first one on screen.
+  VerseRef get currentVerse {
+    final visible = verseFinder?.call() ?? const <VerseRef>[];
+    if (_focusStart case final start?) {
+      final jumped = VerseRef(_book, _chapter, start);
+      if (visible.isEmpty || visible.contains(jumped)) return jumped;
+    }
+    return visible.firstOrNull ?? VerseRef(_book, _chapter, 1);
+  }
+
+  /// The text of a bundled Bible, loaded once like the one being read.
+  Future<BibleText> loadBundled(BundledBible bible) async =>
+      _loaded[bible] ??= await _loader(bible);
+
+  /// Whether the Bible being read has Strong's numbers.
+  bool get hasStrongs => _customTranslation == null
+      ? biblesWithStrongs.contains(_translation)
+      : text?.hasStrongs ?? false;
 
   /// Tries again to load the translations that failed.
   void retry() {

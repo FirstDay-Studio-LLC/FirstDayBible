@@ -37,20 +37,30 @@ class VerseNumberPiece extends ParagraphPiece {
 /// Text. May contain `\n` (a poetry line break) followed by em spaces
 /// (poetry indentation).
 class TextPiece extends ParagraphPiece {
-  const TextPiece(this.text, {this.verse});
+  const TextPiece(this.text, {this.verse, this.notes = const []});
 
   final String text;
 
   /// Number of the verse the text belongs to, so a tap on it can select
   /// that verse.
   final String? verse;
+
+  /// Notes in this text, in order, each with its place in [text].
+  final List<(int, VerseNote)> notes;
 }
 
 final RegExp _breaks = RegExp('([$paragraphBreak$lineBreak])( *)');
 
 /// Turns the items of a chapter into headings and paragraphs, following
 /// the [paragraphBreak] and [lineBreak] marks inside verse text.
-List<ChapterBlock> layoutChapter(List<ChapterItem> items) {
+///
+/// With [versePerLine] every verse starts a new paragraph, and with [notes]
+/// the marks of footnotes and cross references are kept.
+List<ChapterBlock> layoutChapter(
+  List<ChapterItem> items, {
+  bool versePerLine = false,
+  bool notes = false,
+}) {
   final blocks = <ChapterBlock>[];
   var pieces = <ParagraphPiece>[];
   String? verse;
@@ -62,13 +72,20 @@ List<ChapterBlock> layoutChapter(List<ChapterItem> items) {
     }
   }
 
-  void addText(String text) {
+  void addText(String text, [List<(int, VerseNote)> marks = const []]) {
     if (text.isEmpty) return;
     final last = pieces.isEmpty ? null : pieces.last;
     if (last is TextPiece && last.verse == verse) {
-      pieces[pieces.length - 1] = TextPiece(last.text + text, verse: verse);
+      pieces[pieces.length - 1] = TextPiece(
+        last.text + text,
+        verse: verse,
+        notes: [
+          ...last.notes,
+          for (final (at, note) in marks) (last.text.length + at, note),
+        ],
+      );
     } else {
-      pieces.add(TextPiece(text, verse: verse));
+      pieces.add(TextPiece(text, verse: verse, notes: marks));
     }
   }
 
@@ -80,7 +97,11 @@ List<ChapterBlock> layoutChapter(List<ChapterItem> items) {
         !last.text.endsWith(' ')) {
       // The space belongs to the verse before, so a highlight on the next
       // verse doesn't start with it.
-      pieces[pieces.length - 1] = TextPiece('${last.text} ', verse: last.verse);
+      pieces[pieces.length - 1] = TextPiece(
+        '${last.text} ',
+        verse: last.verse,
+        notes: last.notes,
+      );
     }
     pieces.add(VerseNumberPiece(number));
   }
@@ -92,20 +113,31 @@ List<ChapterBlock> layoutChapter(List<ChapterItem> items) {
         verse = null;
         blocks.add(HeadingBlock(item.text, isPsalmTitle: item.isPsalmTitle));
       case Verse():
+        if (versePerLine) flush();
         verse = item.number;
+        final marks = notes ? item.notes : const <VerseNote>[];
+        var nextMark = 0;
         var numberPending = true;
         var position = 0;
-        void addSegment(String segment) {
+        // [start] is where the segment is in the verse's text.
+        void addSegment(String segment, int start) {
           if (segment.isEmpty) return;
           if (numberPending) {
             addVerseNumber(item.number);
             numberPending = false;
           }
-          addText(segment);
+          final here = <(int, VerseNote)>[];
+          while (nextMark < marks.length &&
+              marks[nextMark].offset <= start + segment.length) {
+            final at = marks[nextMark].offset - start;
+            here.add((at < 0 ? 0 : at, marks[nextMark]));
+            nextMark++;
+          }
+          addText(segment, here);
         }
 
         for (final m in _breaks.allMatches(item.text)) {
-          addSegment(item.text.substring(position, m.start));
+          addSegment(item.text.substring(position, m.start), position);
           position = m.end;
           if (m[1] == paragraphBreak) {
             flush();
@@ -114,7 +146,7 @@ List<ChapterBlock> layoutChapter(List<ChapterItem> items) {
             addText(pieces.isEmpty ? m[2]! : '\n${m[2]}');
           }
         }
-        addSegment(item.text.substring(position));
+        addSegment(item.text.substring(position), position);
         if (numberPending) addVerseNumber(item.number);
     }
   }
