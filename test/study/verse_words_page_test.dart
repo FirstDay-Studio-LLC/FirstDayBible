@@ -9,7 +9,6 @@ import 'package:firstday_bible/src/study/lexicon.dart';
 import 'package:firstday_bible/src/study/strong_definition_page.dart';
 import 'package:firstday_bible/src/study/tagged_text.dart';
 import 'package:firstday_bible/src/study/verse_words_page.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,8 +49,6 @@ void main() {
     await tester.tapAt(
       paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
     );
-    // A second tap could still come, so a single tap waits for it.
-    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('verse-words')));
     await tester.tap(find.byKey(const ValueKey('verse-words')));
