@@ -31,12 +31,16 @@ import 'plans/bundled_plans.dart';
 import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
 import 'plans/reading_plan.dart';
+import 'progress/chapters_read.dart';
+import 'progress/progress_page.dart';
 import 'reader/bible_picker.dart';
 import 'reader/full_screen.dart';
 import 'reader/history_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
+import 'reader/tilt_scroll.dart';
+import 'reader/workspaces.dart';
 import 'reminder/daily_reminder.dart';
 import 'search/search_page.dart';
 import 'settings/app_settings.dart';
@@ -63,6 +67,7 @@ class HomePage extends StatefulWidget {
     required this.annotations,
     required this.memory,
     required this.plans,
+    required this.chapters,
     required this.reminder,
     this.deepLinks,
     this.pages,
@@ -78,7 +83,11 @@ class HomePage extends StatefulWidget {
     this.strongsLoader,
     this.dictionaryLoader,
     this.speaker,
+    this.tilt,
   });
+
+  /// Scrolls the text by tilting; null uses the device's motion sensor.
+  final TiltScroll? tilt;
 
   /// Says verses out loud; null uses the phone's text to speech.
   final Speaker? speaker;
@@ -91,6 +100,9 @@ class HomePage extends StatefulWidget {
 
   /// The reading plans being followed.
   final PlanProgressStore plans;
+
+  /// The chapters marked as read.
+  final ChaptersRead chapters;
 
   /// The daily reading reminder.
   final DailyReminder reminder;
@@ -156,6 +168,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
   bool get _sitesShown => kSitesEnabled || widget.churchClient != null;
   final StudyPane _studyPane = StudyPane();
   final FullScreen _fullScreen = FullScreen();
+  late final TiltScroll _tilt = widget.tilt ?? TiltScroll();
+  late final Workspaces _workspaces = Workspaces(widget.store);
+
+  /// Whether the installed Bible last read is still to be opened again.
+  bool _reopenInstalled = true;
 
   /// Keeps the reader (and where it is scrolled to) when a tablet turns and
   /// the side menu panel comes or goes.
@@ -173,6 +190,10 @@ class _HomePageState extends State<HomePage> with RouteAware {
     super.initState();
     widget.deepLinks?.addListener(_handlePendingLink);
     widget.annotations.addListener(_handleWaitingAnnotationLink);
+    _tilt.addListener(_tiltChanged);
+    if (widget.deepLinks?.pending case PassageDeepLink(translation: _?)) {
+      _reopenInstalled = false;
+    }
     widget.swordStore?.addListener(_dropUninstalledBibles);
     if (widget.deepLinks?.pending != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingLink());
@@ -188,7 +209,10 @@ class _HomePageState extends State<HomePage> with RouteAware {
   }
 
   @override
-  void didPushNext() => _fullScreen.covered = true;
+  void didPushNext() {
+    _fullScreen.covered = true;
+    _tilt.stop();
+  }
 
   @override
   void didPopNext() => _fullScreen.covered = false;
@@ -230,16 +254,19 @@ class _HomePageState extends State<HomePage> with RouteAware {
       if (!initial.passage.isWholeChapter) {
         controller.openPassage(initial.passage);
       }
+      _openInstalledAgain(controller);
       return controller..addListener(_savePlace);
     }
-    return ReaderController(
+    final controller = ReaderController(
       loader: widget.bibleLoader,
       installedLoader: widget.swordStore?.loadBible,
       translation: place?.translation ?? defaultBible,
       book: place?.book,
       chapter: place?.chapter ?? 1,
       compareWith: place?.compareWith,
-    )..addListener(_savePlace);
+    );
+    _openInstalledAgain(controller);
+    return controller..addListener(_savePlace);
   }
 
   /// Leaves an installed Bible that was just uninstalled: the reader goes
@@ -247,6 +274,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void _dropUninstalledBibles() {
     final store = widget.swordStore;
     if (store == null) return;
+    _openInstalledAgain(_reader);
     if (_reader.customTranslation case final c? when !store.isInstalled(c.id)) {
       _reader.setTranslation(_reader.translation);
     }
@@ -256,6 +284,90 @@ class _HomePageState extends State<HomePage> with RouteAware {
       _reader.setSwordCompareWith(null);
     }
   }
+
+  /// Goes back to the installed Bibles that were being read when the app was
+  /// closed, once the list of installed modules is known.
+  void _openInstalledAgain(ReaderController reader) {
+    final store = widget.swordStore;
+    if (!_reopenInstalled || store == null || !store.isLoaded) return;
+    _reopenInstalled = false;
+    SwordConf? saved(String key) {
+      final id = widget.store.values[key];
+      return id is String ? store.moduleById(id) : null;
+    }
+
+    final bible = saved(SettingKeys.installedBible);
+    final compare = saved(SettingKeys.installedCompare);
+    if (bible != null) reader.setSwordTranslation(bible);
+    if (compare != null) reader.setSwordCompareWith(compare);
+  }
+
+  void _tiltChanged() {
+    if (!_tilt.failed || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text("This device can't tell when it is tilted."),
+        ),
+      );
+  }
+
+  static String _bibleKey(BundledBible bible, SwordConf? installed) =>
+      installed == null
+      ? bible.abbreviation
+      : '${AppSettings.swordRecentPrefix}${installed.id}';
+
+  /// The Bible saved as [key]; null when it is no longer on the device.
+  BiblePickerChoice? _bibleFor(String key) {
+    const prefix = AppSettings.swordRecentPrefix;
+    if (key.startsWith(prefix)) {
+      final conf = widget.swordStore?.moduleById(key.substring(prefix.length));
+      return conf == null ? null : BiblePickerChoice.sword(conf);
+    }
+    final bible = BundledBible.values
+        .where((b) => b.abbreviation == key)
+        .firstOrNull;
+    return bible == null ? null : BiblePickerChoice.bundled(bible);
+  }
+
+  WorkspaceView _view() {
+    final compare = _reader.compareWith;
+    final installed = _reader.customCompareWith;
+    return WorkspaceView(
+      place: ChapterPlace(_reader.book, _reader.chapter),
+      bible: _bibleKey(_reader.translation, _reader.customTranslation),
+      compare: installed != null
+          ? _bibleKey(_reader.translation, installed)
+          : compare?.abbreviation,
+      text: widget.settings.view,
+    );
+  }
+
+  void _showView(WorkspaceView view) {
+    // Off first: switching to the Bible in split view would swap the two.
+    _reader.setCompareWith(null);
+    if (_bibleFor(view.bible) case final bible?) _reader.read(bible);
+    if (view.compare case final key?) {
+      switch (_bibleFor(key)) {
+        case BiblePickerChoice(:final sword?):
+          _reader.setSwordCompareWith(sword);
+        case BiblePickerChoice(:final bundled?):
+          _reader.setCompareWith(bundled);
+        case _:
+          break;
+      }
+    }
+    _reader.goTo(view.place.book, view.place.chapter);
+    widget.settings.applyView(view.text);
+  }
+
+  Future<void> _openWorkspaces() => WorkspacesSheet.show(
+    context,
+    workspaces: _workspaces,
+    now: _view,
+    onOpen: _showView,
+  );
 
   void _handlePendingLink() {
     if (!mounted) return;
@@ -371,14 +483,30 @@ class _HomePageState extends State<HomePage> with RouteAware {
     widget.settings.noteChapterRead(
       ChapterPlace(_reader.book, _reader.chapter),
     );
+    // Until the installed Bibles are open again, the saved ones stay.
+    if (!_reopenInstalled) {
+      _saveInstalled(SettingKeys.installedBible, _reader.customTranslation);
+      _saveInstalled(SettingKeys.installedCompare, _reader.customCompareWith);
+    }
     if (place == _savedPlace) return;
     _savedPlace = place;
     unawaited(place.save(widget.store));
   }
 
+  void _saveInstalled(String key, SwordConf? installed) {
+    if (widget.store.values[key] == installed?.id) return;
+    unawaited(
+      installed == null
+          ? widget.store.remove(key)
+          : widget.store.setString(key, installed.id),
+    );
+  }
+
   void _reloadPlace() {
     _churchStore.reload();
     _sermonNotes.reload();
+    _workspaces.reload();
+    widget.chapters.reload();
     final place = ReadingPlace.load(widget.store);
     if (place == null || place == _savedPlace) return;
     _savedPlace = place;
@@ -475,6 +603,10 @@ class _HomePageState extends State<HomePage> with RouteAware {
   void dispose() {
     widget.pages?.unsubscribe(this);
     _fullScreen.dispose();
+    _tilt
+      ..removeListener(_tiltChanged)
+      ..dispose();
+    _workspaces.dispose();
     widget.deepLinks?.removeListener(_handlePendingLink);
     widget.annotations.removeListener(_handleWaitingAnnotationLink);
     widget.swordStore?.removeListener(_dropUninstalledBibles);
@@ -551,7 +683,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
         ),
       );
 
-  Future<void> _openCommentaries(BuildContext context, VerseRef ref) {
+  Future<void> _openCommentaries(
+    BuildContext context,
+    VerseRef ref, {
+    String? only,
+  }) {
     final store = widget.swordStore;
     if (store == null) return Future<void>.value();
     return Navigator.of(context).push(
@@ -559,6 +695,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
         builder: (_) => CommentaryPage(
           swordStore: store,
           initialVerse: ref,
+          only: only,
           onOpenDownloads: () => unawaited(_openDownloads(context)),
         ),
       ),
@@ -592,6 +729,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
     ),
   );
 
+  Future<void> _openProgress(BuildContext context) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => ProgressPage(
+            chapters: widget.chapters,
+            memory: widget.memory,
+            plans: widget.plans,
+            onOpen: (book, chapter) {
+              _reader.goTo(book, chapter);
+              Navigator.of(context).pop();
+            },
+            onMemoryVerses: () => unawaited(_openMemoryVerses(context)),
+          ),
+        ),
+      );
+
   Future<void> _openBackup(BuildContext context) {
     final service = BackupService(
       store: widget.store,
@@ -623,32 +776,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
         ),
       );
 
-  Future<void> _chooseBible(BuildContext context) async {
-    final extras = widget.swordStore?.installedBibles ?? const <SwordConf>[];
-    if (extras.isEmpty) {
-      final choice = await BiblePicker.show(
-        context,
-        current: _reader.translation,
-        recent: widget.settings.recentBibles,
-      );
-      if (choice != null) _reader.setTranslation(choice);
-      return;
-    }
-    final choice = await BiblePicker.showWithExtras(
-      context,
-      current: _reader.translation,
-      currentSwordId: _reader.customTranslation?.id,
-      recent: widget.settings.recentBibles,
-      recentKeys: widget.settings.recentBibleKeys,
-      extraBibles: extras,
-    );
-    if (choice == null) return;
-    if (choice.bundled case final b?) {
-      _reader.setTranslation(b);
-    } else if (choice.sword case final s?) {
-      _reader.setSwordTranslation(s);
-    }
-  }
+  Future<void> _chooseBible(BuildContext context) => BiblePicker.choose(
+    context,
+    controller: _reader,
+    settings: widget.settings,
+    store: widget.swordStore,
+  );
 
   /// The side menu. As a drawer, each choice closes it first; as a panel
   /// beside the reader (tablets), it stays open.
@@ -674,6 +807,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
       onMemoryVerses: () => go(_openMemoryVerses),
       onDailyReading: () => go(_openToday),
       onStudyTools: () => go(_openStudy),
+      onProgress: () => go(_openProgress),
       onHistory: () => go(_openHistory),
       onChurch: _sitesShown ? () => go(_openChurch) : null,
       onBackup: () => go(_openBackup),
@@ -705,6 +839,9 @@ class _HomePageState extends State<HomePage> with RouteAware {
       readAloud: _readAloud,
       studyPane: _studyPane,
       fullScreen: _fullScreen,
+      tilt: _tilt,
+      onWorkspaces: () => unawaited(_openWorkspaces()),
+      chapters: widget.chapters,
       onMemorize: (ref) {
         widget.memory.add(ref);
         unawaited(_openMemorize(context, ref));
@@ -713,7 +850,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
           unawaited(_openOriginal(context, book, chapter)),
       onCommentaries: widget.swordStore == null
           ? null
-          : (ref) => unawaited(_openCommentaries(context, ref)),
+          : (ref, {only}) =>
+                unawaited(_openCommentaries(context, ref, only: only)),
       swordStore: widget.swordStore,
       onStudy: () => unawaited(_openStudy(context)),
       onToday: () => unawaited(_openToday(context)),

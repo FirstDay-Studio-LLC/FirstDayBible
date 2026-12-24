@@ -14,11 +14,15 @@ class CommentaryPage extends StatefulWidget {
     super.key,
     required this.swordStore,
     this.initialVerse,
+    this.only,
     this.onOpenDownloads,
   });
 
   final SwordModuleStore swordStore;
   final VerseRef? initialVerse;
+
+  /// The id of the one commentary to show; null shows them all.
+  final String? only;
   final VoidCallback? onOpenDownloads;
 
   @override
@@ -54,8 +58,15 @@ class _CommentaryPageState extends State<CommentaryPage> {
     final configs = widget.swordStore.installedCommentaries;
     final out = <SwordCommentary>[];
     for (final conf in configs) {
+      if (widget.only != null && widget.only != conf.id) continue;
       try {
-        out.add(await widget.swordStore.loadCommentary(conf.id));
+        out.add(
+          await widget.swordStore.loadCommentaryChapter(
+            conf.id,
+            _verse.book,
+            _verse.chapter,
+          ),
+        );
       } on Object {
         // Ignore a damaged commentary rather than blocking others.
       }

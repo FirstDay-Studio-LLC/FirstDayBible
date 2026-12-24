@@ -6,6 +6,7 @@ import '../reminder/daily_reminder.dart';
 import '../study/lexicon_format.dart' show StrongsDictionary;
 import '../study/strongs_inline.dart' show StrongsDisplay;
 import 'app_settings.dart';
+import 'text_options.dart';
 
 /// Appearance settings (light/dark, accent colour and Bible text size) and
 /// the daily reading reminder.
@@ -104,11 +105,21 @@ class SettingsPage extends StatelessWidget {
                 child: Text(
                   'This is how the Bible text will look.',
                   key: const ValueKey('text-size-preview'),
-                  style: theme.textTheme.bodyLarge!.copyWith(
-                    fontSize: settings.textSize,
-                    height: 1.6,
+                  style: settings.readingStyle.apply(
+                    theme.textTheme.bodyLarge!.copyWith(
+                      fontSize: settings.textSize,
+                    ),
                   ),
                 ),
+              ),
+              ListTile(
+                key: const ValueKey('text-options-tile'),
+                leading: const Icon(Icons.format_size),
+                title: const Text('All text options'),
+                subtitle: const Text(
+                  'Spacing, typeface, margins, verse numbers and more',
+                ),
+                onTap: () => showTextOptions(context, settings),
               ),
               const _Header('Choosing a passage'),
               SwitchListTile(
@@ -152,7 +163,7 @@ class SettingsPage extends StatelessWidget {
               ),
               const _Header("Strong's numbers"),
               ListTile(
-                title: const Text('Show in the text (KJV and BSB)'),
+                title: const Text('Show in the text, in Bibles that have them'),
                 subtitle: SegmentedButton<StrongsDisplay>(
                   key: const ValueKey('strongs-display'),
                   showSelectedIcon: false,

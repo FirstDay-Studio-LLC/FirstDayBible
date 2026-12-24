@@ -68,6 +68,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMotionUsageDescription</key>
+	<string>Used only while Tilt to scroll is on, to move the Bible text as you tilt your device. Nothing is saved or sent.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lets you save a verse or reading image you chose to share to your photos.</string>
 	<key>FlutterDeepLinkingEnabled</key>

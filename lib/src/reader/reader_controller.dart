@@ -11,6 +11,7 @@ import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import '../study/tagged_text.dart' show biblesWithStrongs;
 import '../sword/sword_conf.dart';
+import 'bible_choice.dart';
 
 /// Loads the text of a bundled translation.
 typedef BibleLoader = Future<BibleText> Function(BundledBible bible);
@@ -200,6 +201,12 @@ class ReaderController extends ChangeNotifier {
     _customTranslation = conf;
     _loadCustom(conf);
     notifyListeners();
+  }
+
+  /// Switches to the Bible picked in the Bible picker.
+  void read(BiblePickerChoice choice) {
+    if (choice.bundled case final bundled?) setTranslation(bundled);
+    if (choice.sword case final sword?) setSwordTranslation(sword);
   }
 
   /// Shows [other] beside the main translation, or turns split view off.

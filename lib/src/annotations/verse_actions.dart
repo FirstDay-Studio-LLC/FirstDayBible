@@ -25,6 +25,7 @@ class VerseActionsSheet extends StatelessWidget {
     this.onShare,
     this.onCrossReferences,
     this.onCommentaries,
+    this.onCompare,
     this.onWords,
     this.word,
     this.onWord,
@@ -57,6 +58,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens installed commentaries for [ref]; hidden when null.
   final VoidCallback? onCommentaries;
 
+  /// Opens the verse in every translation; hidden when null.
+  final VoidCallback? onCompare;
+
   /// Opens the verse's words with their Strong's numbers; hidden when null.
   final VoidCallback? onWords;
 
@@ -88,6 +92,7 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onShare,
     VoidCallback? onCrossReferences,
     VoidCallback? onCommentaries,
+    VoidCallback? onCompare,
     VoidCallback? onWords,
     String? word,
     VoidCallback? onWord,
@@ -108,6 +113,7 @@ class VerseActionsSheet extends StatelessWidget {
       onShare: onShare,
       onCrossReferences: onCrossReferences,
       onCommentaries: onCommentaries,
+      onCompare: onCompare,
       onWords: onWords,
       word: word,
       onWord: onWord,
@@ -256,6 +262,7 @@ class VerseActionsSheet extends StatelessWidget {
                   ),
                 if (onCrossReferences != null ||
                     onCommentaries != null ||
+                    onCompare != null ||
                     onWords != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
@@ -279,6 +286,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       commentaries();
+                    },
+                  ),
+                if (onCompare case final compare?)
+                  ListTile(
+                    key: const ValueKey('verse-compare'),
+                    leading: const Icon(Icons.library_books_outlined),
+                    title: const Text('Compare translations'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      compare();
                     },
                   ),
                 if (onWords case final words?)
@@ -480,6 +497,7 @@ void showVerseActions(
   VoidCallback? onShare,
   VoidCallback? onCrossReferences,
   VoidCallback? onCommentaries,
+  VoidCallback? onCompare,
   VoidCallback? onWords,
   String? word,
   VoidCallback? onWord,
@@ -498,6 +516,7 @@ void showVerseActions(
     onShare: onShare,
     onCrossReferences: onCrossReferences,
     onCommentaries: onCommentaries,
+    onCompare: onCompare,
     onWords: onWords,
     word: word,
     onWord: onWord,

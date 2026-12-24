@@ -5,6 +5,24 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.16] - 2026-12-24
+
+### Added
+- **Strong's numbers, footnotes and cross references from your own Bibles**: a downloaded or imported Bible that has them now shows its own Strong's numbers beside the words, and small marks for its footnotes and cross references. Tap a mark to read the note or go to the verses. Paragraphs and lines of poetry show as the Bible lays them out.
+- **Text options** in the reader's menu: line spacing, a book typeface, margins, a straight right edge, each verse on its own line, and switches for verse numbers, headings and note marks.
+- **Compare translations**: a verse in every Bible on your device, from the verse menu. The Bible picker has a This verse tab that does the same.
+- **Study this verse** in the reader's menu lists the commentaries that say something about the verse, with your note, other translations, cross references and the original words.
+- **Workspaces** keep a place, Bibles and text options each, such as one for class and one for your own reading.
+- **Tilt to scroll**: tip the top of the device away to go on, or toward you to go back.
+- **Reading Progress** in the menu shows how much of the Bible you have read, book by book, and how your memory verses are coming along. Mark a chapter from the reader's menu; whole chapters finished in a reading plan are marked for you.
+- Full screen is in the reader's menu too, for when there is no empty space to double-tap.
+
+### Fixed
+- Some downloaded and imported Bibles (those with NRSV verse numbering) showed Jude and Revelation one or two verses off.
+- Split view now shows a downloaded or imported Bible beside another.
+- The app opens again in the downloaded or imported Bible you were reading.
+- A downloaded or imported Bible no longer shows the KJV's Strong's numbers as its own.
+
 ## [1.1.15] - 2026-12-23
 
 ### Changed

@@ -12,6 +12,7 @@ import 'links/deep_link.dart';
 import 'memorize/memory_verses.dart';
 import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
+import 'progress/chapters_read.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reminder/daily_reminder.dart';
@@ -111,7 +112,11 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
   late final SettingsStore _store = widget.store ?? MemorySettingsStore();
   late final AppSettings _settings = AppSettings(_store);
   late final MemoryVerses _memory = MemoryVerses(_store);
-  late final PlanProgressStore _plans = PlanProgressStore(_store);
+  late final PlanProgressStore _plans = PlanProgressStore(
+    _store,
+    onRead: _chapters.addPassages,
+  );
+  late final ChaptersRead _chapters = ChaptersRead(_store);
   late final DailyReminder _reminder = DailyReminder(
     _store,
     widget.reminderScheduler ?? MemoryReminderScheduler(),
@@ -178,6 +183,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     _annotations.dispose();
     _memory.dispose();
     _plans.dispose();
+    _chapters.dispose();
     _reminder.dispose();
     super.dispose();
   }
@@ -188,6 +194,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     annotations: _annotations,
     memory: _memory,
     plans: _plans,
+    chapters: _chapters,
     reminder: _reminder,
     deepLinks: _deepLinks,
     pages: _pages,

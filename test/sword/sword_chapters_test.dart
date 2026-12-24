@@ -1,0 +1,85 @@
+// Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
+
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:firstday_bible/src/bible/books.dart';
+import 'package:firstday_bible/src/bible/reference.dart';
+import 'package:firstday_bible/src/sword/sword_reader.dart';
+import 'package:firstday_bible/src/sword/sword_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_module.dart';
+
+void main() {
+  final (john, jude, revelation) = (
+    bookByCode('JHN')!,
+    bookByCode('JUD')!,
+    bookByCode('REV')!,
+  );
+
+  test('a Bible with NRSV numbering keeps its verses in place', () {
+    final bible = SwordReader.readBible(
+      fakeConf('Newer', versification: 'NRSV'),
+      fakeModuleFiles(
+        {
+          '3JN.1.14': 'Third John fourteen.',
+          'JUD.1.3': 'Jude three.',
+          'REV.12.17': 'Revelation twelve.',
+          'REV.13.1': 'Revelation thirteen.',
+          'REV.22.21': 'The last verse.',
+        },
+        extra: (ref) => switch (ref.book.code) {
+          'JUD' => 1,
+          'REV' => ref.chapter > 12 ? 2 : 1,
+          _ => 0,
+        },
+      ),
+    );
+    String at(BibleBook book, int chapter, String verse) =>
+        bible.verses(book, chapter).singleWhere((v) => v.number == verse).text;
+    expect(at(bookByCode('3JN')!, 1, '14'), 'Third John fourteen.');
+    expect(at(jude, 1, '3'), 'Jude three.');
+    expect(at(revelation, 12, '17'), 'Revelation twelve.');
+    expect(at(revelation, 13, '1'), 'Revelation thirteen.');
+    expect(at(revelation, 22, '21'), 'The last verse.');
+  });
+
+  test(
+    'one chapter is read off the main isolate, without the others',
+    () async {
+      final folder = Directory.systemTemp.createTempSync('modules');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final store = DeviceSwordModuleStore(folder);
+      // Something listening to the store must not be sent along.
+      final listener = _Unsendable();
+      store.addListener(listener.call);
+      await store.load();
+      await store.installFromFiles(
+        fakeConf('Mine'),
+        fakeModuleFiles({'JHN.1.1': 'One one.', 'JHN.3.16': 'Three sixteen.'}),
+      );
+      await store.installFromFiles(
+        fakeConf('Notes', commentary: true),
+        fakeModuleFiles({'JHN.3.16': 'About sixteen.', 'JHN.4.1': 'Later.'}),
+      );
+
+      final chapter = await store.loadBibleChapter('Mine', john, 3);
+      expect(chapter.verses(john, 3).single.text, 'Three sixteen.');
+      expect(chapter.verses(john, 1), isEmpty);
+      final whole = await store.loadBible('Mine');
+      expect(whole.verses(john, 1).single.text, 'One one.');
+      final notes = await store.loadCommentaryChapter('Notes', john, 3);
+      expect(notes.noteForVerse(VerseRef(john, 3, 16)), 'About sixteen.');
+      expect(notes.noteForVerse(VerseRef(john, 4, 1)), isNull);
+    },
+  );
+}
+
+/// A listener holding something that can't be sent to another isolate.
+class _Unsendable {
+  final ReceivePort _port = ReceivePort()..close();
+  int calls = 0;
+
+  void call() => calls += _port.hashCode.sign;
+}

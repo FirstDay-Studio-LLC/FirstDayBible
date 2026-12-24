@@ -14,8 +14,10 @@ import '../bible/books.dart';
 import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import '../layout.dart';
+import '../progress/chapters_read.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
+import '../settings/text_options.dart';
 import '../share/share_page.dart';
 import '../study/cross_references.dart' show CrossReferenceLoader;
 import '../study/cross_references_page.dart';
@@ -30,11 +32,8 @@ import '../study/strong_definition_page.dart';
 import '../study/strongs_inline.dart';
 import '../study/study_page.dart' show FindVerses;
 import '../study/tagged_text.dart'
-    show
-        TaggedText,
-        TaggedTextLoader,
-        TaggedWord,
-        loadBundledStrongs;
+    show TaggedText, TaggedTextLoader, TaggedWord, loadBundledStrongs;
+import '../study/verse_study_sheet.dart';
 import '../study/verse_words_page.dart';
 import '../sword/sword_conf.dart';
 import '../sword/sword_repository.dart';
@@ -48,7 +47,9 @@ import 'passage_picker.dart';
 import 'read_aloud.dart';
 import 'reader_controller.dart';
 import 'reading_style.dart';
+import 'tilt_scroll.dart';
 import 'verse_finder.dart';
+import 'verse_in_bibles.dart';
 import 'verse_note_sheet.dart';
 import 'verse_selection.dart';
 
@@ -77,7 +78,19 @@ class ReaderPage extends StatelessWidget {
     this.onToday,
     this.studyPane,
     this.fullScreen,
+    this.tilt,
+    this.onWorkspaces,
+    this.chapters,
   });
+
+  /// Scrolls the text while the device is tilted; null hides the choice.
+  final TiltScroll? tilt;
+
+  /// Opens the list of workspaces; null hides the choice.
+  final VoidCallback? onWorkspaces;
+
+  /// The chapters marked as read; null hides the choice.
+  final ChaptersRead? chapters;
 
   /// Double-tapping empty space turns this on and off; null leaves double taps
   /// alone.
@@ -125,8 +138,9 @@ class ReaderPage extends StatelessWidget {
   /// null hides the button.
   final void Function(BibleBook book, int chapter)? onOriginal;
 
-  /// Opens installed commentaries for a verse; null hides the choice.
-  final ValueChanged<VerseRef>? onCommentaries;
+  /// Opens installed commentaries for a verse, or just the one with id
+  /// `only`; null hides the choice.
+  final void Function(VerseRef ref, {String? only})? onCommentaries;
 
   /// Optional installed SWORD module store for Bibles in split/picker views.
   final SwordModuleStore? swordStore;
@@ -179,32 +193,12 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
-  Future<void> _pickBible(BuildContext context) async {
-    final extras = swordStore?.installedBibles ?? const <SwordConf>[];
-    if (extras.isEmpty) {
-      final choice = await BiblePicker.show(
-        context,
-        current: controller.translation,
-        recent: settings.recentBibles,
-      );
-      if (choice != null) controller.setTranslation(choice);
-      return;
-    }
-    final choice = await BiblePicker.showWithExtras(
-      context,
-      current: controller.translation,
-      currentSwordId: controller.customTranslation?.id,
-      recent: settings.recentBibles,
-      recentKeys: settings.recentBibleKeys,
-      extraBibles: extras,
-    );
-    if (choice == null) return;
-    if (choice.bundled case final b?) {
-      controller.setTranslation(b);
-    } else if (choice.sword case final s?) {
-      controller.setSwordTranslation(s);
-    }
-  }
+  Future<void> _pickBible(BuildContext context) => BiblePicker.choose(
+    context,
+    controller: controller,
+    settings: settings,
+    store: swordStore,
+  );
 
   Future<void> _pickCompare(BuildContext context) async {
     final extras = swordStore?.installedBibles ?? const <SwordConf>[];
@@ -279,6 +273,8 @@ class ReaderPage extends StatelessWidget {
         readAloud,
         ?studyPane,
         ?fullScreen,
+        ?tilt,
+        ?chapters,
       ]),
       builder: (context, _) {
         final theme = Theme.of(context);
@@ -468,6 +464,18 @@ class ReaderPage extends StatelessWidget {
                             unawaited(_pickStrongsDisplay(context));
                           case _ReaderAction.original:
                             onOriginal!(controller.book, controller.chapter);
+                          case _ReaderAction.study:
+                            _studyVerse(context);
+                          case _ReaderAction.textOptions:
+                            unawaited(showTextOptions(context, settings));
+                          case _ReaderAction.fullScreen:
+                            fullScreen!.toggle();
+                          case _ReaderAction.tilt:
+                            _toggleTilt(context);
+                          case _ReaderAction.workspaces:
+                            onWorkspaces!();
+                          case _ReaderAction.markRead:
+                            _toggleRead(context);
                         }
                       },
                       itemBuilder: (context) => [
@@ -496,6 +504,15 @@ class ReaderPage extends StatelessWidget {
                           child: const ListTile(
                             leading: Icon(Icons.search),
                             title: Text('Find'),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          key: const ValueKey('study-verse-menu'),
+                          value: _ReaderAction.study,
+                          enabled: controller.text != null,
+                          child: const ListTile(
+                            leading: Icon(Icons.manage_search),
+                            title: Text('Study this verse'),
                           ),
                         ),
                         PopupMenuItem(
@@ -533,6 +550,67 @@ class ReaderPage extends StatelessWidget {
                               subtitle: Text(settings.strongsDisplay.label),
                             ),
                           ),
+                        const PopupMenuItem(
+                          key: ValueKey('text-options-menu'),
+                          value: _ReaderAction.textOptions,
+                          child: ListTile(
+                            leading: Icon(Icons.format_size),
+                            title: Text('Text options'),
+                          ),
+                        ),
+                        if (fullScreen != null)
+                          const PopupMenuItem(
+                            key: ValueKey('full-screen-menu'),
+                            value: _ReaderAction.fullScreen,
+                            child: ListTile(
+                              leading: Icon(Icons.fullscreen),
+                              title: Text('Full screen'),
+                            ),
+                          ),
+                        if (tilt case final tilt?)
+                          PopupMenuItem(
+                            key: const ValueKey('tilt-menu'),
+                            value: _ReaderAction.tilt,
+                            child: ListTile(
+                              leading: const Icon(Icons.screen_rotation_alt),
+                              title: const Text('Tilt to scroll'),
+                              trailing: tilt.isOn
+                                  ? const Icon(Icons.check, semanticLabel: 'On')
+                                  : null,
+                            ),
+                          ),
+                        if (onWorkspaces != null)
+                          const PopupMenuItem(
+                            key: ValueKey('workspaces-menu'),
+                            value: _ReaderAction.workspaces,
+                            child: ListTile(
+                              leading: Icon(Icons.dashboard_outlined),
+                              title: Text('Workspaces'),
+                            ),
+                          ),
+                        if (chapters case final chapters?)
+                          PopupMenuItem(
+                            key: const ValueKey('mark-read-menu'),
+                            value: _ReaderAction.markRead,
+                            child: ListTile(
+                              leading: Icon(
+                                chapters.isRead(
+                                      controller.book,
+                                      controller.chapter,
+                                    )
+                                    ? Icons.check_circle
+                                    : Icons.check_circle_outline,
+                              ),
+                              title: Text(
+                                chapters.isRead(
+                                      controller.book,
+                                      controller.chapter,
+                                    )
+                                    ? 'Mark chapter as unread'
+                                    : 'Mark chapter as read',
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -546,6 +624,15 @@ class ReaderPage extends StatelessWidget {
             child: bodyWithWarning,
           ),
           bottomNavigationBar: _bottomBar(context, phone: phone && !full),
+          // Shown in full screen too, where there is no menu.
+          floatingActionButton: tilt?.isOn ?? false
+              ? FloatingActionButton.small(
+                  key: const ValueKey('tilt-stop'),
+                  tooltip: 'Stop scrolling by tilt',
+                  onPressed: tilt!.stop,
+                  child: const Icon(Icons.stop),
+                )
+              : null,
         );
         // Back stops picking verses, then closes the study pane, then leaves
         // full screen, before it leaves the reader. Always in the tree, so
@@ -673,6 +760,80 @@ class ReaderPage extends StatelessWidget {
     return true;
   }
 
+  void _toggleTilt(BuildContext context) {
+    tilt!.toggle();
+    if (!tilt!.isOn) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Hold your device as you like to read. Tip the top away to go '
+            'on, or toward you to go back. Touch the text to rest.',
+          ),
+          duration: Duration(seconds: 8),
+        ),
+      );
+  }
+
+  void _toggleRead(BuildContext context) {
+    final (book, chapter) = (controller.book, controller.chapter);
+    final read = !chapters!.isRead(book, chapter);
+    chapters!.setRead(book, chapter, read: read);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '${book.name} $chapter marked as ${read ? 'read' : 'unread'}',
+          ),
+        ),
+      );
+  }
+
+  /// Opens what there is to study on the verse at the top of the screen, or
+  /// the one jumped to.
+  void _studyVerse(BuildContext context) {
+    final ref = controller.currentVerse;
+    unawaited(
+      VerseStudySheet.show(
+        context,
+        verse: ref,
+        annotations: annotations,
+        store: swordStore,
+        onCommentary: onCommentaries == null
+            ? null
+            : (id) => onCommentaries!(ref, only: id),
+        onCompare: () => _openTranslations(context, ref),
+        onCrossReferences: () => _openCrossReferences(context, ref),
+        onWords: () => _openWords(context, ref),
+      ),
+    );
+  }
+
+  /// Opens [ref] in every Bible on the device.
+  void _openTranslations(BuildContext context, VerseRef ref) {
+    final verses = _verseNumbers(ref.book, ref.chapter);
+    CompareTranslationsPage page({required bool pop}) =>
+        CompareTranslationsPage(
+          key: ValueKey('translations ${ref.code}'),
+          verse: ref,
+          sources: VerseSource.all(controller, swordStore),
+          lastVerse: verses.lastOrNull ?? ref.verse,
+          popOnPick: pop,
+          onPick: (choice, verse) {
+            controller
+              ..read(choice)
+              ..openPassage(Passage.verses(verse));
+          },
+        );
+    if (_openInPane(context, page(pop: false))) return;
+    unawaited(
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => page(pop: true))),
+    );
+  }
+
   void _openCrossReferences(BuildContext context, VerseRef ref) {
     final bible = controller.text;
     if (bible == null) return;
@@ -723,6 +884,7 @@ class ReaderPage extends StatelessWidget {
       onCommentaries: onCommentaries == null
           ? null
           : () => onCommentaries!(ref),
+      onCompare: () => _openTranslations(context, ref),
       onWords: () => _openWords(context, ref),
       word: word,
       onWord: word == null ? null : () => _openWords(context, ref, word: word),
@@ -1043,13 +1205,28 @@ class ReaderPage extends StatelessWidget {
     child: DoubleTapEmptySpace(
       // While verses are being picked, each tap picks or drops one.
       onDoubleTap: controller.selection == null ? fullScreen?.toggle : null,
-      child: VerseFinder(controller: controller, child: view),
+      child: TiltScroller(
+        tilt: tilt,
+        child: VerseFinder(controller: controller, child: view),
+      ),
     ),
   );
 }
 
 /// Choices in the reader's overflow menu.
-enum _ReaderAction { readAloud, search, compare, strongs, original }
+enum _ReaderAction {
+  readAloud,
+  search,
+  compare,
+  strongs,
+  original,
+  study,
+  textOptions,
+  fullScreen,
+  tilt,
+  workspaces,
+  markRead,
+}
 
 /// Controls shown while a chapter is read aloud: what is being read,
 /// pause or go on, speed, and stop.
