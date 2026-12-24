@@ -76,6 +76,8 @@ class ReaderController extends ChangeNotifier {
   SwordConf? _customCompare;
   int? _focusStart;
   int? _focusEnd;
+  bool _focusQuiet = false;
+  (BibleBook, int)? _focusPlace;
   int _focusRequest = 0;
 
   /// The bundled translation fallback when reading a bundled Bible.
@@ -146,6 +148,13 @@ class ReaderController extends ChangeNotifier {
   /// Items of the current chapter in [compareWith], or an empty list.
   List<ChapterItem> get compareItems =>
       compareText?.chapter(_book, _chapter) ?? const [];
+
+  /// The chapter [focusStart] is in: the reader may have scrolled on.
+  (BibleBook, int)? get focusPlace => _focusPlace;
+
+  /// Whether the verse is only scrolled to, not marked, because another
+  /// window went there.
+  bool get focusQuiet => _focusQuiet;
 
   /// First verse of the current chapter that the reader was asked to show,
   /// such as a search result or a bookmark, or null when none was.
@@ -286,9 +295,33 @@ class ReaderController extends ChangeNotifier {
     _chapter = start.chapter.clamp(1, start.book.chapterCount);
     _focusStart = start.verse;
     _focusEnd = last;
+    _focusPlace = (_book, _chapter);
+    _focusQuiet = false;
     _focusRequest++;
     _openAtEnd = false;
     _navigation++;
+    notifyListeners();
+  }
+
+  /// Goes to [verse] without marking it, as another window did.
+  void follow(VerseRef verse) {
+    final chapter = verse.chapter.clamp(1, verse.book.chapterCount);
+    final sameChapter = verse.book == _book && chapter == _chapter;
+    _book = verse.book;
+    _chapter = chapter;
+    _openAtEnd = false;
+    _focusQuiet = true;
+    if (verse.verse <= 1) {
+      // The top of the chapter, with its heading.
+      _focusStart = _focusEnd = null;
+      _focusPlace = null;
+      _navigation++;
+    } else {
+      _focusStart = _focusEnd = verse.verse;
+      _focusPlace = (_book, _chapter);
+      _focusRequest++;
+      if (!sameChapter) _navigation++;
+    }
     notifyListeners();
   }
 
@@ -358,12 +391,19 @@ class ReaderController extends ChangeNotifier {
   /// screen, or else the first one on screen.
   VerseRef get currentVerse {
     final visible = verseFinder?.call() ?? const <VerseRef>[];
-    if (_focusStart case final start?) {
-      final jumped = VerseRef(_book, _chapter, start);
+    if ((_focusStart, _focusPlace) case (
+      final start?,
+      (final book, final chapter),
+    )) {
+      final jumped = VerseRef(book, chapter, start);
       if (visible.isEmpty || visible.contains(jumped)) return jumped;
     }
     return visible.firstOrNull ?? VerseRef(_book, _chapter, 1);
   }
+
+  /// The first verse on screen.
+  VerseRef get topVerse =>
+      verseFinder?.call().firstOrNull ?? VerseRef(_book, _chapter, 1);
 
   /// The text of a bundled Bible, loaded once like the one being read.
   Future<BibleText> loadBundled(BundledBible bible) async =>

@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ai_account.dart';
+import '../ai/ask_ai_page.dart';
 import '../annotations/annotations.dart';
 import '../annotations/verse_actions.dart';
 import '../annotations/verse_mark.dart';
@@ -81,7 +83,23 @@ class ReaderPage extends StatelessWidget {
     this.tilt,
     this.onWorkspaces,
     this.chapters,
+    this.body,
+    this.onLink,
+    this.onNewWindow,
+    this.ai,
   });
+
+  /// The reader's own AI; null hides everything about it.
+  final AiAccount? ai;
+
+  /// Shown in place of the text, such as several windows of it.
+  final Widget? body;
+
+  /// Opens the passage of a note or cross reference; null opens it here.
+  final ValueChanged<Passage>? onLink;
+
+  /// Opens another window; null hides the choice.
+  final VoidCallback? onNewWindow;
 
   /// Scrolls the text while the device is tilted; null hides the choice.
   final TiltScroll? tilt;
@@ -274,9 +292,11 @@ class ReaderPage extends StatelessWidget {
         ?studyPane,
         ?fullScreen,
         ?tilt,
+        ?ai,
         ?chapters,
       ]),
       builder: (context, _) {
+        final text = body ?? _body(context);
         final theme = Theme.of(context);
         final title = '${controller.book.name} ${controller.chapter}';
         final subtitle = controller.subtitleLabel;
@@ -293,7 +313,7 @@ class ReaderPage extends StatelessWidget {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _body(context)),
+                  Expanded(child: text),
                   const VerticalDivider(width: 1),
                   SizedBox(
                     key: const ValueKey('study-pane'),
@@ -302,7 +322,7 @@ class ReaderPage extends StatelessWidget {
                   ),
                 ],
               )
-            : _body(context);
+            : text;
         final bodyWithWarning = annotations.loadError == null
             ? mainBody
             : Column(
@@ -454,7 +474,9 @@ class ReaderPage extends StatelessWidget {
                             if (readAloud.isActive) {
                               readAloud.stop();
                             } else {
-                              readAloud.start();
+                              readAloud
+                                ..use(controller)
+                                ..start();
                             }
                           case _ReaderAction.search:
                             unawaited(_openSearch(context));
@@ -466,12 +488,16 @@ class ReaderPage extends StatelessWidget {
                             onOriginal!(controller.book, controller.chapter);
                           case _ReaderAction.study:
                             _studyVerse(context);
+                          case _ReaderAction.askAi:
+                            _openAi(context, controller.currentVerse);
                           case _ReaderAction.textOptions:
                             unawaited(showTextOptions(context, settings));
                           case _ReaderAction.fullScreen:
                             fullScreen!.toggle();
                           case _ReaderAction.tilt:
                             _toggleTilt(context);
+                          case _ReaderAction.newWindow:
+                            onNewWindow!();
                           case _ReaderAction.workspaces:
                             onWorkspaces!();
                           case _ReaderAction.markRead:
@@ -550,6 +576,16 @@ class ReaderPage extends StatelessWidget {
                               subtitle: Text(settings.strongsDisplay.label),
                             ),
                           ),
+                        if (_showsAi)
+                          PopupMenuItem(
+                            key: const ValueKey('ai-menu'),
+                            value: _ReaderAction.askAi,
+                            enabled: controller.text != null,
+                            child: const ListTile(
+                              leading: Icon(Icons.auto_awesome),
+                              title: Text('Ask my AI'),
+                            ),
+                          ),
                         const PopupMenuItem(
                           key: ValueKey('text-options-menu'),
                           value: _ReaderAction.textOptions,
@@ -577,6 +613,15 @@ class ReaderPage extends StatelessWidget {
                               trailing: tilt.isOn
                                   ? const Icon(Icons.check, semanticLabel: 'On')
                                   : null,
+                            ),
+                          ),
+                        if (onNewWindow != null)
+                          const PopupMenuItem(
+                            key: ValueKey('new-window-menu'),
+                            value: _ReaderAction.newWindow,
+                            child: ListTile(
+                              leading: Icon(Icons.add_to_photos_outlined),
+                              title: Text('New window'),
                             ),
                           ),
                         if (onWorkspaces != null)
@@ -807,7 +852,27 @@ class ReaderPage extends StatelessWidget {
         onCompare: () => _openTranslations(context, ref),
         onCrossReferences: () => _openCrossReferences(context, ref),
         onWords: () => _openWords(context, ref),
+        onAskAi: _showsAi ? () => _openAi(context, ref) : null,
       ),
+    );
+  }
+
+  bool get _showsAi => ai != null && !ai!.hidden;
+
+  /// Asks the reader's own AI about [ref].
+  void _openAi(BuildContext context, VerseRef ref) {
+    final bible = controller.text;
+    if (bible == null) return;
+    final page = AskAiPage(
+      key: ValueKey('ai ${ref.code}'),
+      account: ai!,
+      verse: ref,
+      bible: bible,
+      annotations: annotations,
+    );
+    if (_openInPane(context, page)) return;
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
   }
 
@@ -834,6 +899,8 @@ class ReaderPage extends StatelessWidget {
     );
   }
 
+  void _link(Passage passage) => (onLink ?? controller.openPassage)(passage);
+
   void _openCrossReferences(BuildContext context, VerseRef ref) {
     final bible = controller.text;
     if (bible == null) return;
@@ -843,7 +910,7 @@ class ReaderPage extends StatelessWidget {
         key: const ValueKey('pane-cross-references'),
         verse: ref,
         bible: bible,
-        onOpen: controller.openPassage,
+        onOpen: _link,
         loader: crossReferenceLoader,
         popOnOpen: false,
       ),
@@ -855,7 +922,7 @@ class ReaderPage extends StatelessWidget {
           builder: (_) => CrossReferencesPage(
             verse: ref,
             bible: bible,
-            onOpen: controller.openPassage,
+            onOpen: _link,
             loader: crossReferenceLoader,
           ),
         ),
@@ -877,7 +944,9 @@ class ReaderPage extends StatelessWidget {
       onSelectMore: controller.compareWithId != null
           ? null
           : () => controller.startSelection(ref.book, ref.chapter, ref.verse),
-      onReadAloud: () => readAloud.start(fromVerse: ref.verse),
+      onReadAloud: () => readAloud
+        ..use(controller)
+        ..start(fromVerse: ref.verse),
       onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
       onShare: () => _shareVerse(context, ref),
       onCrossReferences: () => _openCrossReferences(context, ref),
@@ -899,8 +968,8 @@ class ReaderPage extends StatelessWidget {
   bool _jumpMarked(VerseRef ref, String number) {
     final start = controller.focusStart;
     if (start == null ||
-        controller.book != ref.book ||
-        controller.chapter != ref.chapter) {
+        controller.focusQuiet ||
+        controller.focusPlace != (ref.book, ref.chapter)) {
       return false;
     }
     return overlapsFocus(number, (start, controller.focusEnd ?? start));
@@ -939,20 +1008,20 @@ class ReaderPage extends StatelessWidget {
 
   /// The verse being read aloud, or else the verses the reader was asked
   /// to show, or null.
-  (int, int)? get _focus =>
-      _focusFor(controller.book, controller.chapter, jump: true);
+  (int, int)? get _focus => _focusFor(controller.book, controller.chapter);
 
-  /// The verse being read aloud in [chapter] of [book], or else (with
-  /// [jump]) the verses the reader was asked to show, or null.
-  (int, int)? _focusFor(BibleBook book, int chapter, {required bool jump}) {
+  /// The verse being read aloud in [chapter] of [book], or else the
+  /// verses the reader was asked to show, or null.
+  (int, int)? _focusFor(BibleBook book, int chapter) {
     final reading = readAloud.verse;
     if (reading != null &&
+        readAloud.reader == controller &&
         readAloud.book == book &&
         readAloud.chapter == chapter) {
       return (reading, reading);
     }
     final start = controller.focusStart;
-    if (!jump || start == null) return null;
+    if (start == null || controller.focusPlace != (book, chapter)) return null;
     return (start, controller.focusEnd ?? start);
   }
 
@@ -960,8 +1029,15 @@ class ReaderPage extends StatelessWidget {
   /// verse being read aloud.
   bool get _showsJumpMark {
     final start = controller.focusStart;
-    return start != null && _focus == (start, controller.focusEnd ?? start);
+    return start != null &&
+        !controller.focusQuiet &&
+        _focus == (start, controller.focusEnd ?? start);
   }
+
+  /// Whether the verses in [_focusFor] are marked, not just scrolled to.
+  bool get _marksFocus =>
+      !controller.focusQuiet ||
+      (readAloud.verse != null && readAloud.reader == controller);
 
   Widget _body(BuildContext context) {
     if (controller.error != null || controller.compareError != null) {
@@ -1010,6 +1086,7 @@ class ReaderPage extends StatelessWidget {
           textSize: settings.textSize,
           style: style,
           focus: _focus,
+          markFocus: _marksFocus,
           focusRequest: controller.focusRequest,
           onClearFocus: _showsJumpMark ? controller.clearFocus : null,
           onPrevious: controller.hasPrevious ? controller.previous : null,
@@ -1060,7 +1137,6 @@ class ReaderPage extends StatelessWidget {
     int chapter,
   ) {
     final style = settings.readingStyle;
-    final isAnchor = book == controller.book && chapter == controller.chapter;
     // Taps act on the chapter they were made in.
     void here() => controller.showChapter(book, chapter);
     final picking = controller.selection;
@@ -1088,12 +1164,13 @@ class ReaderPage extends StatelessWidget {
             verse: VerseRef(book, chapter, verseStart(verse)),
             note: note,
             bible: controller.text!,
-            onOpen: controller.openPassage,
+            onOpen: _link,
           ),
         );
       },
       marks: annotations.inChapter(book, chapter),
-      focus: _focusFor(book, chapter, jump: isAnchor),
+      focus: _focusFor(book, chapter),
+      markFocus: _marksFocus,
       focusRequest: controller.focusRequest,
       selected:
           picking != null && picking.book == book && picking.chapter == chapter
@@ -1214,6 +1291,24 @@ class ReaderPage extends StatelessWidget {
 }
 
 /// Choices in the reader's overflow menu.
+/// Just the text of [page], without its bars: what one window shows.
+class ReaderText extends StatelessWidget {
+  const ReaderText(this.page, {super.key});
+
+  final ReaderPage page;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      page.controller,
+      page.settings,
+      page.annotations,
+      page.readAloud,
+    ]),
+    builder: (context, _) => page._body(context),
+  );
+}
+
 enum _ReaderAction {
   readAloud,
   search,
@@ -1221,9 +1316,11 @@ enum _ReaderAction {
   strongs,
   original,
   study,
+  askAi,
   textOptions,
   fullScreen,
   tilt,
+  newWindow,
   workspaces,
   markRead,
 }
@@ -1315,6 +1412,7 @@ class ChapterView extends StatefulWidget {
     this.marks = const {},
     this.selected = const {},
     this.focus,
+    this.markFocus = true,
     this.focusRequest = 0,
     this.onClearFocus,
     this.onVerseTap,
@@ -1358,6 +1456,9 @@ class ChapterView extends StatefulWidget {
 
   /// First and last verse to scroll to and mark, or null.
   final (int, int)? focus;
+
+  /// Whether [focus] is marked, not only scrolled to.
+  final bool markFocus;
 
   /// Changes each time the reader is asked to show [focus] again.
   final int focusRequest;
@@ -1412,7 +1513,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     if (widget.startAtEnd) {
       scrollToEndAfterLayout();
     } else {
-      scrollToFocusAfterLayout();
+      scrollToFocusAfterLayout(alignment: widget.markFocus ? 0.1 : 0);
     }
   }
 
@@ -1421,7 +1522,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     super.didUpdateWidget(oldWidget);
     if (widget.focusRequest != oldWidget.focusRequest ||
         widget.focus != oldWidget.focus) {
-      scrollToFocusAfterLayout();
+      scrollToFocusAfterLayout(alignment: widget.markFocus ? 0.1 : 0);
     }
   }
 
@@ -1475,7 +1576,9 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
     TextStyle? textStyle(String? verse) => switch (markOf(verse)?.highlight) {
       _ when isSelected(verse) => selectedStyle,
       final c? => TextStyle(backgroundColor: c.backgroundFor(theme.brightness)),
-      null when inFocus(verse) => TextStyle(backgroundColor: focusColor),
+      null when widget.markFocus && inFocus(verse) => TextStyle(
+        backgroundColor: focusColor,
+      ),
       null => null,
     };
 
@@ -1670,7 +1773,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
               text: '$number ',
               style: isSelected(number)
                   ? numberStyle.merge(selectedStyle)
-                  : inFocus(number)
+                  : widget.markFocus && inFocus(number)
                   ? numberStyle.copyWith(backgroundColor: focusColor)
                   : numberStyle,
               semanticsLabel: 'verse $number ',
@@ -1773,6 +1876,7 @@ class CompareView extends StatefulWidget {
     this.textSize = defaultTextSize,
     this.style = const ReadingStyle(),
     this.focus,
+    this.markFocus = true,
     this.focusRequest = 0,
     this.onClearFocus,
     this.onPrevious,
@@ -1808,6 +1912,9 @@ class CompareView extends StatefulWidget {
   /// First and last verse to scroll to and mark, or null.
   final (int, int)? focus;
 
+  /// Whether [focus] is marked, not only scrolled to.
+  final bool markFocus;
+
   /// Changes each time the reader is asked to show [focus] again.
   final int focusRequest;
 
@@ -1825,7 +1932,7 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
     if (widget.startAtEnd) {
       scrollToEndAfterLayout();
     } else {
-      scrollToFocusAfterLayout();
+      scrollToFocusAfterLayout(alignment: widget.markFocus ? 0.1 : 0);
     }
   }
 
@@ -1834,7 +1941,7 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
     super.didUpdateWidget(oldWidget);
     if (widget.focusRequest != oldWidget.focusRequest ||
         widget.focus != oldWidget.focus) {
-      scrollToFocusAfterLayout();
+      scrollToFocusAfterLayout(alignment: widget.markFocus ? 0.1 : 0);
     }
   }
 
@@ -1909,7 +2016,9 @@ class _CompareViewState extends State<CompareView> with _ScrollToFocus {
       final box = DecoratedBox(
         key: anchor ? focusAnchor : null,
         decoration: BoxDecoration(
-          color: focused ? theme.colorScheme.secondaryContainer : null,
+          color: focused && widget.markFocus
+              ? theme.colorScheme.secondaryContainer
+              : null,
           border: Border(
             top: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
@@ -2045,11 +2154,11 @@ mixin _ScrollToFocus<T extends StatefulWidget> on State<T> {
 
   /// After the next frame is laid out, scrolls to [focusAnchor] if it was
   /// built.
-  void scrollToFocusAfterLayout() {
+  void scrollToFocusAfterLayout({required double alignment}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = focusAnchor.currentContext;
       if (!mounted || target == null || !target.mounted) return;
-      unawaited(Scrollable.ensureVisible(target, alignment: 0.1));
+      unawaited(Scrollable.ensureVisible(target, alignment: alignment));
     });
   }
 }

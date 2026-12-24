@@ -22,6 +22,7 @@ class WorkspaceView {
     required this.bible,
     this.compare,
     this.text = const {},
+    this.windows = const [],
   });
 
   final ChapterPlace place;
@@ -34,6 +35,9 @@ class WorkspaceView {
 
   /// The text settings (`AppSettings.view`).
   final Map<String, Object> text;
+
+  /// The windows (`WindowState.encode`), when there are several.
+  final List<String> windows;
 }
 
 /// A named [WorkspaceView] that can be come back to.
@@ -52,6 +56,7 @@ class Workspace {
     'bible': view.bible,
     'compare': ?view.compare,
     'text': view.text,
+    if (view.windows.isNotEmpty) 'windows': view.windows,
   };
 
   /// Reads [toJson]'s form; null when it is damaged.
@@ -68,6 +73,7 @@ class Workspace {
       if (place == null) return null;
       final compare = json['compare'];
       final text = json['text'];
+      final windows = json['windows'];
       return Workspace(
         id,
         cleanName(name),
@@ -82,6 +88,9 @@ class Workspace {
                     when value is int || value is String)
                   key: value,
           },
+          windows: [
+            if (windows is List<Object?>) ...windows.whereType<String>(),
+          ],
         ),
       );
     }
@@ -305,7 +314,7 @@ class WorkspacesSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text(
-                'Each one keeps its own place, Bibles and text options, such '
+                'Each one keeps its own windows, place, Bibles and text options, such '
                 'as one for class and one for your own reading.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

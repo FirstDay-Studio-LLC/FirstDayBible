@@ -22,6 +22,7 @@ class VerseStudySheet extends StatefulWidget {
     required this.onCompare,
     required this.onCrossReferences,
     required this.onWords,
+    this.onAskAi,
   });
 
   final VerseRef verse;
@@ -34,6 +35,9 @@ class VerseStudySheet extends StatefulWidget {
   final VoidCallback onCrossReferences;
   final VoidCallback onWords;
 
+  /// Asks the reader's own AI; null hides it.
+  final VoidCallback? onAskAi;
+
   /// Opens the sheet. Choosing something closes it first.
   static Future<void> show(
     BuildContext context, {
@@ -44,6 +48,7 @@ class VerseStudySheet extends StatefulWidget {
     required VoidCallback onCompare,
     required VoidCallback onCrossReferences,
     required VoidCallback onWords,
+    VoidCallback? onAskAi,
   }) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -60,6 +65,7 @@ class VerseStudySheet extends StatefulWidget {
       onCompare: onCompare,
       onCrossReferences: onCrossReferences,
       onWords: onWords,
+      onAskAi: onAskAi,
     ),
   );
 
@@ -202,6 +208,13 @@ class _VerseStudySheetState extends State<VerseStudySheet> {
                           title: const Text("Original words (Strong's)"),
                           onTap: () => choose(widget.onWords),
                         ),
+                        if (widget.onAskAi case final ask?)
+                          ListTile(
+                            key: const ValueKey('study-ai'),
+                            leading: const Icon(Icons.auto_awesome),
+                            title: const Text('Ask my AI'),
+                            onTap: () => choose(ask),
+                          ),
                       ],
                     );
                   },

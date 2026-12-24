@@ -116,7 +116,19 @@ class ReadAloud extends ChangeNotifier {
     _reader.addListener(_readerChanged);
   }
 
-  final ReaderController _reader;
+  ReaderController _reader;
+
+  /// The reader whose chapter is read.
+  ReaderController get reader => _reader;
+
+  /// Reads [reader]'s text from now on; stops if it was reading another's.
+  void use(ReaderController reader) {
+    if (reader == _reader) return;
+    stop();
+    _reader.removeListener(_readerChanged);
+    _reader = reader..addListener(_readerChanged);
+  }
+
   final Speaker _speaker;
   final ReadAloudSpeed Function() _speed;
 

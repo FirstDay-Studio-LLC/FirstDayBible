@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/ai_account.dart';
 import 'annotations/annotations.dart';
 import 'annotations/marks_page.dart';
 import 'annotations/study_pads_page.dart';
@@ -39,7 +40,9 @@ import 'reader/history_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
+import 'reader/reader_windows.dart';
 import 'reader/tilt_scroll.dart';
+import 'reader/windows_area.dart';
 import 'reader/workspaces.dart';
 import 'reminder/daily_reminder.dart';
 import 'search/search_page.dart';
@@ -68,6 +71,7 @@ class HomePage extends StatefulWidget {
     required this.memory,
     required this.plans,
     required this.chapters,
+    required this.ai,
     required this.reminder,
     this.deepLinks,
     this.pages,
@@ -100,6 +104,9 @@ class HomePage extends StatefulWidget {
 
   /// The reading plans being followed.
   final PlanProgressStore plans;
+
+  /// The reader's own AI.
+  final AiAccount ai;
 
   /// The chapters marked as read.
   final ChaptersRead chapters;
@@ -159,7 +166,14 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with RouteAware {
-  late final ReaderController _reader = _openReader();
+  late final SharedBibles _bibles = SharedBibles(
+    widget.bibleLoader ?? loadBundledBibleInBackground,
+    widget.swordStore?.loadBible,
+  );
+  late final ReaderWindows _windows = _openWindows();
+
+  /// The active window, which the menus and other pages act on.
+  ReaderController get _reader => _windows.active.controller;
   late final ChurchStore _churchStore = ChurchStore(widget.store);
   late final SermonNotesStore _sermonNotes = SermonNotesStore(widget.store);
 
@@ -227,6 +241,104 @@ class _HomePageState extends State<HomePage> with RouteAware {
     }
   }
 
+  /// Opens the windows that were open when the app was closed.
+  ReaderWindows _openWindows() {
+    final first = _openReader();
+    final windows = ReaderWindows(first);
+    final saved = widget.store.values[SettingKeys.windows];
+    if (saved is String) {
+      final states = WindowState.parseAll(saved.split('\n'));
+      final active = states.indexWhere((s) => s.active);
+      if (states.length > 1 && active >= 0) {
+        windows.reset([
+          for (final (i, s) in states.indexed)
+            (_known(s), i == active ? first : _controllerFor(s)),
+        ], active: active);
+      }
+    }
+    return windows..addListener(_windowsChanged);
+  }
+
+  /// [state] without a commentary that is no longer installed.
+  WindowState _known(WindowState state) =>
+      state.commentary == null ||
+          (widget.swordStore?.isInstalled(state.commentary!) ?? false)
+      ? state
+      : WindowState(
+          place: state.place,
+          bible: state.bible,
+          compare: state.compare,
+          pinned: state.pinned,
+          shown: state.shown,
+          together: state.together,
+          active: state.active,
+        );
+
+  ReaderController _controllerFor(WindowState state) {
+    final bible = _bibleFor(state.bible);
+    final compare = state.compare == null ? null : _bibleFor(state.compare!);
+    return ReaderController(
+      loader: _bibles.bundled,
+      installedLoader: widget.swordStore == null ? null : _bibles.installed,
+      translation: bible?.bundled ?? defaultBible,
+      customTranslation: bible?.sword,
+      book: state.place.book,
+      chapter: state.place.chapter,
+      compareWith: compare?.bundled,
+      customCompareWith: compare?.sword,
+    );
+  }
+
+  WindowState _stateOf(ReaderWindow w) {
+    final c = w.controller;
+    return WindowState(
+      place: ChapterPlace(c.book, c.chapter),
+      bible: _bibleKey(c.translation, c.customTranslation),
+      compare: _compareKey(c),
+      commentary: w.commentary,
+      pinned: w.pinned,
+      shown: w.shown,
+      together: w.together,
+      active: w == _windows.active,
+    );
+  }
+
+  List<String> _windowStates() => _windows.all.length < 2
+      ? const []
+      : [for (final w in _windows.all) _stateOf(w).encode()];
+
+  void _newWindow() {
+    if (_windows.isFull) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('$maxWindows windows is the most there can be.'),
+          ),
+        );
+      return;
+    }
+    final at = _reader.topVerse;
+    _windows.add(_controllerFor(_stateOf(_windows.active))..follow(at));
+  }
+
+  /// Opens a link tapped in [from], in the unpinned window if [from] is
+  /// pinned.
+  void _openLink(ReaderWindow from, Passage passage) {
+    final target = _windows.linkTarget(from);
+    if (target != _windows.active || !_windows.visible.contains(target)) {
+      _windows.show(target);
+    }
+    target.controller.openPassage(passage);
+  }
+
+  void _windowsChanged() {
+    _savePlace();
+    final states = _windowStates().join('\n');
+    if (states == (widget.store.values[SettingKeys.windows] ?? '')) return;
+    unawaited(widget.store.setString(SettingKeys.windows, states));
+  }
+
   /// Opens the reader where it was last left (or at a deep-linked passage),
   /// and saves each new place.
   ReaderController _openReader() {
@@ -244,8 +356,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
         });
       }
       final controller = ReaderController(
-        loader: widget.bibleLoader,
-        installedLoader: widget.swordStore?.loadBible,
+        loader: _bibles.bundled,
+        installedLoader: widget.swordStore == null ? null : _bibles.installed,
         translation: initial.translation ?? place?.translation ?? defaultBible,
         book: initial.passage.book,
         chapter: initial.passage.chapter,
@@ -255,18 +367,18 @@ class _HomePageState extends State<HomePage> with RouteAware {
         controller.openPassage(initial.passage);
       }
       _openInstalledAgain(controller);
-      return controller..addListener(_savePlace);
+      return controller;
     }
     final controller = ReaderController(
-      loader: widget.bibleLoader,
-      installedLoader: widget.swordStore?.loadBible,
+      loader: _bibles.bundled,
+      installedLoader: widget.swordStore == null ? null : _bibles.installed,
       translation: place?.translation ?? defaultBible,
       book: place?.book,
       chapter: place?.chapter ?? 1,
       compareWith: place?.compareWith,
     );
     _openInstalledAgain(controller);
-    return controller..addListener(_savePlace);
+    return controller;
   }
 
   /// Leaves an installed Bible that was just uninstalled: the reader goes
@@ -275,13 +387,24 @@ class _HomePageState extends State<HomePage> with RouteAware {
     final store = widget.swordStore;
     if (store == null) return;
     _openInstalledAgain(_reader);
-    if (_reader.customTranslation case final c? when !store.isInstalled(c.id)) {
-      _reader.setTranslation(_reader.translation);
+    _bibles.forget(store.isInstalled);
+    for (final w in _windows.all) {
+      _dropUninstalled(w, store);
+    }
+  }
+
+  void _dropUninstalled(ReaderWindow window, SwordModuleStore store) {
+    if (window.commentary case final id? when !store.isInstalled(id)) {
+      _windows.setCommentary(window, null);
+    }
+    final reader = window.controller;
+    if (reader.customTranslation case final c? when !store.isInstalled(c.id)) {
+      reader.setTranslation(reader.translation);
     }
     // Checked after the translation: switching it can move the uninstalled
     // Bible into split view.
-    if (_reader.customCompareWith case final c? when !store.isInstalled(c.id)) {
-      _reader.setSwordCompareWith(null);
+    if (reader.customCompareWith case final c? when !store.isInstalled(c.id)) {
+      reader.setSwordCompareWith(null);
     }
   }
 
@@ -331,20 +454,34 @@ class _HomePageState extends State<HomePage> with RouteAware {
     return bible == null ? null : BiblePickerChoice.bundled(bible);
   }
 
+  static String? _compareKey(ReaderController c) =>
+      switch (c.customCompareWith) {
+        final installed? => _bibleKey(c.translation, installed),
+        null => c.compareWith?.abbreviation,
+      };
+
   WorkspaceView _view() {
-    final compare = _reader.compareWith;
-    final installed = _reader.customCompareWith;
     return WorkspaceView(
       place: ChapterPlace(_reader.book, _reader.chapter),
       bible: _bibleKey(_reader.translation, _reader.customTranslation),
-      compare: installed != null
-          ? _bibleKey(_reader.translation, installed)
-          : compare?.abbreviation,
+      compare: _compareKey(_reader),
+      windows: _windowStates(),
       text: widget.settings.view,
     );
   }
 
   void _showView(WorkspaceView view) {
+    final states = WindowState.parseAll(view.windows);
+    final active = states.indexWhere((s) => s.active);
+    final reader = _reader;
+    if (states.length > 1 && active >= 0) {
+      _windows.reset([
+        for (final (i, s) in states.indexed)
+          (_known(s), i == active ? reader : _controllerFor(s)),
+      ], active: active);
+    } else if (_windows.all.length > 1) {
+      _windows.reset([(_stateOf(_windows.active), reader)], active: 0);
+    }
     // Off first: switching to the Bible in split view would swap the two.
     _reader.setCompareWith(null);
     if (_bibleFor(view.bible) case final bible?) _reader.read(bible);
@@ -602,6 +739,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
   @override
   void dispose() {
     widget.pages?.unsubscribe(this);
+    _windows.removeListener(_windowsChanged);
     _fullScreen.dispose();
     _tilt
       ..removeListener(_tiltChanged)
@@ -614,9 +752,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     _studyPane.dispose();
     _churchStore.dispose();
     _sermonNotes.dispose();
-    _reader
-      ..removeListener(_savePlace)
-      ..dispose();
+    _windows.dispose();
     super.dispose();
   }
 
@@ -766,12 +902,13 @@ class _HomePageState extends State<HomePage> with RouteAware {
     );
   }
 
-  Future<void> _openSettings(BuildContext context) => Navigator.of(context)
-      .push(
+  Future<void> _openSettings(BuildContext context) =>
+      Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SettingsPage(
             settings: widget.settings,
             reminder: widget.reminder,
+            ai: widget.ai,
           ),
         ),
       );
@@ -801,7 +938,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
       permanent: permanent,
       onChooseBible: () => go(_chooseBible),
       onFind: () => go(_openSearch),
-      onReadAloud: () => now(_readAloud.start),
+      onReadAloud: () => now(
+        () => _readAloud
+          ..use(_reader)
+          ..start(),
+      ),
       onBookmarks: () => go(_openMarks),
       onStudyPads: () => go(_openPads),
       onMemoryVerses: () => go(_openMemoryVerses),
@@ -831,15 +972,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
   Widget build(BuildContext context) {
     // Tablets keep the side menu open beside the reader.
     final wide = showsMenuPanel(context);
-    final reader = ReaderPage(
-      key: _readerKey,
-      controller: _reader,
+
+    /// The reader with its bars around [body], or with [window] just the
+    /// text of that window.
+    ReaderPage page({ReaderWindow? window, Widget? body}) => ReaderPage(
+      key: window == null ? _readerKey : null,
+      controller: window?.controller ?? _reader,
+      body: body,
+      tilt: window == null || window == _windows.active ? _tilt : null,
+      onLink: (passage) => _openLink(window ?? _windows.active, passage),
+      onNewWindow: _newWindow,
+      ai: widget.ai,
       settings: widget.settings,
       annotations: widget.annotations,
       readAloud: _readAloud,
       studyPane: _studyPane,
       fullScreen: _fullScreen,
-      tilt: _tilt,
       onWorkspaces: () => unawaited(_openWorkspaces()),
       chapters: widget.chapters,
       onMemorize: (ref) {
@@ -863,6 +1011,21 @@ class _HomePageState extends State<HomePage> with RouteAware {
       drawer: wide
           ? null
           : Builder(builder: (context) => _menu(context, permanent: false)),
+    );
+    final reader = ListenableBuilder(
+      listenable: _windows,
+      builder: (context, _) => page(
+        body: ListenableBuilder(
+          listenable: Listenable.merge([_fullScreen, widget.settings]),
+          builder: (context, _) => WindowsArea(
+            windows: _windows,
+            store: widget.swordStore,
+            textSize: widget.settings.textSize,
+            showBars: !_fullScreen.isOn,
+            buildText: (window) => ReaderText(page(window: window)),
+          ),
+        ),
+      ),
     );
     return ListenableBuilder(
       listenable: _fullScreen,
