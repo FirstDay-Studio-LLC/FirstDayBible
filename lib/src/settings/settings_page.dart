@@ -2,6 +2,8 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ai_account.dart';
+import '../ai/ai_settings_page.dart';
 import '../reminder/daily_reminder.dart';
 import '../study/lexicon_format.dart' show StrongsDictionary;
 import '../study/strongs_inline.dart' show StrongsDisplay;
@@ -15,10 +17,14 @@ class SettingsPage extends StatelessWidget {
     super.key,
     required this.settings,
     required this.reminder,
+    this.ai,
   });
 
   final AppSettings settings;
   final DailyReminder reminder;
+
+  /// The reader's own AI; null leaves it out.
+  final AiAccount? ai;
 
   @override
   Widget build(BuildContext context) {
@@ -196,6 +202,16 @@ class SettingsPage extends StatelessWidget {
                   selected: settings.strongsDictionary == d,
                   onTap: () => settings.strongsDictionary = d,
                 ),
+              if (ai case final ai?) ...[
+                const _Header('AI'),
+                ListTile(
+                  key: const ValueKey('ai-tile'),
+                  leading: const Icon(Icons.auto_awesome),
+                  title: const Text('Your own AI'),
+                  subtitle: const Text('Bring Claude, Gemini or ChatGPT'),
+                  onTap: () => AiSettingsPage.open(context, ai),
+                ),
+              ],
               const _Header('Daily reminder'),
               ReminderSettings(reminder: reminder),
             ],

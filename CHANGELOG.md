@@ -5,6 +5,15 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.17] - 2026-12-24
+
+### Added
+- **Several windows**: choose New window in the reader's menu to read up to four places or Bibles at once, one below the other or side by side. Drag the bar between two windows to give one more room. Windows move to the same verse together unless you turn that off for one.
+- **Pinned windows** stay on screen. Of the windows you unpin, one shows at a time, and links tapped in a pinned window open there. Put a window away and bring it back from the bar at the bottom.
+- A window can show one of your commentaries, following the verse you are reading.
+- Workspaces remember their windows.
+- **Ask your own AI** about a verse. FirstDay Bible has no AI of its own: you bring your Claude, Gemini or ChatGPT account by pasting a key from that company, which may charge you for what you use. Nothing is sent until you connect one and ask. No key? Send the verse and a question to the AI app you already have. AI can be left out of the menus in Settings.
+
 ## [1.1.16] - 2026-12-24
 
 ### Added

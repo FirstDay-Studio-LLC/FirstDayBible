@@ -24,11 +24,23 @@ class PrivacyPage extends StatelessWidget {
     ),
     (
       'When the app goes online',
-      'Only when you browse or download Bibles and study books. The lists '
+      'When you browse or download Bibles and study books, or ask your own '
+          'AI. The lists '
           'come from firstdaystudio.app, crosswire.org and ebible.org, and '
           'the downloads from crosswire.org, ebible.org and github.com. Like '
           'any web request, these show your internet address to that '
           'website, but carry no notes or other information about you.',
+    ),
+    (
+      'Your own AI',
+      'FirstDay Bible has no AI of its own, and sends nothing to one unless '
+          'you connect your own Claude, Gemini or ChatGPT and ask it '
+          'something. Then your question, the verse, the verses around it and '
+          'the earlier questions and answers on that page go straight from '
+          'this device to Anthropic, Google or OpenAI, under your account '
+          'with them and their privacy policy. FirstDay Studio never sees '
+          'them. Your key is kept in the secure storage of this device and '
+          'left out of backups.',
     ),
     (
       'Backups and sharing',

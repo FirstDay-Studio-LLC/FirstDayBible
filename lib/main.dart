@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'src/ai/ai_account.dart';
 import 'src/annotations/annotations.dart';
 import 'src/app.dart';
 import 'src/reminder/device_reminder_scheduler.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
       store: store,
       annotationStore: await _annotationStore(),
       reminderScheduler: DeviceReminderScheduler(),
+      aiKeys: const DeviceAiKeyStore(),
       swordStore: await DeviceSwordModuleStore.openDefault(),
       swordRepository: SwordRepositoryClient.standard(),
     ),

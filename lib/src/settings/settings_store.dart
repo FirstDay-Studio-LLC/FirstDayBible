@@ -100,6 +100,10 @@ class DeviceSettingsStore implements SettingsStore {
 
 /// Keys of every saved value. Only these are read back.
 const Set<String> settingKeys = {
+  SettingKeys.windows,
+  SettingKeys.aiProvider,
+  SettingKeys.aiModels,
+  SettingKeys.aiHidden,
   SettingKeys.themeMode,
   SettingKeys.blackBackground,
   SettingKeys.accent,
@@ -132,6 +136,14 @@ const Set<String> settingKeys = {
 
 /// Names of the saved values.
 abstract final class SettingKeys {
+  /// The windows open in the reader, when there are several.
+  static const String windows = 'reader_windows';
+
+  /// The AI company chosen, the model chosen for each, and whether AI is
+  /// left out of the menus. The keys to them are never kept here.
+  static const String aiProvider = 'ai_provider';
+  static const String aiModels = 'ai_models';
+  static const String aiHidden = 'ai_hidden';
   static const String themeMode = 'theme_mode';
   static const String blackBackground = 'black_background';
   static const String accent = 'accent';

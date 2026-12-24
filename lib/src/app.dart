@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/ai_account.dart';
+import 'ai/ai_client.dart';
 import 'annotations/annotations.dart';
 import 'backup/backup_files.dart';
 import 'church/church_client.dart';
@@ -46,6 +48,8 @@ class FirstDayBibleApp extends StatefulWidget {
     this.speaker,
     this.reminderScheduler,
     this.initialLink,
+    this.aiKeys,
+    this.aiClient = const AiClient(),
     this.backupFileIO,
     this.swordStore,
     this.swordRepository,
@@ -60,6 +64,12 @@ class FirstDayBibleApp extends StatefulWidget {
 
   /// FirstDay Sites church client for sermons and reading plans.
   final ChurchClient? churchClient;
+
+  /// Keeps the keys to the reader's own AI; null keeps them in memory only.
+  final AiKeyStore? aiKeys;
+
+  /// Talks to the reader's own AI.
+  final AiClient aiClient;
 
   /// Deep link opened when the app starts; null checks the platform's initial
   /// route. Tests pass a link string directly.
@@ -117,6 +127,11 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     onRead: _chapters.addPassages,
   );
   late final ChaptersRead _chapters = ChaptersRead(_store);
+  late final AiAccount _ai = AiAccount(
+    _store,
+    widget.aiKeys ?? MemoryAiKeyStore(),
+    client: widget.aiClient,
+  );
   late final DailyReminder _reminder = DailyReminder(
     _store,
     widget.reminderScheduler ?? MemoryReminderScheduler(),
@@ -184,6 +199,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     _memory.dispose();
     _plans.dispose();
     _chapters.dispose();
+    _ai.dispose();
     _reminder.dispose();
     super.dispose();
   }
@@ -195,6 +211,7 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     memory: _memory,
     plans: _plans,
     chapters: _chapters,
+    ai: _ai,
     reminder: _reminder,
     deepLinks: _deepLinks,
     pages: _pages,

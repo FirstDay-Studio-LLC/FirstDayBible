@@ -26,6 +26,7 @@ class VerseActionsSheet extends StatelessWidget {
     this.onCrossReferences,
     this.onCommentaries,
     this.onCompare,
+    this.onAskAi,
     this.onWords,
     this.word,
     this.onWord,
@@ -61,6 +62,9 @@ class VerseActionsSheet extends StatelessWidget {
   /// Opens the verse in every translation; hidden when null.
   final VoidCallback? onCompare;
 
+  /// Asks the reader's own AI about the verse; hidden when null.
+  final VoidCallback? onAskAi;
+
   /// Opens the verse's words with their Strong's numbers; hidden when null.
   final VoidCallback? onWords;
 
@@ -93,6 +97,7 @@ class VerseActionsSheet extends StatelessWidget {
     VoidCallback? onCrossReferences,
     VoidCallback? onCommentaries,
     VoidCallback? onCompare,
+    VoidCallback? onAskAi,
     VoidCallback? onWords,
     String? word,
     VoidCallback? onWord,
@@ -114,6 +119,7 @@ class VerseActionsSheet extends StatelessWidget {
       onCrossReferences: onCrossReferences,
       onCommentaries: onCommentaries,
       onCompare: onCompare,
+      onAskAi: onAskAi,
       onWords: onWords,
       word: word,
       onWord: onWord,
@@ -263,6 +269,7 @@ class VerseActionsSheet extends StatelessWidget {
                 if (onCrossReferences != null ||
                     onCommentaries != null ||
                     onCompare != null ||
+                    onAskAi != null ||
                     onWords != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
@@ -306,6 +313,16 @@ class VerseActionsSheet extends StatelessWidget {
                     onTap: () {
                       Navigator.of(context).pop();
                       words();
+                    },
+                  ),
+                if (onAskAi case final ask?)
+                  ListTile(
+                    key: const ValueKey('verse-ai'),
+                    leading: const Icon(Icons.auto_awesome),
+                    title: const Text('Ask my AI'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      ask();
                     },
                   ),
                 if (onReadAloud != null ||
@@ -498,6 +515,7 @@ void showVerseActions(
   VoidCallback? onCrossReferences,
   VoidCallback? onCommentaries,
   VoidCallback? onCompare,
+  VoidCallback? onAskAi,
   VoidCallback? onWords,
   String? word,
   VoidCallback? onWord,
@@ -517,6 +535,7 @@ void showVerseActions(
     onCrossReferences: onCrossReferences,
     onCommentaries: onCommentaries,
     onCompare: onCompare,
+    onAskAi: onAskAi,
     onWords: onWords,
     word: word,
     onWord: onWord,
