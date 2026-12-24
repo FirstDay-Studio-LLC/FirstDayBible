@@ -32,6 +32,7 @@ import 'plans/plan_progress.dart';
 import 'plans/plans_page.dart';
 import 'plans/reading_plan.dart';
 import 'reader/bible_picker.dart';
+import 'reader/full_screen.dart';
 import 'reader/history_page.dart';
 import 'reader/read_aloud.dart';
 import 'reader/reader_controller.dart';
@@ -64,6 +65,7 @@ class HomePage extends StatefulWidget {
     required this.plans,
     required this.reminder,
     this.deepLinks,
+    this.pages,
     this.backupFileIO,
     this.swordStore,
     this.swordRepository,
@@ -95,6 +97,9 @@ class HomePage extends StatefulWidget {
 
   /// Delivers incoming deep links.
   final DeepLinkController? deepLinks;
+
+  /// Reports when another page covers the reader or it comes back.
+  final RouteObserver<PageRoute<void>>? pages;
 
   /// Saves, shares and reads backup files; null uses the device's file picker.
   final BackupFileIO? backupFileIO;
@@ -141,7 +146,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with RouteAware {
   late final ReaderController _reader = _openReader();
   late final ChurchStore _churchStore = ChurchStore(widget.store);
   late final SermonNotesStore _sermonNotes = SermonNotesStore(widget.store);
@@ -150,6 +155,7 @@ class _HomePageState extends State<HomePage> {
   /// client is given (tests).
   bool get _sitesShown => kSitesEnabled || widget.churchClient != null;
   final StudyPane _studyPane = StudyPane();
+  final FullScreen _fullScreen = FullScreen();
 
   /// Keeps the reader (and where it is scrolled to) when a tablet turns and
   /// the side menu panel comes or goes.
@@ -172,6 +178,20 @@ class _HomePageState extends State<HomePage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingLink());
     }
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.of(context) case final PageRoute<void> route) {
+      widget.pages?.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() => _fullScreen.covered = true;
+
+  @override
+  void didPopNext() => _fullScreen.covered = false;
 
   @override
   void didUpdateWidget(HomePage oldWidget) {
@@ -453,6 +473,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    widget.pages?.unsubscribe(this);
+    _fullScreen.dispose();
     widget.deepLinks?.removeListener(_handlePendingLink);
     widget.annotations.removeListener(_handleWaitingAnnotationLink);
     widget.swordStore?.removeListener(_dropUninstalledBibles);
@@ -674,7 +696,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     // Tablets keep the side menu open beside the reader.
-    final panel = showsMenuPanel(context);
+    final wide = showsMenuPanel(context);
     final reader = ReaderPage(
       key: _readerKey,
       controller: _reader,
@@ -682,6 +704,7 @@ class _HomePageState extends State<HomePage> {
       annotations: widget.annotations,
       readAloud: _readAloud,
       studyPane: _studyPane,
+      fullScreen: _fullScreen,
       onMemorize: (ref) {
         widget.memory.add(ref);
         unawaited(_openMemorize(context, ref));
@@ -699,19 +722,22 @@ class _HomePageState extends State<HomePage> {
       strongsLoader: widget.strongsLoader,
       lexiconLoader: widget.lexiconLoader,
       onFindVerses: _findVerses,
-      drawer: panel
+      drawer: wide
           ? null
           : Builder(builder: (context) => _menu(context, permanent: false)),
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (panel) ...[
-          Builder(builder: (context) => _menu(context, permanent: true)),
-          const VerticalDivider(width: 1),
+    return ListenableBuilder(
+      listenable: _fullScreen,
+      builder: (context, _) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide && !_fullScreen.isOn) ...[
+            Builder(builder: (context) => _menu(context, permanent: true)),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(child: reader),
         ],
-        Expanded(child: reader),
-      ],
+      ),
     );
   }
 }

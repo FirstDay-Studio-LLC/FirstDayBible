@@ -23,7 +23,88 @@ const _german = SwordConf(
   },
 );
 
+SwordConf _module(String id, String driver) => SwordConf(
+  id: id,
+  sourceRepo: 'Test',
+  fields: {
+    'moddrv': driver,
+    'datapath': './modules/$id/',
+    'description': '$id module',
+    'lang': 'en',
+    'distributionlicense': 'Public Domain',
+  },
+);
+
 void main() {
+  Future<void> pick(WidgetTester tester, String chip) async {
+    final finder = find.byKey(ValueKey('type-$chip'));
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('chips filter Manage Modules by type', (tester) async {
+    final store = MemorySwordModuleStore();
+    await store.load();
+    await tester.pumpWidget(
+      MaterialApp(home: DownloadDocumentsPage(swordStore: store)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bibles (3)'), findsOneWidget);
+    expect(find.text('Commentaries (0)'), findsOneWidget);
+    expect(find.text('Study (1)'), findsOneWidget);
+
+    await pick(tester, 'study');
+    expect(find.text('1 document'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('document-openbible-xrefs')),
+      findsOneWidget,
+    );
+
+    // No commentary comes with the app: say where to get one.
+    await pick(tester, 'commentary');
+    expect(find.textContaining('Browse online modules" below'), findsOneWidget);
+    await store.installFromFiles(_module('MHC', 'zCom'), {'ot': Uint8List(4)});
+    await tester.pumpAndSettle();
+    expect(find.text('Commentaries (1)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('document-MHC')), findsOneWidget);
+    expect(find.byKey(const ValueKey('document-KJV')), findsNothing);
+
+    // Tapping the chosen type again shows everything.
+    await pick(tester, 'commentary');
+    expect(find.byKey(const ValueKey('document-KJV')), findsOneWidget);
+  });
+
+  testWidgets('chips filter Installed modules by type', (tester) async {
+    final store = MemorySwordModuleStore();
+    await store.load();
+    await store.installFromFiles(_german, {'ot': Uint8List(4)});
+    await tester.pumpWidget(
+      MaterialApp(home: InstalledModulesPage(swordStore: store)),
+    );
+    await tester.pumpAndSettle();
+    // One type only: nothing to filter.
+    expect(find.byKey(const ValueKey('type-filter')), findsNothing);
+
+    await store.installFromFiles(_module('MHC', 'zCom'), {'ot': Uint8List(4)});
+    await tester.pumpAndSettle();
+    await pick(tester, 'commentary');
+    expect(find.byKey(const ValueKey('installed-module-MHC')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('installed-module-GerImport')),
+      findsNothing,
+    );
+
+    // Uninstalling the last commentary goes back to all of them.
+    await store.remove('MHC');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('installed-module-GerImport')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Manage Modules lists an imported module in any language and '
       'uninstalls it from its row', (tester) async {
     final store = MemorySwordModuleStore();

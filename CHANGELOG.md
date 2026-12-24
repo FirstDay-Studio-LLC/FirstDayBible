@@ -5,6 +5,16 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.14] - 2026-12-23
+
+### Added
+- **Filter modules by type**: Manage Modules has a row of buttons for Bibles, Commentaries, Dictionaries, Study and Add-ons, each with how many there are. Installed modules has them too when you have more than one type. Cross references and the word-by-word Greek and Hebrew texts are now listed under Study.
+- **Absolute black background**: a switch in Settings, under Theme, makes the background pure black whenever the app is dark.
+- **Full screen**: double-tap the Bible text to hide the bars and see only the text; double-tap again to bring them back.
+
+### Changed
+- Tapping a verse opens its menu about a third of a second later, because the app first waits to see whether it is a double tap.
+
 ## [1.1.13] - 2026-12-23
 
 ### Added

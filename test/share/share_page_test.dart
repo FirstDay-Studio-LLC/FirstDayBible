@@ -11,6 +11,7 @@ import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:firstday_bible/src/share/share_card.dart';
 import 'package:firstday_bible/src/share/share_content.dart';
 import 'package:firstday_bible/src/share/share_page.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,6 +126,8 @@ void main() {
     await tester.tapAt(
       paragraph.localToGlobal(Offset.zero) + boxes.first.toRect().center,
     );
+    // A second tap could still come, so a single tap waits for it.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('share-verse')));
     await tester.pumpAndSettle();

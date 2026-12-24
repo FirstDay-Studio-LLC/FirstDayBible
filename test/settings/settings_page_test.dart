@@ -34,6 +34,11 @@ void main() {
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(store.values[SettingKeys.themeMode], 'dark');
 
+    await tester.tap(find.byKey(const ValueKey('black-background')));
+    await tester.pumpAndSettle();
+    expect(Theme.of(context).scaffoldBackgroundColor, Colors.black);
+    expect(store.values[SettingKeys.blackBackground], 1);
+
     await tester.tap(find.byKey(const ValueKey('accent-red')));
     await tester.pumpAndSettle();
     expect(store.values[SettingKeys.accent], 'red');

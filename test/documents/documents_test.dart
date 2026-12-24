@@ -48,9 +48,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const ValueKey('type-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dictionary'));
+    await tester.ensureVisible(find.byKey(const ValueKey('type-dictionary')));
+    await tester.tap(find.byKey(const ValueKey('type-dictionary')));
     await tester.pumpAndSettle();
     expect(find.text('6 documents'), findsOneWidget);
 

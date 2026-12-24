@@ -101,6 +101,7 @@ class DeviceSettingsStore implements SettingsStore {
 /// Keys of every saved value. Only these are read back.
 const Set<String> settingKeys = {
   SettingKeys.themeMode,
+  SettingKeys.blackBackground,
   SettingKeys.accent,
   SettingKeys.textSize,
   SettingKeys.translation,
@@ -127,6 +128,7 @@ const Set<String> settingKeys = {
 /// Names of the saved values.
 abstract final class SettingKeys {
   static const String themeMode = 'theme_mode';
+  static const String blackBackground = 'black_background';
   static const String accent = 'accent';
   static const String textSize = 'text_size';
   static const String translation = 'last_translation';

@@ -293,24 +293,26 @@ class SwordConf {
     return parts.isEmpty ? title : parts.join('\n\n');
   }
 
+  /// The library type this module is listed and filtered under.
+  DocumentType get documentType => switch (type) {
+    SwordModuleType.bible => DocumentType.bible,
+    SwordModuleType.commentary => DocumentType.commentary,
+    SwordModuleType.dictionary => DocumentType.dictionary,
+    SwordModuleType.unsupported => DocumentType.addOn,
+  };
+
   /// Converts this descriptor into a [LibraryDocument] entry for UI lists.
   LibraryDocument toLibraryDocument({
     required bool installed,
     bool recommended = false,
   }) {
-    final docType = switch (type) {
-      SwordModuleType.bible => DocumentType.bible,
-      SwordModuleType.commentary => DocumentType.commentary,
-      SwordModuleType.dictionary => DocumentType.dictionary,
-      SwordModuleType.unsupported => DocumentType.addOn,
-    };
     final lang = DocumentLanguage.fromCode(languageCode);
     final decision = useDecision;
     return LibraryDocument(
       id: id,
       abbreviation: id,
       title: title,
-      type: docType,
+      type: documentType,
       language: lang,
       publisher: sourceRepo.isEmpty ? 'SWORD module' : sourceRepo,
       licence: decision.shortLabel,

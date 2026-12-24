@@ -27,6 +27,7 @@ const int maxBackupSettingLength = 8 * 1024;
 /// in their own sections, and nothing else is ever restored.
 const Set<String> backupSettingKeys = {
   SettingKeys.themeMode,
+  SettingKeys.blackBackground,
   SettingKeys.accent,
   SettingKeys.textSize,
   SettingKeys.translation,
