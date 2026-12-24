@@ -50,17 +50,18 @@ class FullScreen extends ChangeNotifier {
   }
 }
 
-/// Calls [onDoubleTap] when the Bible text under it is tapped twice. Single
-/// taps still reach the verse, word or button they were made on; buttons in
-/// a [NoDoubleTap] ignore double taps, so they can be tapped quickly.
-class DoubleTapText extends StatelessWidget {
-  const DoubleTapText({
+/// Calls [onDoubleTap] when empty space in the Bible page under it is tapped
+/// twice: the margins, the gaps between paragraphs or the space after the
+/// last word of a line. Taps on text or on buttons in a [NoDoubleTap] are left
+/// alone, so they act at once instead of waiting for a second tap.
+class DoubleTapEmptySpace extends StatelessWidget {
+  const DoubleTapEmptySpace({
     super.key,
     required this.onDoubleTap,
     required this.child,
   });
 
-  /// Null turns double taps off, so single taps act without a wait.
+  /// Null turns double taps off.
   final VoidCallback? onDoubleTap;
   final Widget child;
 
@@ -70,16 +71,17 @@ class DoubleTapText extends StatelessWidget {
     excludeFromSemantics: true,
     gestures: {
       if (onDoubleTap != null)
-        _TextDoubleTap: GestureRecognizerFactoryWithHandlers<_TextDoubleTap>(
-          _TextDoubleTap.new,
-          (recognizer) => recognizer.onDoubleTap = onDoubleTap,
-        ),
+        _EmptySpaceDoubleTap:
+            GestureRecognizerFactoryWithHandlers<_EmptySpaceDoubleTap>(
+              _EmptySpaceDoubleTap.new,
+              (recognizer) => recognizer.onDoubleTap = onDoubleTap,
+            ),
     },
     child: child,
   );
 }
 
-/// Leaves taps on [child] out of the [DoubleTapText] around it.
+/// Leaves taps on [child] out of the [DoubleTapEmptySpace] around it.
 class NoDoubleTap extends StatelessWidget {
   const NoDoubleTap({super.key, required this.child});
 
@@ -92,7 +94,7 @@ class NoDoubleTap extends StatelessWidget {
 
 const Object _noDoubleTap = 'no double tap';
 
-class _TextDoubleTap extends DoubleTapGestureRecognizer {
+class _EmptySpaceDoubleTap extends DoubleTapGestureRecognizer {
   @override
   bool isPointerAllowed(PointerDownEvent event) {
     if (!super.isPointerAllowed(event)) return false;
@@ -100,6 +102,8 @@ class _TextDoubleTap extends DoubleTapGestureRecognizer {
     GestureBinding.instance.hitTestInView(hits, event.position, event.viewId);
     return !hits.path.any(
       (hit) => switch (hit.target) {
+        // The words under the finger.
+        InlineSpan() => true,
         RenderMetaData(:final metaData) => metaData == _noDoubleTap,
         _ => false,
       },

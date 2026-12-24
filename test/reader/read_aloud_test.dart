@@ -10,7 +10,6 @@ import 'package:firstday_bible/src/reader/read_aloud.dart';
 import 'package:firstday_bible/src/reader/reader_controller.dart';
 import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,8 +316,6 @@ void main() {
       );
       final origin = paragraph.localToGlobal(Offset.zero);
       await tester.tapAt(origin + boxes.first.toRect().center);
-      // A second tap could still come, so a single tap waits for it.
-      await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('read-aloud-from-here')),

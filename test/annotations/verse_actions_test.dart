@@ -6,7 +6,6 @@ import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,8 +40,6 @@ void main() {
     );
     final origin = paragraph.localToGlobal(Offset.zero);
     await tester.tapAt(origin + boxes.first.toRect().center);
-    // A second tap could still come, so a single tap waits for it.
-    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
   }
 

@@ -77,7 +77,7 @@ class ReaderPage extends StatelessWidget {
     this.fullScreen,
   });
 
-  /// Double-tapping the text turns this on and off; null leaves double taps
+  /// Double-tapping empty space turns this on and off; null leaves double taps
   /// alone.
   final FullScreen? fullScreen;
 
@@ -998,7 +998,7 @@ class ReaderPage extends StatelessWidget {
         : null,
     onSwipePrevious: controller.hasPrevious ? controller.previous : null,
     onNext: controller.hasNext ? controller.next : null,
-    child: DoubleTapText(
+    child: DoubleTapEmptySpace(
       // While verses are being picked, each tap picks or drops one.
       onDoubleTap: controller.selection == null ? fullScreen?.toggle : null,
       child: view,
