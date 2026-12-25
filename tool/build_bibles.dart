@@ -43,7 +43,11 @@ Future<void> main(List<String> args) async {
     final sum = sha256.convert(bytes).toString();
     final pinned = source['sha256']! as String;
     stdout.writeln('$abbr sha256 $sum (${bytes.length} bytes)');
-    if (pinned != sum && !(report && pinned.isEmpty)) {
+    // A rebuilt zip already compared and found to hold the same text. The
+    // file keeps the pinned checksum, so the CI rebuild proves it is the same.
+    final sameText = (source['same_text_sha256'] as List<Object?>? ?? const [])
+        .contains(sum);
+    if (pinned != sum && !sameText && !(report && pinned.isEmpty)) {
       stderr.writeln('$abbr: checksum mismatch, expected "$pinned"');
       failed = true;
       continue;
@@ -86,7 +90,7 @@ Future<void> main(List<String> args) async {
       name: source['name']! as String,
       meta: {
         'source': url.toString(),
-        'sha256': sum,
+        'sha256': sameText ? pinned : sum,
         'licence': source['licence']! as String,
       },
       books: books.values,

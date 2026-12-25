@@ -47,3 +47,9 @@ jobs:
         run: dart run tool/build_tagged_text.dart
       - name: Test with the real data
         run: flutter test test/study/tagged_text_data_test.dart
+      - name: Upload the built files, to compare them with an earlier build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tagged-text
+          path: assets/tagged/*.gz
+          retention-days: 7
