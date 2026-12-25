@@ -148,6 +148,9 @@ if [ "${UPLOAD:-0}" = 1 ]; then
   pv() { local type=$1 size=$2; [ -s "$OUT/preview-$size.mov" ] && node tool/ios/asc.mjs previews "$BUNDLE" "$type" "$OUT/preview-$size.mov" ||
     { echo "::error::upload of the $size App Preview ($type) failed (see above)"; failed="$failed preview-$size"; }; }
   pv IPHONE_67 iphone69
+  # The store shows the 6.3" pictures on its web page and on phones of that size, and a video only when that size has
+  # its own: the same recording fits both.
+  pv IPHONE_61 iphone69
   pv IPAD_PRO_3GEN_129 ipad13
   [ -z "$failed" ] || { echo "::error::not uploaded:$failed"; exit 1; }
 fi
