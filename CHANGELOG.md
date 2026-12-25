@@ -5,6 +5,12 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The reader's menu says what each choice does: Compare two Bibles (was Split view), Open another window, and Workspaces are explained as saved screen setups.
+- A window's menu uses plain words: Move up or Move left by how the windows are lined up, Show only this one, Hide for now, Show a commentary or Bible.
+
 ## [1.1.17] - 2026-12-24
 
 ### Added

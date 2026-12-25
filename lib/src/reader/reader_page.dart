@@ -225,7 +225,7 @@ class ReaderPage extends StatelessWidget {
       context: context,
       builder: (context) => SimpleDialog(
         key: const ValueKey('compare-dialog'),
-        title: const Text('Split view'),
+        title: const Text('Compare two Bibles'),
         children: [
           _compareOption(
             context,
@@ -550,7 +550,7 @@ class ReaderPage extends StatelessWidget {
                                   ? Icons.vertical_split_outlined
                                   : Icons.vertical_split,
                             ),
-                            title: const Text('Split view'),
+                            title: const Text('Compare two Bibles'),
                           ),
                         ),
                         if (phone && onOriginal != null)
@@ -621,7 +621,7 @@ class ReaderPage extends StatelessWidget {
                             value: _ReaderAction.newWindow,
                             child: ListTile(
                               leading: Icon(Icons.add_to_photos_outlined),
-                              title: Text('New window'),
+                              title: Text('Open another window'),
                             ),
                           ),
                         if (onWorkspaces != null)
@@ -631,6 +631,7 @@ class ReaderPage extends StatelessWidget {
                             child: ListTile(
                               leading: Icon(Icons.dashboard_outlined),
                               title: Text('Workspaces'),
+                              subtitle: Text('Saved screen setups'),
                             ),
                           ),
                         if (chapters case final chapters?)

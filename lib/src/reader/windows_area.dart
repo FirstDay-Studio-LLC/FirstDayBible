@@ -62,7 +62,7 @@ class WindowsArea extends StatelessWidget {
                     Expanded(
                       key: ValueKey('window-${w.id}'),
                       flex: (w.size * 1000).round(),
-                      child: _window(w, several: several),
+                      child: _window(w, several: several, axis: axis),
                     ),
                   ],
                 ],
@@ -75,41 +75,42 @@ class WindowsArea extends StatelessWidget {
     ),
   );
 
-  Widget _window(ReaderWindow w, {required bool several}) => Listener(
-    onPointerDown: (_) => windows.activate(w),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (several && showBars)
-          _WindowBar(windows: windows, window: w, store: store),
-        Expanded(
-          key: const ValueKey('window-text'),
-          child: ClipRect(
-            child: NotificationListener<ScrollEndNotification>(
-              onNotification: (n) {
-                if (n.metrics.axis == Axis.vertical &&
-                    w == windows.active &&
-                    w.commentary == null) {
-                  windows.align();
-                }
-                return false;
-              },
-              child: switch (w.commentary) {
-                final id? when store != null => CommentaryView(
-                  key: ValueKey('commentary-window-$id'),
-                  controller: w.controller,
-                  store: store!,
-                  id: id,
-                  textSize: textSize,
+  Widget _window(ReaderWindow w, {required bool several, required Axis axis}) =>
+      Listener(
+        onPointerDown: (_) => windows.activate(w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (several && showBars)
+              _WindowBar(windows: windows, window: w, store: store, axis: axis),
+            Expanded(
+              key: const ValueKey('window-text'),
+              child: ClipRect(
+                child: NotificationListener<ScrollEndNotification>(
+                  onNotification: (n) {
+                    if (n.metrics.axis == Axis.vertical &&
+                        w == windows.active &&
+                        w.commentary == null) {
+                      windows.align();
+                    }
+                    return false;
+                  },
+                  child: switch (w.commentary) {
+                    final id? when store != null => CommentaryView(
+                      key: ValueKey('commentary-window-$id'),
+                      controller: w.controller,
+                      store: store!,
+                      id: id,
+                      textSize: textSize,
+                    ),
+                    _ => buildText(w),
+                  },
                 ),
-                _ => buildText(w),
-              },
+              ),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 }
 
 /// What a window shows, such as `KJV · John 3`.
@@ -124,11 +125,15 @@ class _WindowBar extends StatelessWidget {
     required this.windows,
     required this.window,
     required this.store,
+    required this.axis,
   });
 
   final ReaderWindows windows;
   final ReaderWindow window;
   final SwordModuleStore? store;
+
+  /// Which way the windows are lined up.
+  final Axis axis;
 
   Future<void> _chooseCommentary(BuildContext context) async {
     final all = store?.installedCommentaries ?? const <SwordConf>[];
@@ -173,6 +178,7 @@ class _WindowBar extends StatelessWidget {
       final seen = windows.visible;
       final at = seen.indexOf(w);
       final alone = windows.alone == w;
+      final down = axis == Axis.vertical;
       return Material(
         color: active ? colors.secondaryContainer : colors.surfaceContainer,
         child: SizedBox(
@@ -199,7 +205,7 @@ class _WindowBar extends StatelessWidget {
               IconButton(
                 key: ValueKey('window-pin-${w.id}'),
                 iconSize: 18,
-                tooltip: w.pinned ? 'Unpin window' : 'Pin window',
+                tooltip: w.pinned ? 'Unpin window' : 'Keep on screen',
                 icon: Icon(w.pinned ? Icons.push_pin : Icons.push_pin_outlined),
                 onPressed: () => windows.setPinned(w, pinned: !w.pinned),
               ),
@@ -213,42 +219,44 @@ class _WindowBar extends StatelessWidget {
                     key: const ValueKey('window-pinned'),
                     checked: w.pinned,
                     value: () => windows.setPinned(w, pinned: !w.pinned),
-                    child: const Text('Pinned: stays on screen'),
+                    child: const Text('Keep on screen (pinned)'),
                   ),
                   CheckedPopupMenuItem(
                     key: const ValueKey('window-together'),
                     checked: w.together,
                     value: () => windows.setTogether(w, together: !w.together),
-                    child: const Text('Moves with the others'),
+                    child: const Text('Follow the other windows'),
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     key: const ValueKey('window-content'),
                     value: () => _chooseCommentary(context),
-                    child: const Text('Bible or commentary'),
+                    child: const Text('Show a commentary or Bible'),
                   ),
                   PopupMenuItem(
                     key: const ValueKey('window-fill'),
                     value: () => windows.fill(alone ? null : w),
-                    child: Text(alone ? 'Show the others' : 'Make it bigger'),
+                    child: Text(
+                      alone ? 'Show all windows' : 'Show only this one',
+                    ),
                   ),
                   if (at > 0)
                     PopupMenuItem(
                       key: const ValueKey('window-move-back'),
                       value: () => windows.move(w, -1),
-                      child: const Text('Move before'),
+                      child: Text(down ? 'Move up' : 'Move left'),
                     ),
                   if (at < seen.length - 1)
                     PopupMenuItem(
                       key: const ValueKey('window-move-on'),
                       value: () => windows.move(w, 1),
-                      child: const Text('Move after'),
+                      child: Text(down ? 'Move down' : 'Move right'),
                     ),
                   if (seen.length > 1)
                     PopupMenuItem(
                       key: const ValueKey('window-hide'),
                       value: () => windows.hide(w),
-                      child: const Text('Put away'),
+                      child: const Text('Hide for now'),
                     ),
                   PopupMenuItem(
                     key: const ValueKey('window-close'),
