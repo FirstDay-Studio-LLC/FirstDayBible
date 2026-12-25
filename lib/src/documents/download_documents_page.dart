@@ -229,9 +229,13 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
           _catalogError = 'No open-licensed SWORD modules were listed.';
         }
       });
-    } on Object catch (e) {
+    } on Object {
       if (!mounted) return;
-      setState(() => _catalogError = e.toString());
+      setState(
+        () => _catalogError =
+            'The library could not be loaded. Check the internet connection '
+            'and try again.',
+      );
     } finally {
       if (mounted) setState(() => _loadingCatalog = false);
     }
@@ -275,6 +279,24 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
         SnackBar(content: Text('Could not install ${doc.id}.')),
       );
     }
+  }
+
+  /// Runs [remove] from the details sheet and closes it, saying so when it
+  /// didn't work.
+  Future<void> _uninstall(
+    Future<void> Function() remove, {
+    required String title,
+    required BuildContext sheetContext,
+    required ScaffoldMessengerState messenger,
+  }) async {
+    try {
+      await remove();
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not uninstall $title.')),
+      );
+    }
+    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
   }
 
   void _showDetails(LibraryDocument doc, {SwordCatalogEntry? catalogEntry}) {
@@ -388,10 +410,13 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                           onPressed: working
                               ? null
                               : () async {
-                                  await _studyData.remove(studyData);
-                                  if (sheetContext.mounted) {
-                                    Navigator.of(sheetContext).pop();
-                                  }
+                                  setSheetState(() => working = true);
+                                  await _uninstall(
+                                    () => _studyData.remove(studyData),
+                                    title: doc.title,
+                                    sheetContext: sheetContext,
+                                    messenger: messenger,
+                                  );
                                 },
                           child: const Text('Uninstall'),
                         ),
@@ -409,7 +434,9 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                                     sheetContext: sheetContext,
                                     messenger: messenger,
                                     onFailure: () {
-                                      setSheetState(() => working = false);
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() => working = false);
+                                      }
                                     },
                                   );
                                 },
@@ -422,10 +449,12 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                               ? null
                               : () async {
                                   setSheetState(() => working = true);
-                                  await store.remove(doc.id);
-                                  if (sheetContext.mounted) {
-                                    Navigator.of(sheetContext).pop();
-                                  }
+                                  await _uninstall(
+                                    () => store.remove(doc.id),
+                                    title: doc.title,
+                                    sheetContext: sheetContext,
+                                    messenger: messenger,
+                                  );
                                 },
                           child: const Text('Uninstall'),
                         ),

@@ -5,6 +5,16 @@ All notable changes to FirstDay Bible are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Merging a backup now adds the chapters it marks as read. They were left out when this device already had some.
+- A Bible, commentary or dictionary whose install is cut short, by a full device or a closed app, no longer shows as installed with parts missing.
+- A download that stops arriving now ends with a message instead of saying "Installing..." forever.
+- Closing a module's page while it installs no longer hides that the install failed, and an uninstall that fails says so.
+- When the online library can't be reached, the message says so in plain words.
+- Android: saving a backup over an older, longer one no longer leaves the end of the old one behind.
+
 ## [1.1.18] - 2026-12-25
 
 ### Changed

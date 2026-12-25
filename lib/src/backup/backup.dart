@@ -9,6 +9,7 @@ import '../annotations/verse_mark.dart';
 import '../bible/reference.dart';
 import '../memorize/memory_verses.dart';
 import '../plans/plan_progress.dart';
+import '../progress/chapters_read.dart';
 import '../settings/settings_store.dart';
 
 /// Format marker of a FirstDay Bible backup file.
@@ -247,7 +248,8 @@ Backup readBackup(String text) {
 /// - A memorized verse in both keeps the one practised more often.
 /// - A reading plan in both keeps the current start date and mode, and
 ///   gains the readings ticked in either.
-/// - Reading dates are joined. Current settings are kept; settings the
+/// - Reading dates are joined, and so are the chapters marked as read.
+/// - Current settings are kept; settings the
 ///   current data doesn't have are taken from [incoming].
 Backup mergeBackup(Backup current, Backup incoming) {
   final labels = {for (final l in current.labels) l.id: l};
@@ -334,6 +336,16 @@ Backup mergeBackup(Backup current, Backup incoming) {
     );
   }
 
+  final settings = {...incoming.settings, ...current.settings};
+  final myChapters = current.settings[SettingKeys.chaptersRead];
+  final theirChapters = incoming.settings[SettingKeys.chaptersRead];
+  if (myChapters is String && theirChapters is String) {
+    settings[SettingKeys.chaptersRead] = ChaptersRead.merge(
+      myChapters,
+      theirChapters,
+    );
+  }
+
   return Backup(
     created: current.created,
     marks: marks,
@@ -342,7 +354,7 @@ Backup mergeBackup(Backup current, Backup incoming) {
     memory: memory.values,
     plans: plans.values,
     readingDates: [...current.readingDates, ...incoming.readingDates],
-    settings: {...incoming.settings, ...current.settings},
+    settings: settings,
   );
 }
 

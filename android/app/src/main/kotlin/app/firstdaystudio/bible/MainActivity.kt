@@ -151,7 +151,7 @@ class MainActivity : FlutterActivity() {
         }
         ioExecutor.execute {
             try {
-                contentResolver.openOutputStream(uri)?.use { out ->
+                contentResolver.openOutputStream(uri, "wt")?.use { out ->
                     out.write(content.toByteArray(Charsets.UTF_8))
                     out.flush()
                 } ?: throw IllegalStateException("Could not open destination file.")

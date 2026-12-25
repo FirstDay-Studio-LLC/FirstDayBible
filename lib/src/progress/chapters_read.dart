@@ -65,11 +65,25 @@ class ChaptersRead extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Saved as `GEN:1-3.7,JHN:3`.
   void _read() {
     _chapters.clear();
     final saved = _store.values[SettingKeys.chaptersRead];
-    if (saved is! String) return;
+    if (saved is String) _chapters.addAll(_parse(saved));
+  }
+
+  /// The chapters read in [a] or in [b], both as saved in the settings, such
+  /// as when a backup is merged.
+  static String merge(String a, String b) {
+    final chapters = _parse(a);
+    for (final MapEntry(key: code, :value) in _parse(b).entries) {
+      (chapters[code] ??= {}).addAll(value);
+    }
+    return _format(chapters);
+  }
+
+  // Saved as `GEN:1-3.7,JHN:3`.
+  static Map<String, Set<int>> _parse(String saved) {
+    final out = <String, Set<int>>{};
     for (final part in saved.split(',')) {
       final [code, ...rest] = part.split(':');
       final book = bookByCode(code);
@@ -83,9 +97,15 @@ class ChaptersRead extends ChangeNotifier {
           if (c >= 1) chapters.add(c);
         }
       }
-      if (chapters.isNotEmpty) _chapters[book.code] = chapters;
+      if (chapters.isNotEmpty) out[book.code] = chapters;
     }
+    return out;
   }
+
+  static String _format(Map<String, Set<int>> chapters) => [
+    for (final MapEntry(key: code, :value) in chapters.entries)
+      if (value.isNotEmpty) '$code:${_runs(value)}',
+  ].join(',');
 
   static String _runs(Set<int> chapters) {
     final sorted = chapters.toList()..sort();
@@ -102,14 +122,6 @@ class ChaptersRead extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
-    unawaited(
-      _store.setString(
-        SettingKeys.chaptersRead,
-        [
-          for (final MapEntry(key: code, value: chapters) in _chapters.entries)
-            if (chapters.isNotEmpty) '$code:${_runs(chapters)}',
-        ].join(','),
-      ),
-    );
+    unawaited(_store.setString(SettingKeys.chaptersRead, _format(_chapters)));
   }
 }
