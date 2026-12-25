@@ -3,6 +3,7 @@ FirstDay Bible is a free Bible for reading, study and daily reading plans. It wo
 READ
 - Three public-domain translations built in: King James Version (KJV), Berean Standard Bible (BSB) and American Standard Version (ASV). More, including the World English Bible (WEB), are free downloads in the app.
 - Split view shows two translations side by side, verse by verse.
+- Open up to four windows with different translations or passages, and pin the ones you want to keep.
 - Search a translation by words or phrases, in the whole Bible, either testament or one book.
 - Light or dark theme, an accent color and adjustable text size. The app remembers where you were reading.
 - Read aloud with your phone's own voice, verse by verse, with pause and speed controls.
@@ -24,8 +25,11 @@ GREEK AND HEBREW
 - Read any New Testament chapter in Greek, or any Old Testament chapter in Hebrew, word by word, with English meanings and the grammar in plain words. Word-by-word Greek and Hebrew chapters are a free download, then work offline.
 - Find every verse that uses a Greek or Hebrew word.
 
+ASK YOUR OWN AI (OPTIONAL)
+FirstDay Bible has no AI of its own. If you have a Claude, Gemini or ChatGPT account, you can connect it with your own key and ask about a verse. That company may charge your account. You can hide this in Settings.
+
 PRIVATE BY DESIGN
-Your notes, highlights and reading progress stay on your phone. FirstDay Bible doesn't collect any data.
+Your notes, highlights and reading progress stay on your phone. FirstDay Studio doesn't collect any data. If you connect your own AI, your question and the verses around it go from your phone to the company you chose.
 
 OPEN SOURCE
 FirstDay Bible is free software under the GNU General Public License, version 3 or later. Greek and Hebrew data come from STEPBible (CC BY 4.0).
