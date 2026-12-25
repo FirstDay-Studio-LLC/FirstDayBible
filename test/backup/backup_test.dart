@@ -229,6 +229,19 @@ void main() {
       expect(merged.settings[SettingKeys.accent], 'teal');
     });
 
+    test('chapters marked as read are joined', () {
+      Backup reading(String chapters) =>
+          Backup(created: day2, settings: {SettingKeys.chaptersRead: chapters});
+      final merged = mergeBackup(
+        reading('GEN:1-3,JHN:3'),
+        reading('GEN:3-4.7,RUT:1'),
+      );
+      expect(
+        merged.settings[SettingKeys.chaptersRead],
+        'GEN:1-4.7,JHN:3,RUT:1',
+      );
+    });
+
     test('a label with a clashing id and different name gets a fresh id', () {
       final incoming = Backup(
         created: day2,

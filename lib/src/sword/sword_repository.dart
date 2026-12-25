@@ -425,6 +425,9 @@ Future<Uint8List> _defaultListHttpGet(Uri uri, Map<String, String> headers) =>
       maxBytes: SwordModuleList.maxListBytes,
     );
 
+/// How long a download may go without anything arriving before it fails.
+const Duration downloadPatience = Duration(seconds: 45);
+
 /// Downloads [uri] over HTTPS with at most [maxBytes], following up to
 /// [maxSwordRedirects] redirects only when they stay on HTTPS.
 Future<Uint8List> swordHttpsGet(
@@ -443,14 +446,14 @@ Future<Uint8List> swordHttpsGet(
       final req = await client.getUrl(current);
       req.followRedirects = false;
       headers.forEach(req.headers.set);
-      final res = await req.close();
+      final res = await req.close().timeout(downloadPatience);
       if (res.isRedirect ||
           res.statusCode == HttpStatus.movedPermanently ||
           res.statusCode == HttpStatus.found ||
           res.statusCode == HttpStatus.seeOther ||
           res.statusCode == HttpStatus.temporaryRedirect ||
           res.statusCode == HttpStatus.permanentRedirect) {
-        await res.drain<void>();
+        await res.timeout(downloadPatience).drain<void>();
         final location = res.headers.value(HttpHeaders.locationHeader);
         if (location == null || hop >= maxSwordRedirects) {
           throw FormatException('Too many redirects fetching $uri');
@@ -465,7 +468,7 @@ Future<Uint8List> swordHttpsGet(
         throw const FormatException('Download is too large');
       }
       final builder = BytesBuilder(copy: false);
-      await for (final chunk in res) {
+      await for (final chunk in res.timeout(downloadPatience)) {
         if (builder.length + chunk.length > maxBytes) {
           throw const FormatException('Download is too large');
         }
@@ -806,21 +809,32 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   @override
   Future<void> writeModule(SwordConf conf, Map<String, Uint8List> files) async {
     final dir = _moduleDir(conf.id);
+    // Written beside the module and moved into place once it is whole, so
+    // running out of space or closing the app never leaves half a module.
+    final staging = Directory(
+      '${rootDirectory.path}/$_incomingPrefix${conf.id}',
+    );
+    if (staging.existsSync()) staging.deleteSync(recursive: true);
+    staging.createSync(recursive: true);
+    try {
+      for (final entry in files.entries) {
+        final rel = _sanitizeRelativePath(entry.key);
+        if (rel == null || _isReservedName(rel)) continue;
+        final target = File('${staging.path}/$rel');
+        target.parent.createSync(recursive: true);
+        await target.writeAsBytes(entry.value, flush: true);
+      }
+      await File('${staging.path}/module.conf')
+          .writeAsString(conf.toConfString(), encoding: utf8, flush: true);
+      if (conf.personalCopy) {
+        File('${staging.path}/$_personalCopyMarker').writeAsStringSync('');
+      }
+    } on Object {
+      if (staging.existsSync()) staging.deleteSync(recursive: true);
+      rethrow;
+    }
     if (dir.existsSync()) dir.deleteSync(recursive: true);
-    dir.createSync(recursive: true);
-    final confFile = File('${dir.path}/module.conf');
-    final text = conf.toConfString();
-    await confFile.writeAsString(text, encoding: utf8, flush: true);
-    if (conf.personalCopy) {
-      File('${dir.path}/$_personalCopyMarker').writeAsStringSync('');
-    }
-    for (final entry in files.entries) {
-      final rel = _sanitizeRelativePath(entry.key);
-      if (rel == null || _isReservedName(rel)) continue;
-      final target = File('${dir.path}/$rel');
-      target.parent.createSync(recursive: true);
-      await target.writeAsBytes(entry.value, flush: true);
-    }
+    staging.renameSync(dir.path);
   }
 
   @override

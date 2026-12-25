@@ -5,6 +5,7 @@ import 'dart:io' show HttpClient;
 import 'dart:typed_data';
 
 import '../plans/reading_plan.dart';
+import '../sword/sword_repository.dart' show downloadPatience;
 import 'church_connection.dart';
 
 /// Maximum bytes read from a single FirstDay Sites API response.
@@ -192,7 +193,7 @@ Future<Uint8List> _defaultGet(Uri uri) async {
   try {
     final req = await client.getUrl(uri);
     req.headers.set('Accept', 'application/json, text/plain');
-    final res = await req.close();
+    final res = await req.close().timeout(downloadPatience);
     if (res.statusCode == 401) {
       throw const FormatException(
         'This church is members-only; sign in through the church website.',
@@ -202,7 +203,7 @@ Future<Uint8List> _defaultGet(Uri uri) async {
       throw FormatException('Church server returned HTTP ${res.statusCode}');
     }
     final builder = BytesBuilder(copy: false);
-    await for (final chunk in res) {
+    await for (final chunk in res.timeout(downloadPatience)) {
       if (builder.length + chunk.length > maxChurchResponseBytes) {
         throw const FormatException('Church server response was too large');
       }

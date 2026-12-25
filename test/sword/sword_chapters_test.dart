@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
@@ -43,6 +44,39 @@ void main() {
     expect(at(revelation, 12, '17'), 'Revelation twelve.');
     expect(at(revelation, 13, '1'), 'Revelation thirteen.');
     expect(at(revelation, 22, '21'), 'The last verse.');
+  });
+
+  test('an install that fails leaves the module that was there', () async {
+    final folder = Directory.systemTemp.createTempSync('modules');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final store = DeviceSwordModuleStore(folder);
+    await store.load();
+    final files = fakeModuleFiles({'JHN.3.16': 'Three sixteen.'});
+    await store.installFromFiles(fakeConf('Mine'), files);
+
+    // `blocked` is a file, so nothing can be written under it.
+    await expectLater(
+      store.writeModule(fakeConf('Mine'), {
+        ...files,
+        'blocked': Uint8List(1),
+        'blocked/part': Uint8List(1),
+      }),
+      throwsA(isA<FileSystemException>()),
+    );
+    await expectLater(
+      store.writeModule(fakeConf('Fresh'), {
+        'blocked': Uint8List(1),
+        'blocked/part': Uint8List(1),
+      }),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    final again = DeviceSwordModuleStore(folder);
+    await again.load();
+    expect(again.installedModules.map((m) => m.id), ['Mine']);
+    expect(again.unreadableModules, isEmpty);
+    final bible = await again.loadBible('Mine');
+    expect(bible.verses(john, 3).single.text, 'Three sixteen.');
   });
 
   test(
