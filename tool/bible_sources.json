@@ -1,5 +1,5 @@
 {
-  "comment": "Bundled Bible translations. Each zip is checked against its SHA-256 before use. ebible.org rebuilds these zips from time to time; when a checksum stops matching, review the new text and update the checksum on purpose. \"strongs\": true builds Strong's numbers from the same download; an object gives a separate pinned download of the same translation with Strong's numbers instead.",
+  "comment": "Bundled Bible translations. Each zip is checked against its SHA-256 before use. ebible.org rebuilds these zips from time to time; when a checksum stops matching, review the new text and update the checksum on purpose. While its servers hand out both the old and the new zip, a rebuilt zip that was compared and found to hold the same text goes in \"same_text_sha256\". \"strongs\": true builds Strong's numbers from the same download; an object gives a separate pinned download of the same translation with Strong's numbers instead.",
   "bibles": [
     {
       "abbreviation": "BSB",
@@ -17,7 +17,8 @@
       "abbreviation": "KJV",
       "name": "King James Version",
       "url": "https://ebible.org/Scriptures/eng-kjv2006_usfm.zip",
-      "sha256": "66d1480f2ce891547d0006cde812eafca759876d74d928b161770475a1e2e56e",
+      "sha256": "78f16ccdd16a03866285e103a0bb147480efaab6466d345e6de26a6cf0486d92",
+      "same_text_sha256": ["66d1480f2ce891547d0006cde812eafca759876d74d928b161770475a1e2e56e"],
       "licence": "Public domain in the United States. https://ebible.org/eng-kjv2006/",
       "strongs": true
     },

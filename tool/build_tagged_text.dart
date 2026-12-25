@@ -74,7 +74,9 @@ Future<void> _build(Map<String, Object?> source, {required bool write}) async {
   final bytes = await _download(url);
   final sum = sha256.convert(bytes).toString();
   stdout.writeln('$abbreviation sha256 $sum (${bytes.length} bytes)');
-  if (sum != source['sha256']) {
+  final sameText = (source['same_text_sha256'] as List<Object?>? ?? const [])
+      .contains(sum);
+  if (sum != source['sha256'] && !sameText) {
     stderr.writeln('Checksum mismatch, expected "${source['sha256']}"');
     exit(1);
   }
