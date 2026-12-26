@@ -1,5 +1,6 @@
 import Flutter
 import Security
+import StoreKit
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -41,6 +42,17 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
+
+    // iPhone's own rating question (lib/src/rating.dart says when).
+    FlutterMethodChannel(name: "app.firstdaystudio.bible/rating", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "ask" else { return result(FlutterMethodNotImplemented) }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let scene = scenes.first(where: { $0.activationState == .foregroundActive }) {
+          SKStoreReviewController.requestReview(in: scene)
+        }
+        result(nil)
+      }
 
     let fileChannel = FlutterMethodChannel(
       name: AppDelegate.fileChannelName,

@@ -17,6 +17,7 @@ import '../bible/bundled_bibles.dart';
 import '../bible/reference.dart';
 import '../layout.dart';
 import '../progress/chapters_read.dart';
+import '../rating.dart';
 import '../search/search_page.dart';
 import '../settings/app_settings.dart';
 import '../settings/text_options.dart';
@@ -830,6 +831,7 @@ class ReaderPage extends StatelessWidget {
     final (book, chapter) = (controller.book, controller.chapter);
     final read = !chapters!.isRead(book, chapter);
     chapters!.setRead(book, chapter, read: read);
+    if (read) unawaited(RatingAsk().good());
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

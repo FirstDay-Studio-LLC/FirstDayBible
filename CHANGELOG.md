@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- After chapters were marked read on four different days, the app may ask for a rating, with iPhone's own question, once a year at most.
+
 ### Fixed
 - Merging a backup now adds the chapters it marks as read. They were left out when this device already had some.
 - A Bible, commentary or dictionary whose install is cut short, by a full device or a closed app, no longer shows as installed with parts missing.
