@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the online library can't be reached, the message says so in plain words.
 - Android: saving a backup over an older, longer one no longer leaves the end of the old one behind.
 - A verse the Bible you are reading leaves out no longer shows, copies or sends the words of the verse before it.
-- Bibles and commentaries that number their verses another way (such as the Vulgate or Synodal numbering) are refused with a reason. They used to show text under the wrong verses.
+- Bibles that number their verses another way show each verse in its place: the Douay-Rheims, Wycliffe, Vulgate, JPS, Septuagint, Hebrew, Darby's French, the Russian Synodal Bible and others showed text under the wrong verses.
 - Bibles and commentaries packed by chapter or by verse can be read. Ones packed in a way the app can't read say so instead of opening empty.
 - Importing the same AndBible backup again keeps study pads you have edited since.
 - When bookmarks and notes can't be saved, for example on a full device, the reader says so.

@@ -8,6 +8,7 @@ import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/sword/sword_conf.dart';
+import 'package:firstday_bible/src/sword/versifications.dart';
 
 /// Describes a made-up module: a Bible, or with [commentary] a commentary.
 SwordConf fakeConf(
@@ -85,17 +86,47 @@ Map<String, Uint8List> fakeModuleFiles(
       slots[at + (extra?.call(ref) ?? 0)] = utf8.encode(value);
     }
     if (slots.isEmpty) continue;
-    final last = slots.keys.reduce((a, b) => a > b ? a : b);
-    final index = ByteData((last + 1) * 6);
-    final data = BytesBuilder();
-    for (final MapEntry(key: at, value: bytes) in slots.entries) {
-      index
-        ..setUint32(at * 6, data.length, Endian.little)
-        ..setUint16(at * 6 + 4, bytes.length, Endian.little);
-      data.add(bytes);
-    }
-    files[testament] = data.takeBytes();
-    files['$testament.vss'] = index.buffer.asUint8List();
+    files.addAll(_testamentFiles(testament, slots));
   }
   return files;
+}
+
+/// Like [fakeModuleFiles], numbered by [versification]. A code can name a
+/// chapter only that system has, such as `JOL.4.1`.
+Map<String, Uint8List> numberedModuleFiles(
+  String versification,
+  Map<String, String> verses,
+) {
+  final files = <String, Uint8List>{};
+  for (final testament in ['ot', 'nt']) {
+    final slots = <int, List<int>>{};
+    final all = swordSlots(versification, isNt: testament == 'nt');
+    for (final (i, slot) in all.indexed) {
+      if (slot == null) continue;
+      final (:bookIndex, :chapter, :verse) = slot;
+      final text = verses['${bibleBooks[bookIndex].code}.$chapter.$verse'];
+      if (text != null) slots[i] = utf8.encode(text);
+    }
+    if (slots.isNotEmpty) files.addAll(_testamentFiles(testament, slots));
+  }
+  return files;
+}
+
+Map<String, Uint8List> _testamentFiles(
+  String testament,
+  Map<int, List<int>> slots,
+) {
+  final last = slots.keys.reduce((a, b) => a > b ? a : b);
+  final index = ByteData((last + 1) * 6);
+  final data = BytesBuilder();
+  for (final MapEntry(key: at, value: bytes) in slots.entries) {
+    index
+      ..setUint32(at * 6, data.length, Endian.little)
+      ..setUint16(at * 6 + 4, bytes.length, Endian.little);
+    data.add(bytes);
+  }
+  return {
+    testament: data.takeBytes(),
+    '$testament.vss': index.buffer.asUint8List(),
+  };
 }

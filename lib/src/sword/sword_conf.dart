@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../documents/library.dart';
+import 'versifications.dart' show isKnownVersification;
 
 /// Maximum byte size accepted for a single SWORD `.conf` file.
 const int maxSwordConfBytes = 256 * 1024;
@@ -125,9 +126,7 @@ class SwordLicencePolicy {
     // Read as the King James numbering, other systems would show text under
     // the wrong verses.
     if (conf.type != SwordModuleType.dictionary &&
-        !_readableVersifications.contains(
-          conf.versification.trim().toLowerCase(),
-        )) {
+        !isKnownVersification(conf.versification)) {
       return SwordLicenceDecision(
         allowed: false,
         shortLabel: 'Other verse numbers',
@@ -151,15 +150,6 @@ class SwordLicencePolicy {
     }
     return null;
   }
-
-  /// Verse numbering systems the module reader places correctly. `kjva` is
-  /// `kjv` with the Apocrypha after Malachi, which is left out.
-  static const Set<String> _readableVersifications = {
-    '',
-    'kjv',
-    'kjva',
-    'nrsv',
-  };
 
   /// Whether a module from the reader's own backup can be installed for
   /// their personal use on this device. Only the format matters: the reader

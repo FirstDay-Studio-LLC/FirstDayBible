@@ -4,10 +4,12 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/sword/sword_reader.dart';
 import 'package:firstday_bible/src/sword/sword_repository.dart';
+import 'package:firstday_bible/src/sword/versifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_module.dart';
@@ -65,13 +67,14 @@ void main() {
     );
   });
 
-  test('a module with verse numbers of its own is refused', () {
+  test('a module with verse numbers the app does not know is refused', () {
     for (final (system, allowed) in [
       ('KJV', true),
       ('KJVA', true),
       ('NRSV', true),
-      ('Vulg', false),
-      ('Synodal', false),
+      ('Vulg', true),
+      ('Synodal', true),
+      ('SomethingNew', false),
     ]) {
       expect(
         fakeConf('V', versification: system).useDecision.allowed,
@@ -79,6 +82,77 @@ void main() {
         reason: system,
       );
     }
+  });
+
+  test('the King James numbering is the one the bundled KJV has', () {
+    for (final isNt in [false, true]) {
+      final offset = isNt
+          ? verseRefToKjvOrdinal(VerseRef(bookByCode('MAT')!, 1, 1))! - 4
+          : 0;
+      final slots = swordSlots('', isNt: isNt);
+      var verses = 0;
+      for (final (i, slot) in slots.indexed) {
+        if (slot == null || slot.verse == 0) continue;
+        verses++;
+        final ref = VerseRef(
+          bibleBooks[slot.bookIndex],
+          slot.chapter,
+          slot.verse,
+        );
+        expect(verseRefToKjvOrdinal(ref), i + offset, reason: ref.label);
+      }
+      expect(verses, isNt ? 7957 : 23145);
+      // The Apocrypha comes after.
+      expect(swordSlots('KJVA', isNt: isNt).take(slots.length), slots);
+    }
+  });
+
+  test('Hebrew and Vulgate Bibles have their verses in place', () {
+    // Psalm titles count as verses, books have another order, and Joel and
+    // Malachi other chapters.
+    const verses = {
+      'PSA.3.9': 'Salvation belongs.',
+      'JOL.3.1': 'Afterwards.',
+      'JOL.4.21': 'The end of Joel.',
+      'MAL.3.24': 'The end of Malachi.',
+      'NEH.13.31': 'The end of Nehemiah.',
+    };
+    final hebrew = SwordReader.readBible(
+      fakeConf('Hebrew', versification: 'MT'),
+      numberedModuleFiles('MT', verses),
+    );
+    String at(String code, int chapter, String verse) => hebrew
+        .verses(bookByCode(code)!, chapter)
+        .singleWhere((v) => v.number == verse)
+        .text;
+    expect(at('PSA', 3, '9'), 'Salvation belongs.');
+    expect(at('JOL', 2, '28'), 'Afterwards.');
+    expect(at('JOL', 3, '21'), 'The end of Joel.');
+    expect(at('MAL', 4, '6'), 'The end of Malachi.');
+    expect(at('NEH', 13, '31'), 'The end of Nehemiah.');
+    final one = SwordReader.readBible(
+      fakeConf('Hebrew', versification: 'MT'),
+      numberedModuleFiles('MT', verses),
+      only: (bookByCode('JOL')!, 2),
+    );
+    expect(one.verses(bookByCode('JOL')!, 2).single.number, '28');
+    expect(one.verses(bookByCode('JOL')!, 3), isEmpty);
+
+    final vulgate = SwordReader.readBible(
+      fakeConf('Latin', versification: 'Vulg'),
+      numberedModuleFiles('Vulg', {
+        'PSA.22.1': 'The Lord rules.',
+        'DAN.14.1': 'Left out.',
+        'MAL.4.6': 'The end.',
+        'REV.22.21': 'Amen.',
+      }),
+    );
+    expect(
+      vulgate.verses(bookByCode('PSA')!, 22).single.text,
+      'The Lord rules.',
+    );
+    expect(vulgate.verses(bookByCode('MAL')!, 4).single.number, '6');
+    expect(vulgate.verses(revelation, 22).single.number, '21');
   });
 
   test('a note covers the verses after it in its chapter', () {
