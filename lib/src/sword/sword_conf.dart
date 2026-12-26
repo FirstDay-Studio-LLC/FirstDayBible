@@ -230,15 +230,7 @@ class SwordConf {
 
   String get about => this['about'];
 
-  String get sourceType => this['sourcetype'];
-
-  String get compressType => this['compresstype'];
-
-  String get blockType => this['blocktype'];
-
   String get versification => this['versification'];
-
-  String get cipherKey => this['cipherkey'];
 
   /// True when the module is enciphered. A `CipherKey` line marks a locked
   /// module even when it is empty (locked, with no unlock key entered).

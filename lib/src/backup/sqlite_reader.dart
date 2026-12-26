@@ -42,9 +42,6 @@ class SqliteReader {
 
   final Map<String, SqliteTableSchema> _tables = {};
 
-  /// Names of every table in this database.
-  Iterable<String> get tableNames => _tables.keys;
-
   /// Whether a table named [name] exists in `sqlite_master`.
   bool hasTable(String name) => _tables.containsKey(name);
 

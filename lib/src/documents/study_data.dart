@@ -257,9 +257,6 @@ class StudyDataStore extends ChangeNotifier {
   /// Whether [data] can be read now: bundled or downloaded.
   bool isInstalled(StudyData data) => data.bundled || _installed.contains(data);
 
-  /// Whether [data] is being downloaded.
-  bool isDownloading(StudyData data) => _downloads.containsKey(data);
-
   /// Downloads [data], checks its checksum and keeps it.
   Future<void> download(StudyData data) {
     if (isInstalled(data)) return Future.value();
