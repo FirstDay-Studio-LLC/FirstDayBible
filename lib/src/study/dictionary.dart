@@ -71,9 +71,6 @@ bool _isOnDevice(String id) {
   return data == null || StudyDataStore.instance.isInstalled(data);
 }
 
-/// Forgets the loaded dictionaries, so a new download is picked up.
-void reloadBundledDictionaries() => _bundled = null;
-
 /// Loads one bundled dictionary off the main isolate so the screen doesn't
 /// stutter.
 Future<BibleDictionary> loadBundledDictionary(

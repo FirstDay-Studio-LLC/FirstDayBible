@@ -641,12 +641,6 @@ abstract class SwordModuleStore extends ChangeNotifier {
     T Function(Map<String, Uint8List> files) work,
   ) async => work(await readModuleFiles(id));
 
-  /// Parses and returns an installed SWORD commentary module.
-  Future<SwordCommentary> loadCommentary(String id) async {
-    final conf = _requireModule(id, SwordModuleType.commentary);
-    return parse(id, (files) => SwordReader.readCommentary(conf, files));
-  }
-
   /// Parses and returns an installed SWORD dictionary module.
   Future<BibleDictionary> loadDictionary(String id) async {
     final conf = _requireModule(id, SwordModuleType.dictionary);
