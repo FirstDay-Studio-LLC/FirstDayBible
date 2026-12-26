@@ -39,6 +39,7 @@ class ProgressPage extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Start over?'),
         content: const Text(
           'Every chapter is marked unread. Your reading plans and memory '

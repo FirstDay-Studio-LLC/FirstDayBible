@@ -59,6 +59,7 @@ class _LabelNameDialogState extends State<_LabelNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
       content: TextField(
         key: const ValueKey('label-name-field'),
@@ -107,6 +108,7 @@ class LabelsPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Delete "${label.name}"?'),
         content: Text(
           uses == 0
