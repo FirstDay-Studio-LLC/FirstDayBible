@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.19] - 2026-12-26
+
 ### Added
 - After chapters were marked read on four different days, the app may ask for a rating, with iPhone's own question, once a year at most.
 
