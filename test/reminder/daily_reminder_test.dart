@@ -50,6 +50,23 @@ void main() {
       expect(store.values[SettingKeys.dailyReminder], 'off');
     });
 
+    test('a restored reminder is off without permission', () async {
+      final store = MemorySettingsStore();
+      final scheduler = MemoryReminderScheduler(allow: false);
+      final reminder = DailyReminder(store, scheduler);
+      await store.setString(SettingKeys.dailyReminder, '06:30');
+      await reminder.reload();
+      expect(reminder.enabled, isFalse);
+      expect(scheduler.scheduled, isNull);
+      expect(store.values[SettingKeys.dailyReminder], 'off');
+
+      scheduler.allow = true;
+      await store.setString(SettingKeys.dailyReminder, '06:30');
+      await reminder.reload();
+      expect(reminder.enabled, isTrue);
+      expect(scheduler.scheduled, const ReminderTime(6, 30));
+    });
+
     test('stays off when permission is refused', () async {
       final store = MemorySettingsStore();
       final scheduler = MemoryReminderScheduler(allow: false);

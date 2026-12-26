@@ -1,6 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
+import 'dart:io' show zlib;
 import 'dart:typed_data';
 
 import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
@@ -13,6 +14,8 @@ SwordConf fakeConf(
   String id, {
   bool commentary = false,
   String? versification,
+  String language = 'en',
+  Map<String, String> extra = const {},
 }) => SwordConf(
   id: id,
   sourceRepo: 'Test',
@@ -22,10 +25,41 @@ SwordConf fakeConf(
     'description': 'Made-up $id',
     'distributionlicense': 'CC0',
     'sourcetype': 'OSIS',
-    'lang': 'en',
+    'lang': language,
     'versification': ?versification,
+    ...extra,
   },
 );
+
+/// [files] (see [fakeModuleFiles]) of a New Testament as a compressed module
+/// with one block for each chapter.
+Map<String, Uint8List> compressedByChapter(Map<String, Uint8List> files) {
+  final verses = ByteData.sublistView(files['nt.vss']!);
+  final count = verses.lengthInBytes ~/ 6;
+  final index = ByteData(count * 10);
+  for (var i = 0; i < count; i++) {
+    index
+      ..setUint32(
+        i * 10 + 4,
+        verses.getUint32(i * 6, Endian.little),
+        Endian.little,
+      )
+      ..setUint16(
+        i * 10 + 8,
+        verses.getUint16(i * 6 + 4, Endian.little),
+        Endian.little,
+      );
+  }
+  final text = Uint8List.fromList(zlib.encode(files['nt']!));
+  final block = ByteData(12)
+    ..setUint32(4, text.length, Endian.little)
+    ..setUint32(8, files['nt']!.length, Endian.little);
+  return {
+    'nt.czs': block.buffer.asUint8List(),
+    'nt.czv': index.buffer.asUint8List(),
+    'nt.czz': text,
+  };
+}
 
 /// The files of a module that has [verses], by code such as `JHN.3.16`.
 /// [extra] says how many verses its numbering has before one that the KJV's

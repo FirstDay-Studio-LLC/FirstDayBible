@@ -95,6 +95,19 @@ void main() {
       expect(File('${dir.path}/strongs-greek.fdl.gz').existsSync(), isFalse);
     });
 
+    test('keeps an older download that is the same, drops another', () async {
+      const same = StudyData.strongsGreek;
+      File(same.assetPath).copySync('${dir.path}/${same.fileName}');
+      final old = File('${dir.path}/${StudyData.easton.fileName}')
+        ..writeAsStringSync('an older dictionary');
+      final s = store((_) async => throw StateError('no network'));
+      await s.load();
+      expect(s.isInstalled(same), isTrue);
+      expect((await s.read(same)).length, same.bytes);
+      expect(s.isInstalled(StudyData.easton), isFalse);
+      expect(old.existsSync(), isFalse);
+    });
+
     test('a download that fails its checksum is not kept', () async {
       final s = store((_) async => Uint8List.fromList([1, 2, 3]));
       await expectLater(

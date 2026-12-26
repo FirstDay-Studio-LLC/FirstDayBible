@@ -10,6 +10,42 @@ const int maxTarBytes = 16 * 1024 * 1024;
 /// Maximum entry count allowed inside a single tar archive.
 const int maxTarEntries = 4096;
 
+/// Thrown by [decodeBounded] when there is more data than allowed.
+class DecodedTooLarge extends FormatException {
+  const DecodedTooLarge() : super('Compressed data is too large');
+}
+
+/// Decompresses [bytes], stopping with [DecodedTooLarge] as soon as more
+/// than [maxBytes] have come out, so damaged or hostile data can't use up the
+/// phone's memory first.
+Uint8List decodeBounded(
+  Converter<List<int>, List<int>> decoder,
+  Uint8List bytes,
+  int maxBytes,
+) {
+  final sink = _BoundedSink(maxBytes);
+  decoder.startChunkedConversion(sink)
+    ..add(bytes)
+    ..close();
+  return sink.out.takeBytes();
+}
+
+class _BoundedSink implements Sink<List<int>> {
+  _BoundedSink(this.maxBytes);
+
+  final int maxBytes;
+  final BytesBuilder out = BytesBuilder(copy: false);
+
+  @override
+  void add(List<int> data) {
+    if (out.length + data.length > maxBytes) throw const DecodedTooLarge();
+    out.add(data);
+  }
+
+  @override
+  void close() {}
+}
+
 /// One extracted regular file entry from a tar archive.
 class TarEntry {
   const TarEntry({required this.name, required this.bytes});
@@ -31,19 +67,15 @@ class TarReader {
     Uint8List gzipBytes, {
     int maxBytes = maxTarBytes,
   }) {
-    final List<int> decoded;
+    final Uint8List decoded;
     try {
-      decoded = gzip.decode(gzipBytes);
+      decoded = decodeBounded(gzip.decoder, gzipBytes, maxBytes);
+    } on DecodedTooLarge {
+      throw const FormatException('SWORD catalogue archive is too large');
     } on Object {
       throw const FormatException('Corrupt .tar.gz archive');
     }
-    if (decoded.length > maxBytes) {
-      throw const FormatException('SWORD catalogue archive is too large');
-    }
-    return parseTar(
-      decoded is Uint8List ? decoded : Uint8List.fromList(decoded),
-      maxBytes: maxBytes,
-    );
+    return parseTar(decoded, maxBytes: maxBytes);
   }
 
   /// Parses an uncompressed tar byte buffer.

@@ -197,7 +197,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
     reader: _reader,
     speaker: widget.speaker ?? DeviceSpeaker(),
     speed: () => widget.settings.readAloudSpeed,
+    onNoVoice: _sayNoVoice,
   );
+
+  void _sayNoVoice() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            "This device has no voice for this Bible's language. You can add "
+            "voices in the device's text to speech settings.",
+          ),
+        ),
+      );
+  }
 
   @override
   void initState() {
@@ -387,11 +402,25 @@ class _HomePageState extends State<HomePage> with RouteAware {
     final store = widget.swordStore;
     if (store == null) return;
     _openInstalledAgain(_reader);
-    _bibles.forget(store.isInstalled);
+    _bibles.forget((id) => store.isInstalled(id) && !_installedAnew(id));
+    for (final w in _windows.all) {
+      w.controller.forgetInstalled(
+        (id) => store.isInstalled(id) && !_installedAnew(id),
+      );
+    }
+    _installCounts = {
+      for (final m in store.installedModules) m.id: store.installCount(m.id),
+    };
     for (final w in _windows.all) {
       _dropUninstalled(w, store);
     }
   }
+
+  /// How often each module had been installed when last looked.
+  Map<String, int> _installCounts = {};
+
+  bool _installedAnew(String id) =>
+      widget.swordStore!.installCount(id) != (_installCounts[id] ?? 0);
 
   void _dropUninstalled(ReaderWindow window, SwordModuleStore store) {
     if (window.commentary case final id? when !store.isInstalled(id)) {

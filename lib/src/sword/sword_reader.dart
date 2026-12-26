@@ -11,6 +11,7 @@ import '../bible/reference.dart';
 import '../study/dictionary_format.dart';
 import 'sword_conf.dart';
 import 'sword_markup.dart';
+import 'tar_reader.dart' show decodeBounded;
 
 /// Maximum decompressed block size accepted when inflating a SWORD block so
 /// damaged inputs cannot exhaust memory.
@@ -39,6 +40,16 @@ class SwordCommentary {
 
   /// Commentary note for [ref], or null if this module has none.
   String? noteForVerse(VerseRef ref) => verseNotes[ref];
+
+  /// The note on [ref], or the last one before it in the chapter, since one
+  /// note often covers several verses.
+  ({int verse, String note})? noteCovering(VerseRef ref) {
+    for (var v = ref.verse; v > 0; v--) {
+      final note = verseNotes[VerseRef(ref.book, ref.chapter, v)];
+      if (note != null && note.isNotEmpty) return (verse: v, note: note);
+    }
+    return null;
+  }
 
   /// Chapter introduction/overview note for [book] [chapter], if any.
   String? noteForChapter(BibleBook book, int chapter) =>
@@ -372,9 +383,14 @@ class SwordReader {
     required bool isUtf8,
     required List<List<List<_SlotText>>> out,
   }) {
-    final bzs = _findWithPrefix(files, prefix, '.bzs');
-    final bzv = _findWithPrefix(files, prefix, '.bzv');
-    final bzz = _findWithPrefix(files, prefix, '.bzz');
+    // The first letter says what one block holds: a book, chapter or verse.
+    final kind = ['b', 'c', 'v'].firstWhere(
+      (k) => _findWithPrefix(files, prefix, '.${k}zs') != null,
+      orElse: () => 'b',
+    );
+    final bzs = _findWithPrefix(files, prefix, '.${kind}zs');
+    final bzv = _findWithPrefix(files, prefix, '.${kind}zv');
+    final bzz = _findWithPrefix(files, prefix, '.${kind}zz');
     if (bzs == null || bzv == null || bzz == null) return;
 
     final blockCount = bzs.length ~/ 12;
@@ -403,11 +419,7 @@ class SwordReader {
       final raw = blocks[blockIndex];
       if (raw == null) return null;
       try {
-        final inflated = ZLibDecoder().convert(raw);
-        if (inflated.length > maxSwordBlockBytes) return null;
-        final buf = inflated is Uint8List
-            ? inflated
-            : Uint8List.fromList(inflated);
+        final buf = decodeBounded(ZLibDecoder(), raw, maxSwordBlockBytes);
         inflatedCache[blockIndex] = buf;
         return buf;
       } on Object {
@@ -508,11 +520,7 @@ class SwordReader {
           compOffset,
           compOffset + compSize,
         );
-        final decoded = ZLibDecoder().convert(raw);
-        if (decoded.length > maxSwordBlockBytes) return null;
-        final buf = decoded is Uint8List
-            ? decoded
-            : Uint8List.fromList(decoded);
+        final buf = decodeBounded(ZLibDecoder(), raw, maxSwordBlockBytes);
         inflatedCache[blockNum] = buf;
         return buf;
       } on Object {

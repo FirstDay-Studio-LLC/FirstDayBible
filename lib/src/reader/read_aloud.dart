@@ -7,17 +7,47 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
-import '../bible/bundled_bibles.dart';
 import 'reader_controller.dart';
 
 /// Says text out loud. The app uses the phone's own text to speech; tests
 /// use a fake.
 abstract interface class Speaker {
-  /// Says [text] at [rate] and completes when it has been said or stopped.
-  Future<void> speak(String text, {required double rate});
+  /// Says [text], written in [language] (such as `en` or `de`), at [rate] and
+  /// completes when it has been said or stopped. Throws [NoVoiceFor] when the
+  /// phone has no voice for the language.
+  Future<void> speak(
+    String text, {
+    required double rate,
+    required String language,
+  });
 
   /// Stops speaking straight away.
   Future<void> stop();
+}
+
+/// Thrown when the phone has no voice for [language].
+class NoVoiceFor implements Exception {
+  const NoVoiceFor(this.language);
+
+  final String language;
+
+  @override
+  String toString() => 'No voice for $language';
+}
+
+/// The voice language in [available] (such as `de-DE` or `pt_BR`) to read
+/// [language] with, or null if there is none.
+String? voiceLanguage(Iterable<String> available, String language) {
+  String plain(String code) => code.toLowerCase().replaceAll('_', '-');
+  final wanted = plain(language);
+  for (final code in available) {
+    if (plain(code) == wanted) return code;
+  }
+  final base = wanted.split('-').first;
+  for (final code in available) {
+    if (plain(code).split('-').first == base) return code;
+  }
+  return null;
 }
 
 /// [Speaker] that uses the phone's text to speech engine. Nothing leaves
@@ -28,7 +58,6 @@ class DeviceSpeaker implements Speaker {
 
   Future<void> _setUp() async {
     await _tts.awaitSpeakCompletion(true);
-    await _tts.setLanguage('en-US');
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       // Keep speaking when the ring/silent switch is set to silent.
       await _tts.setSharedInstance(true);
@@ -47,9 +76,32 @@ class DeviceSpeaker implements Speaker {
     }
   }
 
+  /// The language the voice is set to.
+  String? _language;
+
+  Future<void> _setLanguage(String language) async {
+    if (language == _language) return;
+    if (language == 'en') {
+      await _tts.setLanguage('en-US');
+    } else {
+      final available = await _tts.getLanguages;
+      final voice = voiceLanguage([
+        if (available is Iterable) ...available.map((l) => '$l'),
+      ], language);
+      if (voice == null) throw NoVoiceFor(language);
+      await _tts.setLanguage(voice);
+    }
+    _language = language;
+  }
+
   @override
-  Future<void> speak(String text, {required double rate}) async {
+  Future<void> speak(
+    String text, {
+    required double rate,
+    required String language,
+  }) async {
     await (_setup ??= _setUpOnce());
+    await _setLanguage(language);
     await _tts.setSpeechRate(rate);
     await _tts.speak(text);
   }
@@ -112,6 +164,7 @@ class ReadAloud extends ChangeNotifier {
     required this._reader,
     required this._speaker,
     ReadAloudSpeed Function()? speed,
+    this._onNoVoice,
   }) : _speed = speed ?? (() => ReadAloudSpeed.normal) {
     _reader.addListener(_readerChanged);
   }
@@ -130,10 +183,14 @@ class ReadAloud extends ChangeNotifier {
   }
 
   final Speaker _speaker;
+
+  /// Told when reading stops because the phone has no voice for the Bible's
+  /// language.
+  final VoidCallback? _onNoVoice;
   final ReadAloudSpeed Function() _speed;
 
   ReadAloudState _state = ReadAloudState.stopped;
-  BundledBible? _translation;
+  String? _translation;
   BibleBook? _book;
   int? _chapter;
   List<SpokenLine> _lines = const [];
@@ -175,7 +232,7 @@ class ReadAloud extends ChangeNotifier {
       index = i < 0 ? 0 : i;
     }
     final wasActive = isActive;
-    _translation = _reader.translation;
+    _translation = _reader.translationId;
     _book = _reader.book;
     _chapter = _reader.chapter;
     _navigation = _reader.navigation;
@@ -230,7 +287,16 @@ class ReadAloud extends ChangeNotifier {
       }
       final line = _lines[_index];
       try {
-        await _speaker.speak(line.text, rate: _speed().rate);
+        await _speaker.speak(
+          line.text,
+          rate: _speed().rate,
+          language: _reader.customTranslation?.languageCode ?? 'en',
+        );
+      } on NoVoiceFor {
+        if (run != _run) return;
+        stop();
+        _onNoVoice?.call();
+        return;
       } on Object {
         // No text to speech engine, or it failed: stop quietly.
         if (run == _run) stop();
@@ -269,7 +335,7 @@ class ReadAloud extends ChangeNotifier {
 
   void _readerChanged() {
     if (!isActive || _advancing) return;
-    if (_reader.translation != _translation) {
+    if (_reader.translationId != _translation) {
       stop();
       return;
     }

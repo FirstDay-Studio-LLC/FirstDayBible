@@ -13,6 +13,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -204,15 +205,51 @@ class StudyDataStore extends ChangeNotifier {
   static Future<Directory> _defaultDirectory() async =>
       Directory('${(await getApplicationSupportDirectory()).path}/study-data');
 
+  /// Named with the checksum, so an update of the app that brings newer data
+  /// doesn't go on using the older file.
   Future<File> _file(StudyData data) async =>
-      File('${(await _directory()).path}/${data.fileName}');
+      File('${(await _directory()).path}/${data.releaseName}');
+
+  /// Finds [data] saved by an earlier version of the app: kept if it is the
+  /// same data, deleted if it is out of date.
+  Future<void> _adoptOlder(StudyData data, File file) async {
+    final folder = file.parent;
+    if (!folder.existsSync()) return;
+    final dot = data.fileName.indexOf('.');
+    final stem = data.fileName.substring(0, dot);
+    final ending = data.fileName.substring(dot);
+    final older = RegExp(
+      '^${RegExp.escape(stem)}(-[0-9a-f]{12})?${RegExp.escape(ending)}\$',
+    );
+    for (final old in folder.listSync().whereType<File>()) {
+      if (old.path == file.path || !older.hasMatch(old.uri.pathSegments.last)) {
+        continue;
+      }
+      try {
+        if (!file.existsSync() && await _sha256(old.path) == data.sha256) {
+          old.renameSync(file.path);
+        } else {
+          old.deleteSync();
+        }
+      } on FileSystemException {
+        // Tried again next time.
+      }
+    }
+  }
+
+  static Future<String> _sha256(String path) => Isolate.run(
+    () => sha256.convert(File(path).readAsBytesSync()).toString(),
+  );
 
   /// Finds the files downloaded before. Safe to call more than once.
   Future<void> load() => _scan ??= _load();
 
   Future<void> _load() async {
     for (final d in StudyData.values) {
-      if (!d.bundled && (await _file(d)).existsSync()) _installed.add(d);
+      if (d.bundled) continue;
+      final file = await _file(d);
+      await _adoptOlder(d, file);
+      if (file.existsSync()) _installed.add(d);
     }
     notifyListeners();
   }

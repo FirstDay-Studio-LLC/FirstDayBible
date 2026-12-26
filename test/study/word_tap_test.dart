@@ -89,15 +89,15 @@ void main() {
     expect(find.byKey(const ValueKey('verse-words')), findsOneWidget);
   });
 
-  test('splitWords keeps every character', () {
-    expect(splitWords(' In the  beginning, God'), [
+  test('wordsWithSpaces keeps every character', () {
+    expect(wordsWithSpaces(' In the  beginning, God'), [
       ' In ',
       'the  ',
       'beginning, ',
       'God',
     ]);
-    expect(splitWords('   '), ['   ']);
-    expect(splitWords(' In the  beginning').join(), ' In the  beginning');
+    expect(wordsWithSpaces('   '), ['   ']);
+    expect(wordsWithSpaces(' In the  beginning').join(), ' In the  beginning');
   });
 
   test('plainWord drops punctuation around a word', () {

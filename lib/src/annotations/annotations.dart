@@ -91,6 +91,11 @@ class Annotations extends ChangeNotifier {
   Object? get loadError => _loadError;
   Object? _loadError;
 
+  /// Set while the newest changes couldn't be written, for example because
+  /// the device is full. They are written again with the next change.
+  Object? get saveError => _saveError;
+  Object? _saveError;
+
   /// Whether [load] has finished.
   bool get isLoaded => _loaded;
   bool _loaded = false;
@@ -353,12 +358,13 @@ class Annotations extends ChangeNotifier {
   }
 
   /// Replaces all marks, labels and study pads (such as when restoring a
-  /// backup) and saves them. Clears any earlier [loadError].
+  /// backup) and saves them. Clears any earlier [loadError]. Fails if they
+  /// can't be saved.
   Future<void> replaceAll({
     required Map<VerseRef, VerseMark> marks,
     required Iterable<Label> labels,
     required Iterable<StudyPad> pads,
-  }) {
+  }) async {
     _loadError = null;
     _loaded = true;
     _dirty = false;
@@ -385,7 +391,8 @@ class Annotations extends ChangeNotifier {
     }
     if (!_disposed) notifyListeners();
     _save();
-    return _saving;
+    await _saving;
+    if (_saveError case final error?) throw AnnotationsNotSaved(error);
   }
 
   void _update(VerseRef ref, VerseMark Function(VerseMark) change) {
@@ -420,7 +427,16 @@ class Annotations extends ChangeNotifier {
       pads: _pads.values,
     );
     // Saves run one after another, newest last.
-    _saving = _saving.then((_) => _store.write(text)).catchError((Object _) {});
+    _saving = _saving.then((_) async {
+      final before = _saveError;
+      try {
+        await _store.write(text);
+        _saveError = null;
+      } on Object catch (e) {
+        _saveError = e;
+      }
+      if (_saveError != before && !_disposed) notifyListeners();
+    });
   }
 
   /// Waits for pending saves. Used by tests.
@@ -432,6 +448,16 @@ class Annotations extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
+}
+
+/// Thrown when restored marks, labels and pads couldn't be written.
+class AnnotationsNotSaved implements Exception {
+  const AnnotationsNotSaved(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Bookmarks and notes were not saved: $cause';
 }
 
 /// What an annotations file holds.

@@ -97,6 +97,17 @@ async function uploadAsset(type, attrsRel, file, check) {
   console.error('uploaded ' + fileName);
   return made.id;
 }
+// Puts `files` in the place of the pictures or previews `old`. The old ones stay until the new ones are in, except those
+// that must go first because Apple keeps at most `limit` in a set.
+async function replaceAssets(type, attrsRel, old, files, limit) {
+  const drop = o => call('DELETE', `/${type}/${o.id}`);
+  const first = Math.min(old.length, Math.max(0, old.length + files.length - limit));
+  for (const o of old.slice(0, first)) await drop(o);
+  const ids = [];
+  for (const f of files) ids.push(await uploadAsset(type, attrsRel, f, true));
+  for (const o of old.slice(first)) await drop(o);
+  return ids;
+}
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === 'bundle') {
   console.log(await bundle(a[0], a[1] || a[0]));
@@ -155,9 +166,7 @@ if (cmd === 'bundle') {
   if (!set) set = (await call('POST', '/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: display },
     relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } })).data;
   const old = await call('GET', `/appScreenshotSets/${set.id}/appScreenshots?limit=50`);
-  for (const o of old.data || []) await call('DELETE', `/appScreenshots/${o.id}`);
-  const ids = [];
-  for (const f of files) ids.push(await uploadAsset('appScreenshots', { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } }, f, true));
+  const ids = await replaceAssets('appScreenshots', { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } }, old.data || [], files, 10);
   await call('PATCH', `/appScreenshotSets/${set.id}/relationships/appScreenshots`, { data: ids.map(id => ({ type: 'appScreenshots', id })) });
   console.log(`${files.length} screenshots in ${display} for ${bid} ${v.attributes.versionString}`);
 } else if (cmd === 'previews') {   // replaces one App Preview type (IPHONE_67, IPAD_PRO_3GEN_129) of the version being prepared
@@ -169,9 +178,7 @@ if (cmd === 'bundle') {
   if (!set) set = (await call('POST', '/appPreviewSets', { data: { type: 'appPreviewSets', attributes: { previewType: type },
     relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } })).data;
   const old = await call('GET', `/appPreviewSets/${set.id}/appPreviews?limit=10`);
-  for (const o of old.data || []) await call('DELETE', `/appPreviews/${o.id}`);
-  const ids = [];
-  for (const f of files) ids.push(await uploadAsset('appPreviews', { appPreviewSet: { data: { type: 'appPreviewSets', id: set.id } } }, f, true));
+  const ids = await replaceAssets('appPreviews', { appPreviewSet: { data: { type: 'appPreviewSets', id: set.id } } }, old.data || [], files, 3);
   await call('PATCH', `/appPreviewSets/${set.id}/relationships/appPreviews`, { data: ids.map(id => ({ type: 'appPreviews', id })) });
   console.log(`${files.length} previews in ${type} for ${bid} ${v.attributes.versionString}`);
 } else {

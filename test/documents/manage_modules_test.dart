@@ -140,7 +140,7 @@ void main() {
     testWidgets('can be uninstalled from its row; built-in items say so', (
       tester,
     ) async {
-      File('${temp.path}/${StudyData.easton.fileName}')
+      File('${temp.path}/${StudyData.easton.releaseName}')
           .writeAsBytesSync([1, 2, 3]);
       final studyData = StudyDataStore(
         directory: () async => temp,

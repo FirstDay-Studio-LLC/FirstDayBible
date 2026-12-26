@@ -46,6 +46,64 @@ void main() {
     expect(at(revelation, 22, '21'), 'The last verse.');
   });
 
+  test('a module compressed by chapter is read', () {
+    final files = compressedByChapter(
+      fakeModuleFiles({'JHN.3.16': 'Three sixteen.'}),
+    );
+    final conf = fakeConf(
+      'Small',
+      extra: {'moddrv': 'zText', 'compresstype': 'ZIP'},
+    );
+    final bible = SwordReader.readBible(conf, files);
+    expect(bible.verses(john, 3).single.text, 'Three sixteen.');
+    expect(
+      fakeConf(
+        'Old',
+        extra: {'moddrv': 'zText', 'compresstype': 'LZSS'},
+      ).useDecision.allowed,
+      isFalse,
+    );
+  });
+
+  test('a module with verse numbers of its own is refused', () {
+    for (final (system, allowed) in [
+      ('KJV', true),
+      ('KJVA', true),
+      ('NRSV', true),
+      ('Vulg', false),
+      ('Synodal', false),
+    ]) {
+      expect(
+        fakeConf('V', versification: system).useDecision.allowed,
+        allowed,
+        reason: system,
+      );
+    }
+  });
+
+  test('a note covers the verses after it in its chapter', () {
+    final notes = SwordReader.readCommentary(
+      fakeConf('Notes', commentary: true),
+      fakeModuleFiles({'JHN.3.16': 'About sixteen.', 'JHN.4.2': 'Later.'}),
+    );
+    expect(notes.noteCovering(VerseRef(john, 3, 18)), (
+      verse: 16,
+      note: 'About sixteen.',
+    ));
+    expect(notes.noteCovering(VerseRef(john, 3, 15)), isNull);
+    expect(notes.noteCovering(VerseRef(john, 4, 1)), isNull);
+  });
+
+  test('installing again counts, so kept text is read anew', () async {
+    final store = MemorySwordModuleStore();
+    await store.load();
+    final files = fakeModuleFiles({'JHN.3.16': 'Three sixteen.'});
+    expect(store.installCount('Mine'), 0);
+    await store.installFromFiles(fakeConf('Mine'), files);
+    await store.installFromFiles(fakeConf('Mine'), files);
+    expect(store.installCount('Mine'), 2);
+  });
+
   test('an install that fails leaves the module that was there', () async {
     final folder = Directory.systemTemp.createTempSync('modules');
     addTearDown(() => folder.deleteSync(recursive: true));

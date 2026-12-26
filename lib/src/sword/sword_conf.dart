@@ -122,8 +122,44 @@ class SwordLicencePolicy {
             '(${conf.driver.isEmpty ? 'unknown type' : conf.driver}).',
       );
     }
+    // Read as the King James numbering, other systems would show text under
+    // the wrong verses.
+    if (conf.type != SwordModuleType.dictionary &&
+        !_readableVersifications.contains(
+          conf.versification.trim().toLowerCase(),
+        )) {
+      return SwordLicenceDecision(
+        allowed: false,
+        shortLabel: 'Other verse numbers',
+        reason:
+            'This module numbers its verses another way '
+            '(${conf.versification.trim()}), which FirstDay Bible cannot '
+            'read yet.',
+      );
+    }
+    final compression = conf['compresstype'].trim();
+    if (conf.isCompressedDriver &&
+        compression.isNotEmpty &&
+        compression.toLowerCase() != 'zip') {
+      return SwordLicenceDecision(
+        allowed: false,
+        shortLabel: 'Unsupported',
+        reason:
+            'This module is compressed in a way FirstDay Bible cannot read '
+            'yet ($compression).',
+      );
+    }
     return null;
   }
+
+  /// Verse numbering systems the module reader places correctly. `kjva` is
+  /// `kjv` with the Apocrypha after Malachi, which is left out.
+  static const Set<String> _readableVersifications = {
+    '',
+    'kjv',
+    'kjva',
+    'nrsv',
+  };
 
   /// Whether a module from the reader's own backup can be installed for
   /// their personal use on this device. Only the format matters: the reader

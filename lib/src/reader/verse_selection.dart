@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../annotations/annotations.dart';
 import '../annotations/verse_mark.dart';
 import '../bible/reference.dart';
-import '../share/share_content.dart' show plainVerseText;
+import 'compare_layout.dart' show plainVerseText;
 import 'reader_controller.dart';
 
 /// `3-5, 8` for verses 3, 4, 5 and 8.

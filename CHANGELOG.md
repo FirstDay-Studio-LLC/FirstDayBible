@@ -14,6 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing a module's page while it installs no longer hides that the install failed, and an uninstall that fails says so.
 - When the online library can't be reached, the message says so in plain words.
 - Android: saving a backup over an older, longer one no longer leaves the end of the old one behind.
+- A verse the Bible you are reading leaves out no longer shows, copies or sends the words of the verse before it.
+- Bibles and commentaries that number their verses another way (such as the Vulgate or Synodal numbering) are refused with a reason. They used to show text under the wrong verses.
+- Bibles and commentaries packed by chapter or by verse can be read. Ones packed in a way the app can't read say so instead of opening empty.
+- Importing the same AndBible backup again keeps study pads you have edited since.
+- When bookmarks and notes can't be saved, for example on a full device, the reader says so.
+- Read aloud uses a voice for the Bible's language, says when the device has none, and stops when you switch to an installed Bible.
+- Installing a Bible again shows its new text without restarting the app.
+- A reminder brought back by a restored backup asks for notification permission, and the reminder follows the device's time zone when it is set.
+- The commentaries page shows a note that covers several verses on each of them, stops at the last verse, and names a commentary that can't be opened.
+- The title goes back to the right chapter after tapping a verse further down and scrolling on.
+- Study data saved by an older version of the app is replaced when newer data comes with an update.
+
+### Changed
+- Searching the whole Bible no longer freezes the screen, and searches after the first are many times faster.
+- Installed Bibles, commentaries and dictionaries open away from the screen, and big backups are read there too.
 
 ## [1.1.18] - 2026-12-25
 
