@@ -10,7 +10,10 @@ void main() {
     final file = File('${dir.path}/rating.json');
     var asked = 0, day = 1, year = 2026;
     RatingAsk at() => RatingAsk(
-        file: () async => file, ask: () async => asked++, now: () => DateTime(year, 12, day));
+      file: () async => file,
+      ask: () async => asked++,
+      now: () => DateTime(year, 12, day),
+    );
     for (day = 1; day <= 3; day++) {
       await at().good();
       await at().good(); // twice in a day counts once
