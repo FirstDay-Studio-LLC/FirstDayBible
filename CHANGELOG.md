@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After chapters were marked read on four different days, the app may ask for a rating, with iPhone's own question, once a year at most.
 
 ### Fixed
+- With large text or a small screen, the side menu, module details, commentaries, picture sharing and the Previous and Next buttons no longer run past the edge.
 - Merging a backup now adds the chapters it marks as read. They were left out when this device already had some.
 - A Bible, commentary or dictionary whose install is cut short, by a full device or a closed app, no longer shows as installed with parts missing.
 - A download that stops arriving now ends with a message instead of saying "Installing..." forever.

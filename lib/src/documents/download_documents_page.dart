@@ -313,7 +313,7 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
             final theme = Theme.of(sheetContext);
             final isInstalled = _isInstalled(doc);
             final studyData = StudyData.forDocument(doc.id);
-            return Padding(
+            return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -341,124 +341,140 @@ class _DownloadDocumentsPageState extends State<DownloadDocumentsPage> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        isInstalled ? Icons.check_circle : Icons.download,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        !isInstalled
-                            ? 'Not installed'
-                            : _isBuiltIn(doc)
-                            ? 'Built in'
-                            : 'Installed',
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () => Navigator.of(sheetContext).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => CopyrightDetailPage(document: doc),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isInstalled ? Icons.check_circle : Icons.download,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                !isInstalled
+                                    ? 'Not installed'
+                                    : _isBuiltIn(doc)
+                                    ? 'Built in'
+                                    : 'Installed',
+                              ),
+                            ),
+                          ],
+                        ),
+                        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [TextButton(
+                          onPressed: () => Navigator.of(sheetContext).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  CopyrightDetailPage(document: doc),
+                            ),
                           ),
+                          child: const Text('Copyright'),
                         ),
-                        child: const Text('Copyright'),
-                      ),
-                      if (studyData != null && !isInstalled)
-                        FilledButton(
-                          key: ValueKey('download-${doc.id}'),
-                          onPressed: working
-                              ? null
-                              : () async {
-                                  setSheetState(() => working = true);
-                                  try {
-                                    await _studyData.download(studyData);
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop();
-                                    }
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Downloaded ${doc.title}.',
+                        if (studyData != null && !isInstalled)
+                          FilledButton(
+                            key: ValueKey('download-${doc.id}'),
+                            onPressed: working
+                                ? null
+                                : () async {
+                                    setSheetState(() => working = true);
+                                    try {
+                                      await _studyData.download(studyData);
+                                      if (sheetContext.mounted) {
+                                        Navigator.of(sheetContext).pop();
+                                      }
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Downloaded ${doc.title}.',
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  } on Object {
-                                    if (sheetContext.mounted) {
-                                      setSheetState(() => working = false);
-                                    }
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Could not download ${doc.title}.',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                          child: Text(
-                            working
-                                ? 'Downloading...'
-                                : 'Download (${studyData.sizeLabel})',
-                          ),
-                        ),
-                      if (studyData != null &&
-                          isInstalled &&
-                          !studyData.bundled)
-                        TextButton(
-                          key: ValueKey('remove-${doc.id}'),
-                          onPressed: working
-                              ? null
-                              : () async {
-                                  setSheetState(() => working = true);
-                                  await _uninstall(
-                                    () => _studyData.remove(studyData),
-                                    title: doc.title,
-                                    sheetContext: sheetContext,
-                                    messenger: messenger,
-                                  );
-                                },
-                          child: const Text('Uninstall'),
-                        ),
-                      if (store != null && !isInstalled && catalogEntry != null)
-                        FilledButton(
-                          key: ValueKey('install-sword-${doc.id}'),
-                          onPressed: working
-                              ? null
-                              : () async {
-                                  setSheetState(() => working = true);
-                                  await _installSwordModule(
-                                    store: store,
-                                    entry: catalogEntry,
-                                    doc: doc,
-                                    sheetContext: sheetContext,
-                                    messenger: messenger,
-                                    onFailure: () {
+                                      );
+                                    } on Object {
                                       if (sheetContext.mounted) {
                                         setSheetState(() => working = false);
                                       }
-                                    },
-                                  );
-                                },
-                          child: Text(working ? 'Installing...' : 'Install'),
-                        ),
-                      if (store != null && store.isInstalled(doc.id))
-                        TextButton(
-                          key: ValueKey('remove-sword-${doc.id}'),
-                          onPressed: working
-                              ? null
-                              : () async {
-                                  setSheetState(() => working = true);
-                                  await _uninstall(
-                                    () => store.remove(doc.id),
-                                    title: doc.title,
-                                    sheetContext: sheetContext,
-                                    messenger: messenger,
-                                  );
-                                },
-                          child: const Text('Uninstall'),
-                        ),
-                    ],
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Could not download ${doc.title}.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: Text(
+                              working
+                                  ? 'Downloading...'
+                                  : 'Download (${studyData.sizeLabel})',
+                            ),
+                          ),
+                        if (studyData != null &&
+                            isInstalled &&
+                            !studyData.bundled)
+                          TextButton(
+                            key: ValueKey('remove-${doc.id}'),
+                            onPressed: working
+                                ? null
+                                : () async {
+                                    setSheetState(() => working = true);
+                                    await _uninstall(
+                                      () => _studyData.remove(studyData),
+                                      title: doc.title,
+                                      sheetContext: sheetContext,
+                                      messenger: messenger,
+                                    );
+                                  },
+                            child: const Text('Uninstall'),
+                          ),
+                        if (store != null &&
+                            !isInstalled &&
+                            catalogEntry != null)
+                          FilledButton(
+                            key: ValueKey('install-sword-${doc.id}'),
+                            onPressed: working
+                                ? null
+                                : () async {
+                                    setSheetState(() => working = true);
+                                    await _installSwordModule(
+                                      store: store,
+                                      entry: catalogEntry,
+                                      doc: doc,
+                                      sheetContext: sheetContext,
+                                      messenger: messenger,
+                                      onFailure: () {
+                                        if (sheetContext.mounted) {
+                                          setSheetState(() => working = false);
+                                        }
+                                      },
+                                    );
+                                  },
+                            child: Text(working ? 'Installing...' : 'Install'),
+                          ),
+                        if (store != null && store.isInstalled(doc.id))
+                          TextButton(
+                            key: ValueKey('remove-sword-${doc.id}'),
+                            onPressed: working
+                                ? null
+                                : () async {
+                                    setSheetState(() => working = true);
+                                    await _uninstall(
+                                      () => store.remove(doc.id),
+                                      title: doc.title,
+                                      sheetContext: sheetContext,
+                                      messenger: messenger,
+                                    );
+                                  },
+                            child: const Text('Uninstall'),
+                          ),]),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -739,7 +755,7 @@ class _FilterButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
-        Text(label),
+        Flexible(child: Text(label)),
         const Icon(Icons.arrow_drop_down),
       ],
     ),
