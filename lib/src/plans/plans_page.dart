@@ -429,6 +429,7 @@ class PlanProgressPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Start again?'),
         content: Text(
           'This clears your progress in ${plan.name} and starts it '
@@ -606,6 +607,7 @@ class _JumpDialogState extends State<_JumpDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Jump to a day'),
       content: TextField(
         key: const ValueKey('jump-day'),

@@ -156,6 +156,7 @@ class _PadTitleDialogState extends State<_PadTitleDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
       content: TextField(
         key: const ValueKey('pad-title-field'),

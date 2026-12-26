@@ -153,6 +153,7 @@ Future<void> _confirmRemoveUnreadable(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: Text('Uninstall $name?'),
       content: const Text(
         'This module can no longer be read, so it only takes up space. '
@@ -215,6 +216,7 @@ Future<bool> askToUninstall(
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Uninstall $name?'),
         content: Text(
           '$title will be removed from this device. Your bookmarks, notes '

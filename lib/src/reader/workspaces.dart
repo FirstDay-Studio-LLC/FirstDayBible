@@ -266,6 +266,7 @@ class WorkspacesSheet extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Delete ${w.name}?'),
         content: const Text(
           'Only the workspace is deleted. Your notes, highlights and '
@@ -409,6 +410,7 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: Text(widget.title),
     content: TextField(
       key: const ValueKey('workspace-name'),

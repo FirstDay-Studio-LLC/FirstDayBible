@@ -509,6 +509,7 @@ class _ConfirmReplaceDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       key: const ValueKey('backup-replace-confirm-dialog'),
       title: const Text('Replace all current data?'),
       content: const Text(
