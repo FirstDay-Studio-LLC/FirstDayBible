@@ -98,7 +98,9 @@ class _ContinuousChaptersState extends State<ContinuousChapters> {
       final y = child.localToGlobal(Offset.zero).dy - top;
       if (y <= visibleChapterProbe &&
           y + child.size.height > visibleChapterProbe) {
-        if (index != _visible) {
+        // Also when scrolling stops: a tap on a verse further down may have
+        // moved the title on to its chapter.
+        if (index != _visible || n is ScrollEndNotification) {
           _visible = index;
           widget.onVisible?.call(_chapters[index]);
         }

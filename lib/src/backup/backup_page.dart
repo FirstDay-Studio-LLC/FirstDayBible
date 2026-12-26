@@ -1,6 +1,8 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:io' show File;
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -124,7 +126,7 @@ class _BackupPageState extends State<BackupPage> {
               'Backups larger than 48 MB cannot be imported.',
             );
           }
-          final report = readAndBibleBackup(await File(path).readAsBytes());
+          final report = await _inBackground(path, readAndBibleBackup);
           if (mounted) setState(() => _busy = false);
           if (!mounted) return;
           await _confirmAndApplyBackup(
@@ -136,7 +138,7 @@ class _BackupPageState extends State<BackupPage> {
           if (await File(path).length() > maxBackupFileLength) {
             throw const FormatException('Backup file is too large');
           }
-          final incoming = readBackupBytes(await File(path).readAsBytes());
+          final incoming = await _inBackground(path, readBackupBytes);
           if (mounted) setState(() => _busy = false);
           if (!mounted) return;
           await _confirmAndApplyBackup(incoming, messenger: messenger);
@@ -661,3 +663,8 @@ class _ModulesPreviewDialog extends StatelessWidget {
     );
   }
 }
+
+/// Reads the file at [path] with [read] away from the screen, which a big
+/// backup would freeze.
+Future<T> _inBackground<T>(String path, T Function(Uint8List bytes) read) =>
+    Isolate.run(() => read(File(path).readAsBytesSync()));

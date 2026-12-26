@@ -477,6 +477,21 @@ class ReaderController extends ChangeNotifier {
     );
   }
 
+  /// Forgets the text, or the error, of installed Bibles that [isCurrent]
+  /// says are gone or were installed again, and reads those still open anew.
+  void forgetInstalled(bool Function(String id) isCurrent) {
+    var forgot = false;
+    for (final cache in [_loadedCustom, _errorsCustom]) {
+      final before = cache.length;
+      cache.removeWhere((id, _) => !isCurrent(id));
+      forgot = forgot || cache.length != before;
+    }
+    if (!forgot) return;
+    if (_customTranslation case final conf?) _loadCustom(conf);
+    if (_customCompare case final conf?) _loadCustom(conf);
+    notifyListeners();
+  }
+
   void _finish(BundledBible bible) {
     _loading.remove(bible);
     if (!_disposed) notifyListeners();

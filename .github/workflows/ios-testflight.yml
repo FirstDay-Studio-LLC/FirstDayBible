@@ -3,7 +3,8 @@ name: iOS TestFlight
 # Archives FirstDay Bible for iOS, signs it for the App Store and uploads it to App Store Connect (TestFlight),
 # on a GitHub-hosted Mac (tool/ios/testflight.sh). Started by hand: Actions > iOS TestFlight > Run workflow.
 # The version defaults to 1.0, the App Store version, so the build can be attached to it in App Store Connect.
-# Pull requests that change this pipeline only archive the Release build unsigned (no secrets used, nothing uploaded).
+# Pull requests that change this pipeline archive the Release build unsigned and upload nothing. Those from a branch of
+# this repository also check that the signing secrets still work (check-secrets); forks never get them.
 # Needs these repository secrets (the same ones FirstDaySites and FirstDayDisplayPro use):
 #   IOS_DIST_P12, P12_PASSWORD, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
 on:

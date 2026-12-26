@@ -98,7 +98,7 @@ class _VerseStudySheetState extends State<VerseStudySheet> {
           ref.chapter,
         );
         has =
-            notes.noteForVerse(ref) != null ||
+            notes.noteCovering(ref) != null ||
             notes.noteForChapter(ref.book, ref.chapter) != null;
       } on Object {
         // A damaged commentary doesn't hide the others.

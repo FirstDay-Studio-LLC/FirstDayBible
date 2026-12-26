@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import '../backup/kjv_ordinals.dart' show verseRefToKjvOrdinal;
 import '../bible/books.dart';
 import '../bible/reference.dart';
 import '../sword/sword_reader.dart';
@@ -57,6 +58,7 @@ class _CommentaryPageState extends State<CommentaryPage> {
   Future<List<SwordCommentary>> _loadAll() async {
     final configs = widget.swordStore.installedCommentaries;
     final out = <SwordCommentary>[];
+    final failed = <String>[];
     for (final conf in configs) {
       if (widget.only != null && widget.only != conf.id) continue;
       try {
@@ -68,14 +70,30 @@ class _CommentaryPageState extends State<CommentaryPage> {
           ),
         );
       } on Object {
-        // Ignore a damaged commentary rather than blocking others.
+        // A damaged commentary doesn't block the others.
+        failed.add(conf.title);
       }
     }
+    _unread = failed;
     return out;
   }
 
+  /// Commentaries that couldn't be opened.
+  List<String> _unread = const [];
+
+  String get _unreadMessage =>
+      '${_unread.join(', ')} could not be opened. Uninstall it and download '
+      'it again.';
+
+  bool get _hasNextVerse =>
+      verseRefToKjvOrdinal(
+        VerseRef(_verse.book, _verse.chapter, _verse.verse + 1),
+      ) !=
+      null;
+
   void _stepVerse(int delta) {
-    final next = (_verse.verse + delta).clamp(1, maxVerseNumber);
+    final next = _verse.verse + delta;
+    if (next < 1 || (delta > 0 && !_hasNextVerse)) return;
     if (next == _verse.verse) return;
     setState(() => _verse = VerseRef(_verse.book, _verse.chapter, next));
   }
@@ -97,9 +115,7 @@ class _CommentaryPageState extends State<CommentaryPage> {
             key: const ValueKey('commentary-next-verse'),
             tooltip: 'Next verse',
             icon: const Icon(Icons.chevron_right),
-            onPressed: _verse.verse < maxVerseNumber
-                ? () => _stepVerse(1)
-                : null,
+            onPressed: _hasNextVerse ? () => _stepVerse(1) : null,
           ),
         ],
       ),
@@ -110,6 +126,14 @@ class _CommentaryPageState extends State<CommentaryPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final commentaries = snapshot.data ?? const <SwordCommentary>[];
+          if (commentaries.isEmpty && _unread.isNotEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_unreadMessage, textAlign: TextAlign.center),
+              ),
+            );
+          }
           if (commentaries.isEmpty) {
             return Center(
               child: Padding(
@@ -157,12 +181,15 @@ class _CommentaryPageState extends State<CommentaryPage> {
 
           final entries = <({SwordCommentary module, String body})>[];
           for (final mod in commentaries) {
-            final verseNote = mod.noteForVerse(_verse);
+            final verseNote = mod.noteCovering(_verse);
             final chNote = mod.noteForChapter(_verse.book, _verse.chapter);
             final parts = <String>[
               if (chNote != null && chNote.isNotEmpty)
                 'Chapter ${_verse.chapter}: $chNote',
-              if (verseNote != null && verseNote.isNotEmpty) verseNote,
+              if (verseNote != null)
+                verseNote.verse == _verse.verse
+                    ? verseNote.note
+                    : 'From verse ${verseNote.verse}: ${verseNote.note}',
             ];
             if (parts.isNotEmpty) {
               entries.add((module: mod, body: parts.join('\n\n')));
@@ -175,7 +202,8 @@ class _CommentaryPageState extends State<CommentaryPage> {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   'None of your installed commentaries have notes for '
-                  '${_verse.label}.',
+                  '${_verse.label}.'
+                  '${_unread.isEmpty ? '' : '\n\n$_unreadMessage'}',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -185,6 +213,11 @@ class _CommentaryPageState extends State<CommentaryPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (_unread.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(_unreadMessage),
+                ),
               for (final item in entries)
                 Card.outlined(
                   key: ValueKey('commentary-${item.module.id}'),

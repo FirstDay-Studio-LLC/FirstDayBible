@@ -6,8 +6,8 @@
 //   node tool/android/play_listing.mjs <screenshots folder>
 // with PLAY_SERVICE_ACCOUNT_JSON (the service account's key file, never printed) and PACKAGE.
 //
-// Each kind of picture is replaced on its own: one refused picture doesn't stop the others. What worked is saved, and
-// the run fails at the end if anything didn't.
+// Each kind of picture is tried even if another was refused, so one run shows every problem. If any was refused nothing
+// is saved: its old pictures were already cleared in the edit, and saving would leave the store without them.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,7 +27,8 @@ export function readListing(folder) {
   return l;
 }
 
-/** Saves texts, contact details and `images` ({imageType: [PNG buffers]}) in one edit; returns what failed. */
+/** Saves texts, contact details and `images` ({imageType: [PNG buffers]}) in one edit, or nothing if any picture was
+    refused; returns what failed. */
 export async function putListing(o, { urls = GOOGLE, fetchFn = fetch, log = console.log } = {}) {
   if (!PACKAGES.includes(o.pkg)) throw new Error(`PACKAGE must be one of ${PACKAGES.join(', ')}`);
   const auth = await signIn(o.keyJson, { urls, fetchFn });
@@ -51,7 +52,7 @@ export async function putListing(o, { urls = GOOGLE, fetchFn = fetch, log = cons
       { method: 'PUT', headers: json, body: JSON.stringify({ language, title, shortDescription, fullDescription }) },
       'Saving the texts',
     );
-    log('Texts and contact details saved.');
+    log('Texts and contact details sent.');
     for (const [type, pictures] of Object.entries(o.images)) {
       try {
         const at = `${ed}/listings/${language}/${type}`;
@@ -68,6 +69,11 @@ export async function putListing(o, { urls = GOOGLE, fetchFn = fetch, log = cons
       } catch (e) {
         failed.push(`${type}: ${e.message}`);
       }
+    }
+    if (failed.length) {
+      await fetchFn(`${urls.api}/${ed}`, { method: 'DELETE', headers: auth }).catch(() => {});
+      log('Nothing was saved, because a picture was refused.');
+      return failed;
     }
     await call(fetchFn, `${urls.api}/${ed}:commit`, { method: 'POST', headers: auth }, 'Committing the edit');
     log(`Committed the listing of ${o.pkg}.`);

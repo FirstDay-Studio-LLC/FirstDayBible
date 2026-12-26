@@ -5,7 +5,10 @@ import 'dart:io';
 import 'package:firstday_bible/src/bible/bible_text.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/bundled_bibles.dart';
+import 'package:firstday_bible/src/reader/compare_layout.dart'
+    show plainVerseText;
 import 'package:firstday_bible/src/search/bible_search.dart';
+import 'package:firstday_bible/src/search/search_page.dart' show verseTextAt;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Made-up verses for tests; not Bible text.
@@ -27,6 +30,65 @@ final BibleText sample = BibleText.parse(
 List<String> labels(SearchResults r) => [for (final h in r.hits) h.label];
 
 void main() {
+  test('finds what a word-by-word reading of every verse finds', () async {
+    final kjv = decodeBundledBible(
+      File(BundledBible.kjv.assetPath).readAsBytesSync(),
+    );
+    for (final input in [
+      'the',
+      'bless*',
+      '"in the beginning"',
+      '"the lord thy"',
+      '"lov* the lord"',
+      '"the lor*"',
+      "god's",
+      'grace truth',
+      '150',
+      'zzz',
+    ]) {
+      final query = SearchQuery.parse(input);
+      final expected = [
+        for (final b in kjv.books)
+          for (var c = 1; c <= b.chapterCount; c++)
+            for (final v in kjv.verses(b, c))
+              if (matchVerse(plainVerseText(v.text), query) != null)
+                '${b.name} $c:${v.number}',
+      ];
+      final found = searchBible(kjv, query, limit: 50);
+      expect(found.total, expected.length, reason: input);
+      expect(labels(found), expected.take(50), reason: input);
+      final inSteps = await searchBibleInSteps(kjv, query, limit: 50);
+      expect(inSteps!.total, expected.length, reason: input);
+    }
+  });
+
+  test('wordsOf folds each word and drops the punctuation', () {
+    expect(
+      wordsOf('For God—so “loved” us, 3 times!'),
+      ' for god so loved us 3 times ',
+    );
+    expect(wordsOf('Élan d’Œuvre'), ' elan d oeuvre ');
+    expect(wordsOf(''), ' ');
+  });
+
+  test('a search that was replaced gives nothing', () async {
+    final kjv = decodeBundledBible(
+      File(BundledBible.kjv.assetPath).readAsBytesSync(),
+    );
+    final found = await searchBibleInSteps(
+      kjv,
+      SearchQuery.parse('the'),
+      cancelled: () => true,
+    );
+    expect(found, isNull);
+  });
+
+  test('verseTextAt says nothing for a verse left out', () {
+    final gen = bookByCode('GEN')!;
+    expect(verseTextAt(sample, gen, 1, 4), "The Shepherd's lamp went out.");
+    expect(verseTextAt(sample, gen, 1, 5), isEmpty);
+  });
+
   group('SearchQuery.parse', () {
     test('splits words, phrases and prefixes and folds case', () {
       final q = SearchQuery.parse('Lamp "good  Shepherd" bless*');

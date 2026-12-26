@@ -572,6 +572,9 @@ void _importBookmarksDb(
         title: title,
         entries: [for (final item in padItems.take(maxPadEntries)) item.entry],
         created: timestamp,
+        // AndBible doesn't say when it was changed. Dated long ago, so
+        // importing it again never replaces a pad edited here since.
+        updated: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       ),
     );
   }

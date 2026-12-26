@@ -4,13 +4,14 @@ import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
 
-import '../backup/kjv_ordinals.dart';
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/reference.dart';
 import '../study/dictionary_format.dart';
 import 'sword_conf.dart';
 import 'sword_markup.dart';
+import 'tar_reader.dart' show decodeBounded;
+import 'versifications.dart';
 
 /// Maximum decompressed block size accepted when inflating a SWORD block so
 /// damaged inputs cannot exhaust memory.
@@ -39,6 +40,16 @@ class SwordCommentary {
 
   /// Commentary note for [ref], or null if this module has none.
   String? noteForVerse(VerseRef ref) => verseNotes[ref];
+
+  /// The note on [ref], or the last one before it in the chapter, since one
+  /// note often covers several verses.
+  ({int verse, String note})? noteCovering(VerseRef ref) {
+    for (var v = ref.verse; v > 0; v--) {
+      final note = verseNotes[VerseRef(ref.book, ref.chapter, v)];
+      if (note != null && note.isNotEmpty) return (verse: v, note: note);
+    }
+    return null;
+  }
 
   /// Chapter introduction/overview note for [book] [chapter], if any.
   String? noteForChapter(BibleBook book, int chapter) =>
@@ -267,7 +278,8 @@ class SwordReader {
     final result = List<List<List<_SlotText>>>.generate(
       bibleBooks.length,
       (i) => List<List<_SlotText>>.generate(
-        bibleBooks[i].chapterCount + 1,
+        // Room for Joel's fourth chapter in Hebrew Bibles.
+        bibleBooks[i].chapterCount + (bibleBooks[i].code == 'JOL' ? 2 : 1),
         (_) => <_SlotText>[],
       ),
     );
@@ -275,14 +287,15 @@ class SwordReader {
     final isUtf8 = _isUtf8(conf);
     final isCompressed = conf.isCompressedDriver;
     final fourByte = conf.isFourByteIndex;
-    final otSlots = _kjvTestamentOrdinals(isNt: false);
-    final ntSlots = _kjvTestamentOrdinals(isNt: true);
-    if (conf.versification.toLowerCase() == 'nrsv') _addNrsvVerses(ntSlots);
+    final otSlots = swordSlots(conf.versification, isNt: false);
+    final ntSlots = swordSlots(conf.versification, isNt: true);
     if (only case (final book, final chapter)) {
       for (final slots in [otSlots, ntSlots]) {
         for (var i = 0; i < slots.length; i++) {
           final s = slots[i];
-          if (s?.bookIndex != book.index || s?.chapter != chapter) {
+          // All of Joel and Malachi: their chapters may be moved below.
+          if (s?.bookIndex != book.index ||
+              (s?.chapter != chapter && !_hebrewChapterBooks.contains(book))) {
             slots[i] = null;
           }
         }
@@ -325,13 +338,49 @@ class SwordReader {
       );
     }
 
+    for (final book in _hebrewChapterBooks) {
+      _placeHebrewChapters(book, result[book.index]);
+      if (only case (final wanted, final chapter) when wanted == book) {
+        for (var c = 0; c < result[book.index].length; c++) {
+          if (c != chapter) result[book.index][c].clear();
+        }
+      }
+    }
     return result;
+  }
+
+  /// The books with other chapters in Bibles that follow the Hebrew.
+  static final Set<BibleBook> _hebrewChapterBooks = {
+    bookByCode('JOL')!,
+    bookByCode('MAL')!,
+  };
+
+  /// Moves the verses of [chapters] of [book] if the module has the chapters
+  /// of a Hebrew Bible, so they are found where the others have them.
+  static void _placeHebrewChapters(
+    BibleBook book,
+    List<List<_SlotText>> chapters,
+  ) {
+    final isHebrew = book.code == 'JOL'
+        ? chapters[4].isNotEmpty
+        : chapters[4].isEmpty && chapters[3].any((e) => e.verse > 18);
+    if (!isHebrew) return;
+    final placed = [for (final _ in chapters) <_SlotText>[]];
+    for (final (c, entries) in chapters.indexed) {
+      for (final e in entries) {
+        // The title of a chapter that is not one here.
+        if (book.code == 'JOL' && c == 3 && e.verse == 0) continue;
+        final (chapter, verse) = hebrewChapters(book, c, e.verse);
+        placed[chapter].add(_SlotText(verse, e.text));
+      }
+    }
+    chapters.setAll(0, placed);
   }
 
   static void _populateRawTestament({
     required String prefix,
     required Map<String, Uint8List> files,
-    required List<_SlotCoord?> slots,
+    required List<SwordSlot?> slots,
     required bool fourByte,
     required bool isUtf8,
     required List<List<List<_SlotText>>> out,
@@ -347,7 +396,9 @@ class SwordReader {
 
     for (var i = 0; i < limit; i++) {
       final coord = slots[i];
-      if (coord == null) continue;
+      if (coord == null || coord.chapter >= out[coord.bookIndex].length) {
+        continue;
+      }
       final base = i * recordBytes;
       final offset = view.getUint32(base, Endian.little);
       final length = fourByte
@@ -367,14 +418,19 @@ class SwordReader {
   static void _populateCompressedTestament({
     required String prefix,
     required Map<String, Uint8List> files,
-    required List<_SlotCoord?> slots,
+    required List<SwordSlot?> slots,
     required bool fourByte,
     required bool isUtf8,
     required List<List<List<_SlotText>>> out,
   }) {
-    final bzs = _findWithPrefix(files, prefix, '.bzs');
-    final bzv = _findWithPrefix(files, prefix, '.bzv');
-    final bzz = _findWithPrefix(files, prefix, '.bzz');
+    // The first letter says what one block holds: a book, chapter or verse.
+    final kind = ['b', 'c', 'v'].firstWhere(
+      (k) => _findWithPrefix(files, prefix, '.${k}zs') != null,
+      orElse: () => 'b',
+    );
+    final bzs = _findWithPrefix(files, prefix, '.${kind}zs');
+    final bzv = _findWithPrefix(files, prefix, '.${kind}zv');
+    final bzz = _findWithPrefix(files, prefix, '.${kind}zz');
     if (bzs == null || bzv == null || bzz == null) return;
 
     final blockCount = bzs.length ~/ 12;
@@ -403,11 +459,7 @@ class SwordReader {
       final raw = blocks[blockIndex];
       if (raw == null) return null;
       try {
-        final inflated = ZLibDecoder().convert(raw);
-        if (inflated.length > maxSwordBlockBytes) return null;
-        final buf = inflated is Uint8List
-            ? inflated
-            : Uint8List.fromList(inflated);
+        final buf = decodeBounded(ZLibDecoder(), raw, maxSwordBlockBytes);
         inflatedCache[blockIndex] = buf;
         return buf;
       } on Object {
@@ -422,7 +474,9 @@ class SwordReader {
 
     for (var i = 0; i < limit; i++) {
       final coord = slots[i];
-      if (coord == null) continue;
+      if (coord == null || coord.chapter >= out[coord.bookIndex].length) {
+        continue;
+      }
       final base = i * recordBytes;
       final blockNum = bzvData.getUint32(base, Endian.little);
       final start = bzvData.getUint32(base + 4, Endian.little);
@@ -508,11 +562,7 @@ class SwordReader {
           compOffset,
           compOffset + compSize,
         );
-        final decoded = ZLibDecoder().convert(raw);
-        if (decoded.length > maxSwordBlockBytes) return null;
-        final buf = decoded is Uint8List
-            ? decoded
-            : Uint8List.fromList(decoded);
+        final buf = decodeBounded(ZLibDecoder(), raw, maxSwordBlockBytes);
         inflatedCache[blockNum] = buf;
         return buf;
       } on Object {
@@ -618,90 +668,9 @@ class SwordReader {
   }
 }
 
-class _SlotCoord {
-  const _SlotCoord(this.bookIndex, this.chapter, this.verse);
-
-  final int bookIndex;
-  final int chapter;
-  final int verse;
-}
-
 class _SlotText {
   const _SlotText(this.verse, this.text);
 
   final int verse;
   final String text;
-}
-
-/// Builds canonical KJV slot tables (`slot 0..N`) for OT (`isNt: false`) or NT
-/// (`isNt: true`) using `kjvOrdinalToVerseRef` from `kjv_ordinals.dart`.
-List<_SlotCoord?> _kjvTestamentOrdinals({required bool isNt}) {
-  final firstBook = isNt ? 39 : 0;
-  final lastBook = isNt ? bibleBooks.length - 1 : 38;
-  final startOrdinal = isNt
-      ? verseRefToKjvOrdinal(VerseRef(bibleBooks[39], 1, 1))! - 4
-      : 0;
-  final endOrdinal = verseRefToKjvOrdinal(
-    VerseRef(
-      bibleBooks[lastBook],
-      bibleBooks[lastBook].chapterCount,
-      _lastVerseCount(lastBook),
-    ),
-  )!;
-
-  final slots = List<_SlotCoord?>.filled(
-    endOrdinal - startOrdinal + 1,
-    null,
-    growable: true,
-  );
-
-  // Track chapter intro slots (chapter 1..N verse 0) vs numbered verses.
-  for (var b = firstBook; b <= lastBook; b++) {
-    final book = bibleBooks[b];
-    for (var c = 1; c <= book.chapterCount; c++) {
-      final firstVerseOrd = verseRefToKjvOrdinal(VerseRef(book, c, 1));
-      if (firstVerseOrd == null) continue;
-      final introSlot = (firstVerseOrd - 1) - startOrdinal;
-      if (introSlot >= 0 && introSlot < slots.length) {
-        slots[introSlot] = _SlotCoord(b, c, 0);
-      }
-      for (var v = 1; v <= maxVerseNumber; v++) {
-        final ord = verseRefToKjvOrdinal(VerseRef(book, c, v));
-        if (ord == null) break;
-        final idx = ord - startOrdinal;
-        if (idx >= 0 && idx < slots.length) {
-          slots[idx] = _SlotCoord(b, c, v);
-        }
-      }
-    }
-  }
-  return slots;
-}
-
-/// The NRSV numbering used by some modules (such as newer English ones) is
-/// the KJV's with two more verses: 3 John 15 and Revelation 12:18. Without
-/// them every verse after each one would be read one place too early.
-void _addNrsvVerses(List<_SlotCoord?> ntSlots) {
-  for (final (code, chapter, last) in [('3JN', 1, 14), ('REV', 12, 17)]) {
-    final book = bookByCode(code)!.index;
-    final at = ntSlots.indexWhere(
-      (s) =>
-          s != null &&
-          s.bookIndex == book &&
-          s.chapter == chapter &&
-          s.verse == last,
-    );
-    ntSlots.insert(at + 1, _SlotCoord(book, chapter, last + 1));
-  }
-}
-
-int _lastVerseCount(int bookIndex) {
-  final book = bibleBooks[bookIndex];
-  var v = 1;
-  for (;;) {
-    final next = VerseRef(book, book.chapterCount, v + 1);
-    if (verseRefToKjvOrdinal(next) == null) break;
-    v++;
-  }
-  return v;
 }

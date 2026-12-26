@@ -323,7 +323,8 @@ class ReaderPage extends StatelessWidget {
                 ],
               )
             : text;
-        final bodyWithWarning = annotations.loadError == null
+        final bodyWithWarning =
+            annotations.loadError == null && annotations.saveError == null
             ? mainBody
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -762,8 +763,11 @@ class ReaderPage extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Your saved bookmarks and notes could not be opened. Changes '
-              'made now will not be saved.',
+              annotations.loadError != null
+                  ? 'Your saved bookmarks and notes could not be opened. '
+                        'Changes made now will not be saved.'
+                  : 'Your newest bookmarks and notes could not be saved. '
+                        'Your device may be out of space.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onErrorContainer,
               ),
@@ -1636,7 +1640,7 @@ class _ChapterViewState extends State<ChapterView> with _ScrollToFocus {
       return TextSpan(
         style: textStyle(verse),
         children: [
-          for (final part in splitWords(text))
+          for (final part in wordsWithSpaces(text))
             TextSpan(
               text: part,
               recognizer: (_wordTaps[wordIndex++] ??= TapGestureRecognizer())
@@ -2217,7 +2221,7 @@ class ChapterEnd extends StatelessWidget {
 
 /// Splits [text] into words, each with the spaces after it; leading spaces
 /// stay with the first word. Joined back together they give [text].
-List<String> splitWords(String text) {
+List<String> wordsWithSpaces(String text) {
   final parts = RegExp(r'\s*\S+\s*').allMatches(text).map((m) => m[0]!);
   final list = parts.toList();
   return list.isEmpty ? [text] : list;

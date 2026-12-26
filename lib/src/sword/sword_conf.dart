@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../documents/library.dart';
+import 'versifications.dart' show isKnownVersification;
 
 /// Maximum byte size accepted for a single SWORD `.conf` file.
 const int maxSwordConfBytes = 256 * 1024;
@@ -120,6 +121,31 @@ class SwordLicencePolicy {
         reason:
             'FirstDay Bible cannot read this kind of module yet '
             '(${conf.driver.isEmpty ? 'unknown type' : conf.driver}).',
+      );
+    }
+    // Read as the King James numbering, other systems would show text under
+    // the wrong verses.
+    if (conf.type != SwordModuleType.dictionary &&
+        !isKnownVersification(conf.versification)) {
+      return SwordLicenceDecision(
+        allowed: false,
+        shortLabel: 'Other verse numbers',
+        reason:
+            'This module numbers its verses another way '
+            '(${conf.versification.trim()}), which FirstDay Bible cannot '
+            'read yet.',
+      );
+    }
+    final compression = conf['compresstype'].trim();
+    if (conf.isCompressedDriver &&
+        compression.isNotEmpty &&
+        compression.toLowerCase() != 'zip') {
+      return SwordLicenceDecision(
+        allowed: false,
+        shortLabel: 'Unsupported',
+        reason:
+            'This module is compressed in a way FirstDay Bible cannot read '
+            'yet ($compression).',
       );
     }
     return null;

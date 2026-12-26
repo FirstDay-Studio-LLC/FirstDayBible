@@ -54,13 +54,14 @@ test('saves texts and pictures, then commits', async () => {
   ]);
 });
 
-test('a refused picture is reported and does not stop the others', async () => {
+test('a refused picture is reported, the others are tried, and nothing is saved', async () => {
   const s = stand('/icon');
   const failed = await putListing(opts, { urls, fetchFn: s.fetchFn, log() {} });
   assert.equal(failed.length, 1);
   assert.match(failed[0], /^icon: /);
   assert.ok(s.calls.some((c) => c.includes('/phoneScreenshots?')));
-  assert.ok(s.calls.at(-1).endsWith(':commit'));
+  assert.ok(!s.calls.some((c) => c.endsWith(':commit')));
+  assert.equal(s.calls.at(-1), 'DELETE https://p.test/v3/edits/e1');
 });
 
 test('refused texts commit nothing', async () => {

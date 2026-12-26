@@ -116,8 +116,16 @@ class DailyReminder extends ChangeNotifier {
   Future<void> reload() async {
     final saved = _store.values[SettingKeys.dailyReminder];
     final parsed = ReminderTime.parse(saved);
+    final turnsOn = parsed != null && !_enabled;
     _time = parsed ?? defaultReminderTime;
     _enabled = parsed != null;
+    // A reminder that comes on needs the phone's permission, as when it is
+    // turned on in the settings; without it, it would only seem to be on.
+    if (turnsOn && !await _askPermission()) {
+      _enabled = false;
+      await _save();
+      return;
+    }
     notifyListeners();
     await sync();
   }
@@ -142,18 +150,19 @@ class DailyReminder extends ChangeNotifier {
   /// off).
   Future<bool> setEnabled(bool value) async {
     if (value == _enabled) return true;
-    if (value) {
-      var allowed = false;
-      try {
-        allowed = await _scheduler.requestPermission();
-      } on Object catch (e) {
-        debugPrint('Notification permission request failed: $e');
-      }
-      if (!allowed) return false;
-    }
+    if (value && !await _askPermission()) return false;
     _enabled = value;
     await _save();
     return true;
+  }
+
+  Future<bool> _askPermission() async {
+    try {
+      return await _scheduler.requestPermission();
+    } on Object catch (e) {
+      debugPrint('Notification permission request failed: $e');
+      return false;
+    }
   }
 
   /// Changes the time of the reminder.

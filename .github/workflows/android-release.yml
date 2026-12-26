@@ -239,12 +239,18 @@ jobs:
           awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
             for f in "${files[@]}"; do
-              if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$(basename "$f")"; then
-                echo "::error::Release $TAG already has $(basename "$f"). Published files are not replaced; bump pubspec.yaml instead."
+              name="$(basename "$f")"
+              there="$(gh release view "$TAG" --json assets --jq ".assets[] | select(.name == \"$name\") | .digest // \"unknown\"")"
+              if [ -z "$there" ]; then
+                gh release upload "$TAG" "$f"
+              elif [ "$there" = "sha256:$(sha256sum "$f" | cut -d' ' -f1)" ]; then
+                # The same run, started again after a later step failed.
+                echo "Release $TAG already has this $name."
+              else
+                echo "::error::Release $TAG already has another $name. Published files are not replaced; bump pubspec.yaml instead."
                 exit 1
               fi
             done
-            gh release upload "$TAG" "${files[@]}"
           else
             if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
               git config user.name "github-actions[bot]"

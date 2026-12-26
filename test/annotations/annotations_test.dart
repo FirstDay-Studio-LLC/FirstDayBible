@@ -105,6 +105,30 @@ void main() {
     expect(store.text, 'not json');
   });
 
+  test(
+    'a save that fails is reported, and cleared by one that works',
+    () async {
+      final store = _FullStore();
+      final a = Annotations(store);
+      await a.load();
+      var told = 0;
+      a.addListener(() => told++);
+      a.setNote(john316, 'one');
+      await a.saved;
+      expect(a.saveError, isNotNull);
+      expect(told, 2);
+      await expectLater(
+        a.replaceAll(marks: const {}, labels: const [], pads: const []),
+        throwsA(isA<AnnotationsNotSaved>()),
+      );
+      store.full = false;
+      a.setNote(john316, 'two');
+      await a.saved;
+      expect(a.saveError, isNull);
+      expect(store.text, contains('two'));
+    },
+  );
+
   test('changes made while loading are kept and saved', () async {
     final store = MemoryAnnotationStore(
       encodeAnnotations([
@@ -148,4 +172,15 @@ void main() {
     expect(await store.read(), '{"hello":1}');
     expect(File('${dir.path}/sub/a.json.tmp').existsSync(), isFalse);
   });
+}
+
+/// A store on a device with no space left.
+class _FullStore extends MemoryAnnotationStore {
+  bool full = true;
+
+  @override
+  Future<void> write(String text) async {
+    if (full) throw const FileSystemException('No space left on device');
+    await super.write(text);
+  }
 }

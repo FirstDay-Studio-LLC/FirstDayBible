@@ -8,7 +8,7 @@ import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/reference.dart';
 import '../documents/study_data_prompt.dart';
-import '../reader/compare_layout.dart' show plainVerseText;
+import '../reader/compare_layout.dart' show plainVerseText, verseRange;
 import '../study/interlinear.dart';
 import '../study/strong_search.dart';
 import 'bible_search.dart';
@@ -94,12 +94,14 @@ class _SearchPageState extends State<SearchPage> {
     }
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || run != _runs) return;
-    final results = searchBible(
+    final results = await searchBibleInSteps(
       widget.bible,
       query,
       scope: _scope,
       book: widget.currentBook,
+      cancelled: () => !mounted || run != _runs,
     );
+    if (results == null || !mounted || run != _runs) return;
     setState(() {
       _results = results;
       _busy = false;
@@ -361,7 +363,9 @@ String verseTextAt(BibleText bible, BibleBook book, int chapter, int verse) {
     if (v.first > verse) break;
     found = v;
   }
-  return found == null ? '' : plainVerseText(found.text);
+  // A verse this translation leaves out must not show the one before it.
+  if (found == null || verse > verseRange(found.number).$2) return '';
+  return plainVerseText(found.text);
 }
 
 class _StrongResultList extends StatelessWidget {

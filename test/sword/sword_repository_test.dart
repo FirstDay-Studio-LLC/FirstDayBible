@@ -116,7 +116,7 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
       },
     );
 
-    test('rejects compressed blocks larger than bound cleanly', () async {
+    test('a locked module is refused', () async {
       final store = MemorySwordModuleStore();
       await store.load();
       const locked = SwordConf(
@@ -134,8 +134,17 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
       );
     });
 
-    test('defends against corrupt zlib data in zip round-trip helper', () {
-      expect(zlib.encode([1, 2, 3]), isNotEmpty);
+    test('decompressing stops at the limit and refuses damaged data', () {
+      final big = Uint8List.fromList(zlib.encode(Uint8List(5 << 20)));
+      expect(decodeBounded(zlib.decoder, big, 5 << 20), hasLength(5 << 20));
+      expect(
+        () => decodeBounded(zlib.decoder, big, (5 << 20) - 1),
+        throwsA(isA<DecodedTooLarge>()),
+      );
+      expect(
+        () => decodeBounded(zlib.decoder, Uint8List.fromList([1, 2, 3]), 99),
+        throwsFormatException,
+      );
     });
   });
 }

@@ -1,5 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:typed_data';
+
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
 import '../bible/reference.dart';
@@ -202,7 +204,51 @@ SearchResults searchBible(
   BibleBook? book,
   int limit = maxSearchResults,
 }) {
-  if (query.isEmpty) return const SearchResults([], 0);
+  final found = _Found();
+  for (final _ in _scan(bible, query, scope, book, limit, found)) {}
+  return SearchResults(found.hits, found.total);
+}
+
+/// Like [searchBible], but lets the screen draw between chapters, so a whole
+/// Bible can be searched without a freeze. Null if [cancelled] says a newer
+/// search has taken its place.
+Future<SearchResults?> searchBibleInSteps(
+  BibleText bible,
+  SearchQuery query, {
+  SearchScope scope = SearchScope.wholeBible,
+  BibleBook? book,
+  int limit = maxSearchResults,
+  bool Function()? cancelled,
+}) async {
+  final found = _Found();
+  final step = Stopwatch()..start();
+  for (final _ in _scan(bible, query, scope, book, limit, found)) {
+    if (step.elapsedMilliseconds < _stepMilliseconds) continue;
+    await Future<void>.delayed(Duration.zero);
+    if (cancelled?.call() ?? false) return null;
+    step.reset();
+  }
+  return SearchResults(found.hits, found.total);
+}
+
+/// Half of one frame at 60 a second.
+const int _stepMilliseconds = 8;
+
+class _Found {
+  final List<SearchHit> hits = [];
+  int total = 0;
+}
+
+/// Searches one chapter each time it is asked for the next element.
+Iterable<void> _scan(
+  BibleText bible,
+  SearchQuery query,
+  SearchScope scope,
+  BibleBook? book,
+  int limit,
+  _Found found,
+) sync* {
+  if (query.isEmpty) return;
   final books = switch (scope) {
     SearchScope.wholeBible => bible.books,
     SearchScope.oldTestament => bible.books.where(
@@ -213,32 +259,71 @@ SearchResults searchBible(
     ),
     SearchScope.book => [?book],
   };
-  // A cheap first check: every query word must appear somewhere in the
-  // folded verse text before the verse is split into words.
-  final needles = {
-    for (final term in query.terms)
-      for (final w in term) w.text,
-  };
-  final hits = <SearchHit>[];
-  var total = 0;
+  final needles = [for (final term in query.terms) ?_needle(term)];
+  // A term with a * before its last word can't be looked up as one piece.
+  final exact = needles.length == query.terms.length;
+  final index = _indexes[bible] ??= {};
   for (final b in books) {
     for (var c = 1; c <= b.chapterCount; c++) {
+      final words = index[(b, c)] ??= [
+        for (final verse in bible.verses(b, c)) wordsOf(verse.text),
+      ];
+      var i = 0;
       for (final verse in bible.verses(b, c)) {
-        final folded = foldWord(verse.text);
-        if (!needles.every(folded.contains)) continue;
+        final line = words[i++];
+        if (!needles.every(line.contains)) continue;
+        if (exact && found.hits.length >= limit) {
+          found.total++;
+          continue;
+        }
         final text = plainVerseText(verse.text);
         final matches = matchVerse(text, query);
         if (matches == null) continue;
-        total++;
-        if (hits.length < limit) {
-          hits.add(
+        found.total++;
+        if (found.hits.length < limit) {
+          found.hits.add(
             SearchHit(VerseRef(b, c, verse.first), verse.number, text, matches),
           );
         }
       }
+      yield null;
     }
   }
-  return SearchResults(hits, total);
+}
+
+/// The [wordsOf] each verse, by chapter, kept as long as the Bible is.
+final Expando<Map<(BibleBook, int), List<String>>> _indexes = Expando();
+
+/// What to look for in [wordsOf] a verse to find [term], or null if a word
+/// before the last may be cut short with a `*`.
+String? _needle(List<SearchWord> term) {
+  if (term.take(term.length - 1).any((w) => w.isPrefix)) return null;
+  final words = ' ${term.map((w) => w.text).join(' ')}';
+  return term.last.isPrefix ? words : '$words ';
+}
+
+/// The folded words of [text] (see [foldWord]) with one space around each,
+/// such as ` for god so loved `.
+String wordsOf(String text) {
+  final out = Uint8List(text.length * 2 + 2)..[0] = 0x20;
+  var n = 1;
+  for (var i = 0; i < text.length; i++) {
+    var c = text.codeUnitAt(i);
+    if (c >= 0x41 && c <= 0x5A) c += 0x20;
+    if (c >= 0x61 && c <= 0x7A || c >= 0x30 && c <= 0x39) {
+      out[n++] = c;
+    } else if (c < 0x80 || c >= 0x2010 && c <= 0x2029) {
+      // Punctuation, spaces, dashes and curly quotes.
+      if (out[n - 1] != 0x20) out[n++] = 0x20;
+    } else {
+      final words = [
+        for (final m in _textWord.allMatches(text)) foldWord(m[0]!),
+      ];
+      return ' ${words.join(' ')} ';
+    }
+  }
+  if (out[n - 1] != 0x20) out[n++] = 0x20;
+  return String.fromCharCodes(out, 0, n);
 }
 
 /// The match ranges of [query] in [text], or null if some term is missing.

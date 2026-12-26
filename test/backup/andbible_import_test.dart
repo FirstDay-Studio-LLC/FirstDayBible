@@ -143,6 +143,30 @@ void main() {
       expect(roundTrip.pads.single.entries, hasLength(3));
     });
 
+    test('importing again keeps a study pad edited since', () {
+      Backup import(DateTime now) => readAndBibleBackup(
+        _fixture('synthetic_andbible.abdb.zip'),
+        now: now,
+      ).backup;
+      final first = import(DateTime.utc(2026, 12, 10));
+      final edited = first.pads.single.copyWith(
+        title: 'Mine now',
+        updated: DateTime.utc(2026, 12, 11),
+      );
+      final current = Backup(
+        created: first.created,
+        marks: first.marks,
+        labels: first.labels,
+        pads: [edited],
+        memory: first.memory,
+        plans: first.plans,
+        readingDates: first.readingDates,
+        settings: first.settings,
+      );
+      final merged = mergeBackup(current, import(DateTime.utc(2026, 12, 20)));
+      expect(merged.pads.single.title, 'Mine now');
+    });
+
     test('refuses module backups with a clear message', () {
       expect(
         () => readAndBibleBackup(_fixture('synthetic_andbible.abmd.zip')),

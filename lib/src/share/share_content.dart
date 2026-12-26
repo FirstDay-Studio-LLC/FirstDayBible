@@ -2,6 +2,7 @@
 
 import '../bible/bible_text.dart';
 import '../bible/books.dart';
+import '../reader/compare_layout.dart' show plainVerseText;
 
 /// The most verses one share image can hold, so the image stays readable
 /// and a reasonable size.
@@ -76,7 +77,6 @@ class DayShare extends ShareContent {
   String get fileName => '${_safeName('$planName day $day')}.png';
 }
 
-final RegExp _breaks = RegExp('[$paragraphBreak$lineBreak]+ *');
 final RegExp _unsafe = RegExp('[^A-Za-z0-9]+');
 
 /// Letters and digits only, joined by `-`, so the name is a safe file name
@@ -86,9 +86,6 @@ String _safeName(String s) {
   final short = name.length > 60 ? name.substring(0, 60) : name;
   return short.isEmpty ? 'FirstDay-Bible' : short;
 }
-
-/// Verse text as one line: paragraph and line breaks become spaces.
-String plainVerseText(String text) => text.replaceAll(_breaks, ' ').trim();
 
 /// The verses of [book] [chapter] from [first] to [last] in [bible], or
 /// null when [first] isn't in the chapter. [last] is clamped to the

@@ -33,13 +33,6 @@ class DeviceReminderScheduler implements ReminderScheduler {
 
   Future<void> _setUp() async {
     tz_data.initializeTimeZones();
-    try {
-      final zone = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(zone.identifier));
-    } on Object catch (e) {
-      // Unknown zone: the timezone package falls back to UTC.
-      debugPrint('Local time zone not found: $e');
-    }
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -51,6 +44,17 @@ class DeviceReminderScheduler implements ReminderScheduler {
         ),
       ),
     );
+  }
+
+  /// Asked each time, because the phone may have travelled since.
+  Future<void> _useLocalZone() async {
+    try {
+      final zone = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(zone.identifier));
+    } on Object catch (e) {
+      // Unknown zone: the timezone package falls back to UTC.
+      debugPrint('Local time zone not found: $e');
+    }
   }
 
   @override
@@ -76,6 +80,7 @@ class DeviceReminderScheduler implements ReminderScheduler {
   @override
   Future<void> scheduleDaily(ReminderTime time) async {
     await _init();
+    await _useLocalZone();
     await _plugin.cancel(id: _id);
     await _plugin.zonedSchedule(
       id: _id,

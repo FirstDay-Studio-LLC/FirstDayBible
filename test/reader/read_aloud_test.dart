@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../sword/fake_module.dart';
 import 'fake_bible.dart';
 
 /// Records what it is asked to say. Each line finishes only when the test
@@ -21,12 +22,18 @@ import 'fake_bible.dart';
 class FakeSpeaker implements Speaker {
   final List<String> said = [];
   final List<double> rates = [];
+  final List<String> languages = [];
   int stops = 0;
   Object? failWith;
   Completer<void>? _current;
 
   @override
-  Future<void> speak(String text, {required double rate}) {
+  Future<void> speak(
+    String text, {
+    required double rate,
+    required String language,
+  }) {
+    languages.add(language);
     if (failWith case final error?) return Future.error(error);
     said.add(text);
     rates.add(rate);
@@ -92,6 +99,48 @@ void main() {
       [for (final l in lines) (l.verse, l.text)],
       [(0, 'A psalm of David.'), (1, 'First.'), (2, 'Joined.')],
     );
+  });
+
+  test('voiceLanguage picks the voice for a language', () {
+    const available = ['en-US', 'pt_BR', 'de-DE', 'de-AT', 'zh-Hans-CN'];
+    expect(voiceLanguage(available, 'de'), 'de-DE');
+    expect(voiceLanguage(available, 'de-at'), 'de-AT');
+    expect(voiceLanguage(available, 'pt'), 'pt_BR');
+    expect(voiceLanguage(available, 'grc'), isNull);
+  });
+
+  test('an installed Bible is read in its language, and switching to one '
+      'stops the reading', () async {
+    final german = fakeConf('Deutsch', language: 'de');
+    final reader = ReaderController(
+      loader: FakeBibleLoader().call,
+      installedLoader: (_) async => BibleText.parse(fakeBibleSource('Deutsch')),
+    );
+    await pumpEventQueue();
+    final speaker = FakeSpeaker();
+    var noVoice = 0;
+    final aloud = ReadAloud(
+      reader: reader,
+      speaker: speaker,
+      onNoVoice: () => noVoice++,
+    )..start();
+    await pumpEventQueue();
+    expect(speaker.languages, ['en']);
+
+    reader.setSwordTranslation(german);
+    expect(aloud.state, ReadAloudState.stopped);
+    await pumpEventQueue();
+    aloud.start();
+    await pumpEventQueue();
+    expect(speaker.languages.last, 'de');
+    aloud.stop();
+    expect(noVoice, 0);
+
+    speaker.failWith = const NoVoiceFor('de');
+    aloud.start();
+    await pumpEventQueue();
+    expect(aloud.state, ReadAloudState.stopped);
+    expect(noVoice, 1);
   });
 
   test('reads the chapter verse by verse at the chosen speed', () async {

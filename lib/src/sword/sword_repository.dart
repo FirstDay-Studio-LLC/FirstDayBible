@@ -516,6 +516,18 @@ abstract class SwordModuleStore extends ChangeNotifier {
       if (m.type == SwordModuleType.dictionary) m,
   ];
 
+  final Map<String, int> _installs = {};
+
+  /// Goes up each time module [id] is installed, so a copy kept in memory can
+  /// tell that it is out of date.
+  int installCount(String id) => _installs[id] ?? 0;
+
+  void _installed(SwordConf conf) {
+    _modules[conf.id] = conf;
+    _installs[conf.id] = installCount(conf.id) + 1;
+    notifyListeners();
+  }
+
   SwordConf? moduleById(String id) => _modules[id];
 
   bool isInstalled(String id) => _modules.containsKey(id);
@@ -559,8 +571,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
       throw FormatException(decision.reason);
     }
     await writeModule(conf, files);
-    _modules[conf.id] = conf;
-    notifyListeners();
+    _installed(conf);
   }
 
   /// Like [installFromFiles], for a module whose files are still inside the
@@ -580,8 +591,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
       throw FormatException('No module files found for ${conf.id}.');
     }
     await writeModuleFromArchive(conf, archivePath, entries);
-    _modules[conf.id] = conf;
-    notifyListeners();
+    _installed(conf);
   }
 
   /// Removes installed module [id].
@@ -595,8 +605,7 @@ abstract class SwordModuleStore extends ChangeNotifier {
   /// Parses and returns an installed SWORD Bible module.
   Future<BibleText> loadBible(String id) async {
     final conf = _requireModule(id, SwordModuleType.bible);
-    final files = await readModuleFiles(id);
-    return parse(() => SwordReader.readBible(conf, files));
+    return parse(id, (files) => SwordReader.readBible(conf, files));
   }
 
   /// Reads one chapter of an installed SWORD Bible module, without the rest.
@@ -606,9 +615,9 @@ abstract class SwordModuleStore extends ChangeNotifier {
     int chapter,
   ) async {
     final conf = _requireModule(id, SwordModuleType.bible);
-    final files = await readModuleFiles(id);
     return parse(
-      () => SwordReader.readBible(conf, files, only: (book, chapter)),
+      id,
+      (files) => SwordReader.readBible(conf, files, only: (book, chapter)),
     );
   }
 
@@ -619,27 +628,29 @@ abstract class SwordModuleStore extends ChangeNotifier {
     int chapter,
   ) async {
     final conf = _requireModule(id, SwordModuleType.commentary);
-    final files = await readModuleFiles(id);
     return parse(
-      () => SwordReader.readCommentary(conf, files, only: (book, chapter)),
+      id,
+      (files) => SwordReader.readCommentary(conf, files, only: (book, chapter)),
     );
   }
 
-  /// Runs the slow part of opening a module.
-  Future<T> parse<T>(T Function() work) => Future.sync(work);
+  /// Reads the files of module [id] and gives them to [work], the slow part
+  /// of opening a module.
+  Future<T> parse<T>(
+    String id,
+    T Function(Map<String, Uint8List> files) work,
+  ) async => work(await readModuleFiles(id));
 
   /// Parses and returns an installed SWORD commentary module.
   Future<SwordCommentary> loadCommentary(String id) async {
     final conf = _requireModule(id, SwordModuleType.commentary);
-    final files = await readModuleFiles(id);
-    return parse(() => SwordReader.readCommentary(conf, files));
+    return parse(id, (files) => SwordReader.readCommentary(conf, files));
   }
 
   /// Parses and returns an installed SWORD dictionary module.
   Future<BibleDictionary> loadDictionary(String id) async {
     final conf = _requireModule(id, SwordModuleType.dictionary);
-    final files = await readModuleFiles(id);
-    return SwordReader.readDictionary(conf, files);
+    return parse(id, (files) => SwordReader.readDictionary(conf, files));
   }
 
   SwordConf _requireModule(String id, SwordModuleType expected) {
@@ -719,9 +730,18 @@ class DeviceSwordModuleStore extends SwordModuleStore {
 
   final List<String> _unreadable = [];
 
-  /// Away from the screen, which would freeze for a second or more.
+  /// Reads and parses away from the screen, which would freeze for a second
+  /// or more. The files are read there too, so they aren't copied across.
   @override
-  Future<T> parse<T>(T Function() work) => Isolate.run(work);
+  Future<T> parse<T>(
+    String id,
+    T Function(Map<String, Uint8List> files) work,
+  ) => _parseInBackground(_moduleDir(id).path, work);
+
+  static Future<T> _parseInBackground<T>(
+    String path,
+    T Function(Map<String, Uint8List> files) work,
+  ) => Isolate.run(() => work(_readFiles(path)));
 
   @override
   List<String> get unreadableModules => List.unmodifiable(_unreadable);
@@ -792,8 +812,11 @@ class DeviceSwordModuleStore extends SwordModuleStore {
   }
 
   @override
-  Future<Map<String, Uint8List>> readModuleFiles(String id) async {
-    final dir = _moduleDir(id);
+  Future<Map<String, Uint8List>> readModuleFiles(String id) async =>
+      _readFiles(_moduleDir(id).path);
+
+  static Map<String, Uint8List> _readFiles(String path) {
+    final dir = Directory(path);
     if (!dir.existsSync()) return const {};
     final out = <String, Uint8List>{};
     final prefixLen = dir.path.length + 1;
@@ -801,7 +824,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
       if (entity is! File) continue;
       final rel = entity.path.substring(prefixLen).replaceAll('\\', '/');
       if (rel == 'module.conf' || rel == _personalCopyMarker) continue;
-      out[rel] = await entity.readAsBytes();
+      out[rel] = entity.readAsBytesSync();
     }
     return out;
   }
