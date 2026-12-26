@@ -286,12 +286,19 @@ class _TodayCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  TextButton.icon(
-                    key: ValueKey('day-done-${plan.id}'),
-                    icon: Icon(dayDone ? Icons.undo : Icons.done_all),
-                    label: Text(dayDone ? 'Mark day unread' : 'Mark day read'),
-                    onPressed: () => store.setDayDone(plan, shownDay, !dayDone),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        key: ValueKey('day-done-${plan.id}'),
+                        icon: Icon(dayDone ? Icons.undo : Icons.done_all),
+                        label: Text(
+                          dayDone ? 'Mark day unread' : 'Mark day read',
+                        ),
+                        onPressed: () =>
+                            store.setDayDone(plan, shownDay, !dayDone),
+                      ),
+                    ),
                   ),
                 ],
               ),

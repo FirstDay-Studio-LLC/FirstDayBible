@@ -1226,31 +1226,35 @@ class ReaderPage extends StatelessWidget {
       showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
         builder: (context) => SafeArea(
           child: ListenableBuilder(
             listenable: settings,
-            builder: (context, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final d in [
-                  StrongsDisplay.numbers,
-                  StrongsDisplay.words,
-                  StrongsDisplay.off,
-                ])
-                  ListTile(
-                    key: ValueKey('strongs-display-${d.name}'),
-                    title: Text(d.label),
-                    subtitle: Text(d.description),
-                    trailing: settings.strongsDisplay == d
-                        ? const Icon(Icons.check)
-                        : null,
-                    selected: settings.strongsDisplay == d,
-                    onTap: () {
-                      settings.strongsDisplay = d;
-                      Navigator.of(context).pop();
-                    },
-                  ),
-              ],
+            builder: (context, _) => SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final d in [
+                    StrongsDisplay.numbers,
+                    StrongsDisplay.words,
+                    StrongsDisplay.off,
+                  ])
+                    ListTile(
+                      key: ValueKey('strongs-display-${d.name}'),
+                      title: Text(d.label),
+                      subtitle: Text(d.description),
+                      trailing: settings.strongsDisplay == d
+                          ? const Icon(Icons.check)
+                          : null,
+                      selected: settings.strongsDisplay == d,
+                      onTap: () {
+                        settings.strongsDisplay = d;
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -2198,21 +2202,26 @@ class ChapterEnd extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NoDoubleTap(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: onPrevious,
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Previous'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onNext,
-                  icon: const Icon(Icons.chevron_right),
-                  iconAlignment: IconAlignment.end,
-                  label: const Text('Next'),
-                ),
-              ],
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: onPrevious,
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Previous'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onNext,
+                    icon: const Icon(Icons.chevron_right),
+                    iconAlignment: IconAlignment.end,
+                    label: const Text('Next'),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

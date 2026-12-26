@@ -105,7 +105,7 @@ Future<StudyPad?> addVerseToPadWithDialog(
             children: [
               Icon(Icons.add),
               SizedBox(width: 8),
-              Text('New study pad'),
+              Expanded(child: Text('New study pad')),
             ],
           ),
         ),

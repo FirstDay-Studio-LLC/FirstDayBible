@@ -186,9 +186,12 @@ class _SharePreviewPageState extends State<SharePreviewPage> {
                             : null,
                         icon: const Icon(Icons.remove_circle_outline),
                       ),
-                      Text(
-                        at + 1 == 1 ? '1 verse' : '${at + 1} verses',
-                        key: const ValueKey('share-verse-count'),
+                      Flexible(
+                        child: Text(
+                          at + 1 == 1 ? '1 verse' : '${at + 1} verses',
+                          key: const ValueKey('share-verse-count'),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                       IconButton(
                         key: const ValueKey('share-more-verses'),
