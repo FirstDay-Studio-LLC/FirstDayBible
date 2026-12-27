@@ -56,7 +56,7 @@ class _StudyPageState extends State<StudyPage> {
   String _text = '';
 
   Future<List<Lexicon>> _load() {
-    final LexiconLoader load = widget.loader ?? loadBundledLexicon;
+    final LexiconLoader load = widget.loader ?? loadBriefLexicon;
     return Future.wait([for (final l in LexiconLanguage.values) load(l)]);
   }
 

@@ -45,6 +45,10 @@ typedef StrongsDictionaryLoader = Future<Lexicon> Function(
   LexiconLanguage language,
 );
 
+/// STEPBible's brief lexicon, kept once it has been read.
+Future<Lexicon> loadBriefLexicon(LexiconLanguage language) =>
+    loadBundledStrongsDictionary(StrongsDictionary.brief, language);
+
 /// Loads a bundled dictionary, keeping each one once it has been read.
 Future<Lexicon> loadBundledStrongsDictionary(
   StrongsDictionary dictionary,

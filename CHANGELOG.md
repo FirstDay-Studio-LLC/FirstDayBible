@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- A Bible module named ".." in a backup or a repository is refused. Installing one could have deleted the app's saved notes and modules.
+- Compare translations shows both Bibles when an installed one has the same short name as a built-in one. It kept loading before.
+- Tapping into a second reading window no longer moves the first one back to an older verse.
+- A name or note that is too long is never cut through the middle of an emoji.
+- Backslashes in installed dictionaries show once, not twice.
+- The suggested name of a backup file has today's date in your own time zone.
 
 ## [1.1.19] - 2026-12-26
 

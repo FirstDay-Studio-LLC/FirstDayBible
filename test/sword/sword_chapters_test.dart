@@ -178,6 +178,25 @@ void main() {
     expect(store.installCount('Mine'), 2);
   });
 
+  test('a module named after a folder above is refused', () async {
+    final root = Directory.systemTemp.createTempSync('support');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final notes = File('${root.path}/annotations.json')
+      ..writeAsStringSync('{}');
+    final store = DeviceSwordModuleStore(Directory('${root.path}/modules'));
+    await store.load();
+    final files = fakeModuleFiles({'JHN.3.16': 'Three sixteen.'});
+    for (final id in ['.', '..', '.hidden']) {
+      await expectLater(
+        store.installFromFiles(fakeConf(id), files),
+        throwsA(anything),
+        reason: id,
+      );
+      expect(SwordModuleList.validId.hasMatch(id), isFalse);
+    }
+    expect(notes.existsSync(), isTrue);
+  });
+
   test('an install that fails leaves the module that was there', () async {
     final folder = Directory.systemTemp.createTempSync('modules');
     addTearDown(() => folder.deleteSync(recursive: true));

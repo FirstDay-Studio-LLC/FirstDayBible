@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../bible/reference.dart';
+import '../plans/plan_progress.dart' show dateCode, parseDateCode;
 import '../settings/settings_store.dart';
 import 'memory_text.dart';
 
@@ -41,7 +42,7 @@ class MemoryVerse {
     'ref': ref.code,
     'level': level.index,
     'count': practiceCount,
-    if (lastPracticed case final d?) 'last': _dateCode(d),
+    if (lastPracticed case final d?) 'last': dateCode(d),
   };
 
   /// Reads a saved entry, or returns null if [json] isn't a valid one.
@@ -58,23 +59,9 @@ class MemoryVerse {
       ref,
       level: MemoryLevel.fromIndex(json['level']),
       practiceCount: count is int && count >= 0 ? count : 0,
-      lastPracticed: last is String ? _parseDate(last) : null,
+      lastPracticed: last is String ? parseDateCode(last) : null,
     );
   }
-}
-
-String _dateCode(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
-
-final RegExp _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
-
-DateTime? _parseDate(String text) {
-  final m = _date.firstMatch(text);
-  if (m == null) return null;
-  final date = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
-  return _dateCode(date) == text ? date : null;
 }
 
 /// The reader's memory verses, newest first. Saved with the settings after

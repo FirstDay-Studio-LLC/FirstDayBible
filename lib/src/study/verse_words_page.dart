@@ -10,6 +10,7 @@ import '../bible/reference.dart';
 import '../settings/app_settings.dart';
 import 'lexicon.dart';
 import 'strong_definition_page.dart';
+import 'study_message.dart';
 import 'study_page.dart';
 import 'tagged_text.dart';
 
@@ -77,7 +78,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
         (await (widget.loader ?? loadBundledStrongs)(widget.bible))
             ?.forVerse(widget.verse);
     if (tagged == null) return (null, const <Lexicon>[]);
-    final LexiconLoader load = widget.lexiconLoader ?? loadBundledLexicon;
+    final LexiconLoader load = widget.lexiconLoader ?? loadBriefLexicon;
     final lexicons = await Future.wait([
       for (final l in LexiconLanguage.values) load(l),
     ]);
@@ -91,7 +92,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     StrongsDictionary dictionary,
     LexiconLanguage language,
   ) => dictionary == StrongsDictionary.brief
-      ? (widget.lexiconLoader ?? loadBundledLexicon)(language)
+      ? (widget.lexiconLoader ?? loadBriefLexicon)(language)
       : loadBundledStrongsDictionary(dictionary, language);
 
   @override
@@ -108,7 +109,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
         future: _data,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const _Message(
+            return const StudyMessage(
               key: ValueKey('words-error'),
               text: "The Strong's numbers could not be read.",
             );
@@ -118,7 +119,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
           }
           final (tagged, lexicons) = snapshot.requireData;
           if (tagged == null) {
-            return _Message(
+            return StudyMessage(
               key: const ValueKey('words-missing'),
               text:
                   "Strong's numbers for the ${widget.bible.name} are not "
@@ -154,7 +155,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     final shown = showAll ? words : matches;
     final header = [
       if (word != null && matches.isEmpty && words.isNotEmpty)
-        _Message(
+        StudyMessage(
           key: const ValueKey('word-untagged'),
           text:
               '"${plainWord(word)}" has no Strong\'s number in this verse. '
@@ -178,7 +179,7 @@ class _VerseWordsPageState extends State<VerseWordsPage> {
     if (words.isEmpty) {
       return ListView(
         children: [
-          const _Message(
+          const StudyMessage(
             key: ValueKey('words-none'),
             text: "This verse has no Strong's numbers.",
           ),
@@ -250,18 +251,6 @@ class _WordTile extends StatelessWidget {
       onTap: onOpen,
     );
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Center(child: Text(text, textAlign: TextAlign.center)),
-  );
 }
 
 /// The lexicon entries for a Strong's number from the tagged text. A number

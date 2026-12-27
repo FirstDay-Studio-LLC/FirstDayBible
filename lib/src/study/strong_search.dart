@@ -113,8 +113,6 @@ class StrongHit {
 class StrongResults {
   const StrongResults(this.hits, this.verseTotal, this.wordTotal);
 
-  static const StrongResults empty = StrongResults([], 0, 0);
-
   /// The first [maxStrongResults] verses, in Bible order.
   final List<StrongHit> hits;
 

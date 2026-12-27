@@ -39,60 +39,32 @@ const double maxTextSize = 32;
 class AppSettings extends ChangeNotifier {
   /// Reads saved settings from [store]. Unknown or broken values fall back
   /// to the defaults.
-  AppSettings(this._store)
-    : _themeMode = _readEnum(
-        _store.values[SettingKeys.themeMode],
-        ThemeMode.values,
-        ThemeMode.system,
-      ),
-      _accent = _readEnum(
-        _store.values[SettingKeys.accent],
-        AccentChoice.values,
-        AccentChoice.blue,
-      ),
-      _textSize = _readTextSize(_store.values[SettingKeys.textSize]),
-      _readAloudSpeed = _readEnum(
-        _store.values[SettingKeys.readAloudSpeed],
-        ReadAloudSpeed.values,
-        ReadAloudSpeed.normal,
-      ),
-      _recentKeys = _readRecentKeys(_store.values[SettingKeys.recentBibles]),
-      _history = _readHistory(_store.values[SettingKeys.history]),
-      _pickVerse = _store.values[SettingKeys.pickVerse] == 1,
-      _booksDownColumns = _store.values[SettingKeys.booksDownColumns] == 1,
-      _blackBackground = _store.values[SettingKeys.blackBackground] == 1,
-      _swipeChapters = _store.values[SettingKeys.swipeChapters] != 0,
-      _readingStyle = ReadingStyle.decode(
-        _store.values[SettingKeys.readingStyle],
-      ),
-      _strongsDictionary = _readEnum(
-        _store.values[SettingKeys.strongsDictionary],
-        StrongsDictionary.values,
-        StrongsDictionary.brief,
-      ),
-      _strongsDisplay = _readEnum(
-        _store.values[SettingKeys.strongsDisplay],
-        StrongsDisplay.values,
-        StrongsDisplay.off,
-      );
+  AppSettings(this._store) {
+    _read();
+  }
 
   final SettingsStore _store;
-  ThemeMode _themeMode;
-  AccentChoice _accent;
-  double _textSize;
-  ReadAloudSpeed _readAloudSpeed;
-  List<String> _recentKeys;
-  List<ChapterPlace> _history;
-  bool _pickVerse;
-  bool _booksDownColumns;
-  bool _blackBackground;
-  bool _swipeChapters;
-  StrongsDictionary _strongsDictionary;
-  StrongsDisplay _strongsDisplay;
-  ReadingStyle _readingStyle;
+  late ThemeMode _themeMode;
+  late AccentChoice _accent;
+  late double _textSize;
+  late ReadAloudSpeed _readAloudSpeed;
+  late List<String> _recentKeys;
+  late List<ChapterPlace> _history;
+  late bool _pickVerse;
+  late bool _booksDownColumns;
+  late bool _blackBackground;
+  late bool _swipeChapters;
+  late StrongsDictionary _strongsDictionary;
+  late StrongsDisplay _strongsDisplay;
+  late ReadingStyle _readingStyle;
 
   /// Re-reads every setting from the store (such as after restoring a backup).
   void reload() {
+    _read();
+    notifyListeners();
+  }
+
+  void _read() {
     _themeMode = _readEnum(
       _store.values[SettingKeys.themeMode],
       ThemeMode.values,
@@ -128,7 +100,6 @@ class AppSettings extends ChangeNotifier {
       StrongsDisplay.values,
       StrongsDisplay.off,
     );
-    notifyListeners();
   }
 
   /// Settings that say how the Bible text looks; each workspace keeps its own.

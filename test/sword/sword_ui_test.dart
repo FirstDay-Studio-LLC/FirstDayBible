@@ -32,13 +32,6 @@ class _FakeAbmdIO implements BackupFileIO {
   final Uint8List bytes;
 
   @override
-  Future<Uint8List?> openBinaryFile({
-    int maxBytes = maxBackupFileLength,
-  }) async {
-    return bytes;
-  }
-
-  @override
   Future<PickedFile?> openBinaryFileToDisk({
     int maxBytes = maxModuleArchiveBytes,
   }) async => pickedFileFor(bytes);
@@ -47,11 +40,6 @@ class _FakeAbmdIO implements BackupFileIO {
   Future<int?> freeSpaceBytes() async => freeSpace;
 
   int? freeSpace;
-
-  @override
-  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
-    return null;
-  }
 
   @override
   Future<bool> saveTextFile(

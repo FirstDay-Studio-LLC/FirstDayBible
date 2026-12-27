@@ -59,20 +59,6 @@ class _FakeBackupFileIO implements BackupFileIO {
   }
 
   @override
-  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
-    if (openError != null) throw openError!;
-    return nextOpenText;
-  }
-
-  @override
-  Future<Uint8List?> openBinaryFile({
-    int maxBytes = maxBackupFileLength,
-  }) async {
-    if (openError != null) throw openError!;
-    return nextOpenBytes;
-  }
-
-  @override
   Future<PickedFile?> openBinaryFileToDisk({
     int maxBytes = maxModuleArchiveBytes,
   }) async {

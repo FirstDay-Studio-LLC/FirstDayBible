@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bible/cut_text.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_store.dart';
 
@@ -99,9 +100,7 @@ class Workspace {
 
   static String cleanName(String name) {
     final text = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-    return text.length > maxWorkspaceName
-        ? text.substring(0, maxWorkspaceName).trim()
-        : text;
+    return cutText(text, maxWorkspaceName).trim();
   }
 }
 

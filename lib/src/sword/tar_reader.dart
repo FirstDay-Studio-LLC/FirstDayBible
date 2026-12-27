@@ -46,14 +46,6 @@ class _BoundedSink implements Sink<List<int>> {
   void close() {}
 }
 
-/// One extracted regular file entry from a tar archive.
-class TarEntry {
-  const TarEntry({required this.name, required this.bytes});
-
-  final String name;
-  final Uint8List bytes;
-}
-
 /// Clean-room POSIX ustar tar / `.tar.gz` reader for reading `mods.d.tar.gz`
 /// module catalogues without extra dependencies.
 class TarReader {
