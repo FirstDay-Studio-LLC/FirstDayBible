@@ -239,7 +239,7 @@ class SwordReader {
       final term = SwordMarkup.extractProse(pair.key).trim();
       final body = SwordMarkup.extractProse(pair.body).trim();
       if (term.isEmpty || body.isEmpty) continue;
-      entries.add(DictionaryEntry(term, _escapeDictionaryBody(body)));
+      entries.add(DictionaryEntry(term, _plainDictionaryBody(body)));
     }
     if (entries.isEmpty) {
       throw FormatException(
@@ -259,10 +259,10 @@ class SwordReader {
     );
   }
 
-  /// Escapes backslashes and braces so [DictionaryEntry] stores plain prose
-  /// safely using `#FDDICT1` escaping rules.
-  static String _escapeDictionaryBody(String prose) =>
-      prose.replaceAll('\\', r'\\').replaceAll('{', '(').replaceAll('}', ')');
+  /// Braces mark references in a [DictionaryEntry] body, so plain prose gets
+  /// round brackets instead.
+  static String _plainDictionaryBody(String prose) =>
+      prose.replaceAll('{', '(').replaceAll('}', ')');
 
   static bool _isUtf8(SwordConf conf) {
     final enc = conf['encoding'].trim().toLowerCase();

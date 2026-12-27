@@ -2,6 +2,8 @@
 
 import 'package:flutter/foundation.dart';
 
+import '../bible/cut_text.dart';
+
 /// Longest label name kept, in characters.
 const int maxLabelNameLength = 60;
 
@@ -20,9 +22,7 @@ bool isLabelId(Object? id) => id is String && _labelId.hasMatch(id);
 /// [maxLabelNameLength].
 String cleanLabelName(String name) {
   final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-  return clean.length > maxLabelNameLength
-      ? clean.substring(0, maxLabelNameLength).trimRight()
-      : clean;
+  return cutText(clean, maxLabelNameLength).trimRight();
 }
 
 /// A label the reader made, such as "Promises" or "Prayer", to group

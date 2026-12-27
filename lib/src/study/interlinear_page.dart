@@ -71,7 +71,7 @@ class _InterlinearPageState extends State<InterlinearPage> {
   final ScrollController _scroll = ScrollController();
 
   Future<Lexicon> get lexicon =>
-      _lexicon ??= (widget.lexiconLoader ?? loadBundledLexicon)(
+      _lexicon ??= (widget.lexiconLoader ?? loadBriefLexicon)(
         _hebrew ? LexiconLanguage.hebrew : LexiconLanguage.greek,
       );
 

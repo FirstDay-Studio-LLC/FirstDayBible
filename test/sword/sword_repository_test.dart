@@ -99,7 +99,7 @@ DistributionLicense=Copyrighted; Permission granted to distribute by CrossWire
         );
         expect(withRestricted.length, 2);
 
-        final files = await client.downloadModuleFiles(openOnly.single);
+        final (:files, conf: _) = await client.downloadModule(openOnly.single);
         final store = MemorySwordModuleStore();
         await store.load();
         await store.installFromFiles(openOnly.single.conf, files);

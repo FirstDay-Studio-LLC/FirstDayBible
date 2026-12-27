@@ -8,7 +8,6 @@ import 'package:flutter/services.dart'
 import 'package:material_ui/material_ui.dart' show Rect;
 import 'package:share_plus/share_plus.dart';
 
-import 'backup.dart';
 import 'zip_file_reader.dart' show maxZipFileBytes;
 
 /// Largest AndBible modules backup the reader can pick (well over 250 MB).
@@ -40,16 +39,6 @@ abstract interface class BackupFileIO {
     required String fileName,
     Rect? origin,
   });
-
-  /// Lets the reader pick a backup file and reads its text, or returns null
-  /// if cancelled. Throws [FormatException] if the file is larger than
-  /// [maxBytes].
-  Future<String?> openTextFile({int maxBytes = maxBackupFileLength});
-
-  /// Lets the reader pick a binary backup archive (such as an AndBible `.abdb`
-  /// file) and reads its bytes, or returns null if cancelled. Throws
-  /// [FormatException] if the file is larger than [maxBytes].
-  Future<Uint8List?> openBinaryFile({int maxBytes = maxBackupFileLength});
 
   /// Lets the reader pick a large archive (such as an AndBible `.abmd`
   /// modules backup) and copies it into the app's cache folder without
@@ -112,20 +101,6 @@ class DeviceBackupFileIO implements BackupFileIO {
   }
 
   @override
-  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
-    try {
-      return await _channel.invokeMethod<String>('openTextFile', {
-        'maxBytes': maxBytes,
-      });
-    } on PlatformException catch (e) {
-      if (e.code == 'TOO_LARGE') {
-        throw const FormatException('Backup file is too large');
-      }
-      rethrow;
-    }
-  }
-
-  @override
   Future<PickedFile?> openBinaryFileToDisk({
     int maxBytes = maxModuleArchiveBytes,
   }) async {
@@ -164,22 +139,6 @@ class DeviceBackupFileIO implements BackupFileIO {
       return null;
     } on PlatformException {
       return null;
-    }
-  }
-
-  @override
-  Future<Uint8List?> openBinaryFile({
-    int maxBytes = maxBackupFileLength,
-  }) async {
-    try {
-      return await _channel.invokeMethod<Uint8List>('openBinaryFile', {
-        'maxBytes': maxBytes,
-      });
-    } on PlatformException catch (e) {
-      if (e.code == 'TOO_LARGE') {
-        throw const FormatException('Backup file is too large');
-      }
-      rethrow;
     }
   }
 }

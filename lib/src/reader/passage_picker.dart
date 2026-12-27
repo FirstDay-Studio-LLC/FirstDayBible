@@ -346,47 +346,39 @@ class _PassagePickerState extends State<PassagePicker> {
     );
   }
 
-  Widget _chapterGrid(BuildContext context, BibleBook book) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = Color.alphaBlend(
-      bookGroup(book).hue.withValues(alpha: dark ? 0.30 : 0.16),
-      scheme.surfaceContainerHigh,
-    );
-    return GridView.builder(
-      key: const ValueKey('chapter-grid'),
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 6,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: 1.35,
-      ),
-      itemCount: book.chapterCount,
-      itemBuilder: (context, i) => Material(
-        color: tint,
-        borderRadius: BorderRadius.circular(6),
-        clipBehavior: Clip.antiAlias,
-        key: ValueKey('chapter-${i + 1}'),
-        child: InkWell(
-          onTap: () => _pickChapter(book, i + 1),
-          child: Center(child: Text('${i + 1}')),
-        ),
-      ),
-    );
-  }
+  Widget _chapterGrid(BuildContext context, BibleBook book) => _numberGrid(
+    context,
+    book,
+    'chapter',
+    [for (var i = 1; i <= book.chapterCount; i++) i],
+    (chapter) => _pickChapter(book, chapter),
+  );
 
-  Widget _verseGrid(BuildContext context, BibleBook book, int chapter) {
+  Widget _verseGrid(BuildContext context, BibleBook book, int chapter) =>
+      _numberGrid(
+        context,
+        book,
+        'verse',
+        widget.verses?.call(book, chapter) ?? const [],
+        (verse) => Navigator.of(context)
+            .pop<ChapterChoice>((book: book, chapter: chapter, verse: verse)),
+      );
+
+  Widget _numberGrid(
+    BuildContext context,
+    BibleBook book,
+    String kind,
+    List<int> numbers,
+    ValueChanged<int> onPick,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = Color.alphaBlend(
       bookGroup(book).hue.withValues(alpha: dark ? 0.30 : 0.16),
       scheme.surfaceContainerHigh,
     );
-    final verses = widget.verses?.call(book, chapter) ?? const [];
     return GridView.builder(
-      key: const ValueKey('verse-grid'),
+      key: ValueKey('$kind-grid'),
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -395,19 +387,15 @@ class _PassagePickerState extends State<PassagePicker> {
         crossAxisSpacing: 6,
         childAspectRatio: 1.35,
       ),
-      itemCount: verses.length,
+      itemCount: numbers.length,
       itemBuilder: (context, i) => Material(
-        key: ValueKey('verse-${verses[i]}'),
+        key: ValueKey('$kind-${numbers[i]}'),
         color: tint,
         borderRadius: BorderRadius.circular(6),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).pop<ChapterChoice>((
-            book: book,
-            chapter: chapter,
-            verse: verses[i],
-          )),
-          child: Center(child: Text('${verses[i]}')),
+          onTap: () => onPick(numbers[i]),
+          child: Center(child: Text('${numbers[i]}')),
         ),
       ),
     );

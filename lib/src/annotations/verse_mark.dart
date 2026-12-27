@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../bible/books.dart';
+import '../bible/cut_text.dart';
 import '../bible/reference.dart';
 import 'label.dart';
 
@@ -61,9 +62,7 @@ class VerseMark {
   }) : labels = Set.unmodifiable(
          labels.where(isLabelId).take(maxLabelsPerVerse),
        ),
-       note = note.length > maxNoteLength
-           ? note.substring(0, maxNoteLength)
-           : note,
+       note = cutText(note, maxNoteLength),
        updated = updated ?? created;
 
   final VerseRef ref;

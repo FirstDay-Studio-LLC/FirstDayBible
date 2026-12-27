@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:firstday_bible/src/app.dart';
-import 'package:firstday_bible/src/backup/backup.dart' show maxBackupFileLength;
 import 'package:firstday_bible/src/backup/backup_files.dart';
 import 'package:firstday_bible/src/backup/kjv_ordinals.dart';
 import 'package:firstday_bible/src/bible/books.dart';
@@ -32,13 +31,6 @@ class _FakeAbmdIO implements BackupFileIO {
   final Uint8List bytes;
 
   @override
-  Future<Uint8List?> openBinaryFile({
-    int maxBytes = maxBackupFileLength,
-  }) async {
-    return bytes;
-  }
-
-  @override
   Future<PickedFile?> openBinaryFileToDisk({
     int maxBytes = maxModuleArchiveBytes,
   }) async => pickedFileFor(bytes);
@@ -47,11 +39,6 @@ class _FakeAbmdIO implements BackupFileIO {
   Future<int?> freeSpaceBytes() async => freeSpace;
 
   int? freeSpace;
-
-  @override
-  Future<String?> openTextFile({int maxBytes = maxBackupFileLength}) async {
-    return null;
-  }
 
   @override
   Future<bool> saveTextFile(

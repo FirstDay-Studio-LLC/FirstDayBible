@@ -49,7 +49,7 @@ class BackupService {
   /// Default file name for a backup made today, such as
   /// `firstday-bible-backup-2026-12-10.fdbak.json`.
   String suggestedFileName([DateTime? when]) =>
-      'firstday-bible-backup-${dateCode(when ?? _clock())}.fdbak.json';
+      'firstday-bible-backup-${dateCode((when ?? _clock()).toLocal())}.fdbak.json';
 
   /// Applies [incoming] to every store on this device.
   ///

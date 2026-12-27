@@ -29,7 +29,7 @@ import '../study/lexicon.dart'
     show
         LexiconLoader,
         StrongsDictionary,
-        loadBundledLexicon,
+        loadBriefLexicon,
         loadBundledStrongsDictionary;
 import '../study/strong_definition_page.dart';
 import '../study/strongs_inline.dart';
@@ -943,30 +943,34 @@ class ReaderPage extends StatelessWidget {
       controller.chapter,
       verseStart(number),
     );
-    showVerseActions(
-      context,
-      ref: ref,
-      annotations: annotations,
-      onCopy: () => _copyVerse(context, ref),
-      onSelectMore: controller.compareWithId != null
-          ? null
-          : () => controller.startSelection(ref.book, ref.chapter, ref.verse),
-      onReadAloud: () => readAloud
-        ..use(controller)
-        ..start(fromVerse: ref.verse),
-      onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
-      onShare: () => _shareVerse(context, ref),
-      onCrossReferences: () => _openCrossReferences(context, ref),
-      onCommentaries: onCommentaries == null
-          ? null
-          : () => onCommentaries!(ref),
-      onCompare: () => _openTranslations(context, ref),
-      onWords: () => _openWords(context, ref),
-      word: word,
-      onWord: word == null ? null : () => _openWords(context, ref, word: word),
-      reader: controller,
-      isJumpMarked: () => _jumpMarked(ref, number),
-      onClearJumpMark: controller.clearFocus,
+    unawaited(
+      VerseActionsSheet.show(
+        context,
+        ref: ref,
+        annotations: annotations,
+        onCopy: () => _copyVerse(context, ref),
+        onSelectMore: controller.compareWithId != null
+            ? null
+            : () => controller.startSelection(ref.book, ref.chapter, ref.verse),
+        onReadAloud: () => readAloud
+          ..use(controller)
+          ..start(fromVerse: ref.verse),
+        onMemorize: onMemorize == null ? null : () => onMemorize!(ref),
+        onShare: () => _shareVerse(context, ref),
+        onCrossReferences: () => _openCrossReferences(context, ref),
+        onCommentaries: onCommentaries == null
+            ? null
+            : () => onCommentaries!(ref),
+        onCompare: () => _openTranslations(context, ref),
+        onWords: () => _openWords(context, ref),
+        word: word,
+        onWord: word == null
+            ? null
+            : () => _openWords(context, ref, word: word),
+        reader: controller,
+        isJumpMarked: () => _jumpMarked(ref, number),
+        onClearJumpMark: controller.clearFocus,
+      ),
     );
   }
 
@@ -1270,7 +1274,7 @@ class ReaderPage extends StatelessWidget {
       strong: strong,
       settings: settings,
       loader: (dictionary, language) => dictionary == StrongsDictionary.brief
-          ? (lexiconLoader ?? loadBundledLexicon)(language)
+          ? (lexiconLoader ?? loadBriefLexicon)(language)
           : loadBundledStrongsDictionary(dictionary, language),
       onFindVerses: onFindVerses,
     );

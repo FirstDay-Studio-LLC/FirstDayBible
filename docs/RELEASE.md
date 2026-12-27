@@ -48,7 +48,7 @@ The listing's texts, contact details and feature graphic are in `tool/android/st
 
 ### iOS (`.github/workflows/ios-testflight.yml` and `ios-store-shots.yml`)
 
-1. Run **Actions → iOS TestFlight → Run workflow** on `main` (default `version: 1.0`, matching the App Store Connect listing) to archive, sign, and upload to TestFlight.
+1. Run **Actions → iOS TestFlight → Run workflow** on `main` (leave `version` empty to use the one in `pubspec.yaml`) to archive, sign, and upload to TestFlight.
 2. Run **Actions → iOS App Store screenshots → Run workflow** on `main` (`upload: true`) when refreshed simulator screenshots need to be uploaded to App Store Connect.
 
 ## Deep links readiness note

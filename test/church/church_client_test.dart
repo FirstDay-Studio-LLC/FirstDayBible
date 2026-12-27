@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:firstday_bible/src/church/church_client.dart';
 import 'package:firstday_bible/src/church/church_connection.dart';
 import 'package:firstday_bible/src/church/sermon_notes.dart';
+import 'package:firstday_bible/src/plans/reading_plan.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -118,14 +119,16 @@ void main() {
         expect(uris.last.queryParameters['q'], 'light');
         expect(search.sermons.single.title, 'Light of the World');
 
-        final plan = await client.fetchReadingPlan(
-          Uri.parse('https://grace.firstdaysites.com/plan.fdplan'),
+        final plan = ReadingPlan.parse(
+          await client.fetchReadingPlanSource(
+            Uri.parse('https://grace.firstdaysites.com/plan.fdplan'),
+          ),
         );
         expect(plan.id, 'grace-advent');
         expect(plan.length, 2);
 
         await expectLater(
-          client.fetchReadingPlan(
+          client.fetchReadingPlanSource(
             Uri.parse('http://grace.firstdaysites.com/p'),
           ),
           throwsFormatException,

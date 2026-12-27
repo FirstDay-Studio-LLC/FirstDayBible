@@ -106,19 +106,6 @@ class ChurchClient {
     );
   }
 
-  /// Downloads and validates a church's `#FDPLAN1` reading plan over HTTPS.
-  Future<ReadingPlan> fetchReadingPlan(Uri url) async {
-    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty) {
-      throw FormatException('Only HTTPS plan links are allowed: $url');
-    }
-    final bytes = await _httpGet(url);
-    if (bytes.length > maxPlanFileLength * 2) {
-      throw const FormatException('Reading plan file is too large');
-    }
-    final text = utf8.decode(bytes);
-    return ReadingPlan.parse(text);
-  }
-
   /// Downloads raw UTF-8 source text of a church `#FDPLAN1` reading plan after
   /// verifying it parses cleanly.
   Future<String> fetchReadingPlanSource(Uri url) async {

@@ -8,7 +8,6 @@ import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -19,7 +18,6 @@ class MainActivity : FlutterActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pendingResult: MethodChannel.Result? = null
     private var pendingContent: String? = null
-    private var pendingMaxBytes: Int = DEFAULT_MAX_BYTES
     private var pendingCacheMaxBytes: Long = MAX_CACHE_FILE_BYTES
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -34,18 +32,10 @@ class MainActivity : FlutterActivity() {
                     val content = call.argument<String>("content") ?: ""
                     startSaveTextFile(fileName, content, result)
                 }
-                "openTextFile" -> {
-                    val maxBytes = call.argument<Int>("maxBytes") ?: DEFAULT_MAX_BYTES
-                    startOpenFile(maxBytes, REQUEST_OPEN_FILE, textOnly = true, result = result)
-                }
-                "openBinaryFile" -> {
-                    val maxBytes = call.argument<Int>("maxBytes") ?: DEFAULT_MAX_BYTES
-                    startOpenFile(maxBytes, REQUEST_OPEN_BINARY_FILE, textOnly = false, result = result)
-                }
                 "openBinaryFileToCache" -> {
                     val maxBytes = call.argument<Number>("maxBytes")?.toLong() ?: MAX_CACHE_FILE_BYTES
                     pendingCacheMaxBytes = maxBytes.coerceIn(1L, MAX_CACHE_FILE_BYTES)
-                    startOpenFile(Int.MAX_VALUE, REQUEST_OPEN_FILE_TO_CACHE, textOnly = false, result = result)
+                    startOpenFile(result)
                 }
                 "freeSpaceBytes" -> result.success(filesDir.usableSpace)
                 else -> result.notImplemented()
@@ -98,31 +88,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startOpenFile(
-        maxBytes: Int,
-        requestCode: Int,
-        textOnly: Boolean,
-        result: MethodChannel.Result,
-    ) {
+    private fun startOpenFile(result: MethodChannel.Result) {
         if (pendingResult != null) {
             result.error("BUSY", "Another file picker is already open.", null)
             return
         }
         pendingResult = result
-        pendingMaxBytes = maxBytes.coerceAtLeast(1)
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            if (textOnly) {
-                putExtra(
-                    Intent.EXTRA_MIME_TYPES,
-                    arrayOf("application/json", "text/plain", "application/octet-stream"),
-                )
-            }
         }
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, requestCode)
+            startActivityForResult(intent, REQUEST_OPEN_FILE_TO_CACHE)
         } catch (e: Exception) {
             pendingResult = null
             result.error("UNAVAILABLE", "No file picker is available.", e.message)
@@ -134,8 +112,6 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             REQUEST_SAVE_FILE -> handleSaveResult(resultCode, data?.data)
-            REQUEST_OPEN_FILE -> handleOpenResult(resultCode, data?.data, asText = true)
-            REQUEST_OPEN_BINARY_FILE -> handleOpenResult(resultCode, data?.data, asText = false)
             REQUEST_OPEN_FILE_TO_CACHE -> handleOpenToCacheResult(resultCode, data?.data)
         }
     }
@@ -159,37 +135,6 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     result.error("IO_ERROR", "Could not save backup file.", e.message)
-                }
-            }
-        }
-    }
-
-    private fun handleOpenResult(resultCode: Int, uri: Uri?, asText: Boolean) {
-        val result = pendingResult ?: return
-        val maxBytes = pendingMaxBytes
-        pendingResult = null
-        if (resultCode != Activity.RESULT_OK || uri == null) {
-            result.success(null)
-            return
-        }
-        ioExecutor.execute {
-            try {
-                val bytes = readBounded(uri, maxBytes)
-                if (bytes == null) {
-                    runOnUiThread {
-                        result.error("TOO_LARGE", "Backup file is too large.", null)
-                    }
-                    return@execute
-                }
-                if (asText) {
-                    val text = bytes.toString(Charsets.UTF_8)
-                    runOnUiThread { result.success(text) }
-                } else {
-                    runOnUiThread { result.success(bytes) }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    result.error("IO_ERROR", "Could not read backup file.", e.message)
                 }
             }
         }
@@ -279,22 +224,6 @@ class MainActivity : FlutterActivity() {
 
     private class TooLargeException : Exception()
 
-    private fun readBounded(uri: Uri, maxBytes: Int): ByteArray? {
-        contentResolver.openInputStream(uri)?.use { input ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(16 * 1024)
-            var total = 0
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                if (total > maxBytes) return null
-                output.write(buffer, 0, count)
-            }
-            return output.toByteArray()
-        } ?: throw IllegalStateException("Could not open selected file.")
-    }
-
     override fun onDestroy() {
         ioExecutor.shutdown()
         super.onDestroy()
@@ -305,10 +234,7 @@ class MainActivity : FlutterActivity() {
         private const val OLD_DRIVE_PREFS = "firstday_drive_auth"
         private const val OLD_DRIVE_KEY_ALIAS = "firstday_drive_token_key"
         private const val REQUEST_SAVE_FILE = 4101
-        private const val REQUEST_OPEN_FILE = 4102
-        private const val REQUEST_OPEN_BINARY_FILE = 4103
         private const val REQUEST_OPEN_FILE_TO_CACHE = 4104
-        private const val DEFAULT_MAX_BYTES = 48 * 1024 * 1024
         private const val MAX_CACHE_FILE_BYTES = 512L * 1024 * 1024
         private const val SPACE_MARGIN_BYTES = 64L * 1024 * 1024
     }

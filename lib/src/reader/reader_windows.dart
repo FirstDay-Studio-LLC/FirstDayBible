@@ -187,6 +187,8 @@ class ReaderWindows extends ChangeNotifier {
     if (w.id == _activeId) return;
     _activeId = w.id;
     _aligned = null;
+    // Where it already followed to is not a new jump.
+    w._navigation = w.controller.navigation;
     _changed();
   }
 

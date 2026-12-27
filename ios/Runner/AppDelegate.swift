@@ -12,21 +12,17 @@ import UserNotifications
   // sign-in under this Keychain item, which launch now deletes.
   private static let oldDriveKeychainService = "app.firstdaystudio.bible.google_drive"
   private static let oldDriveKeychainAccount = "refresh_token"
-  private static let defaultMaxBytes = 48 * 1024 * 1024
   private static let maxCacheFileBytes: Int64 = 512 * 1024 * 1024
   private static let spaceMarginBytes: Int64 = 64 * 1024 * 1024
 
   private enum PickerMode {
     case save
-    case openText
-    case openBinary
     case openToCache
   }
 
   private var pendingFileResult: FlutterResult?
-  private var pendingPickerMode: PickerMode = .openText
+  private var pendingPickerMode: PickerMode = .openToCache
   private var pendingExportDir: URL?
-  private var pendingMaxBytes = AppDelegate.defaultMaxBytes
   private var pendingCacheMaxBytes = AppDelegate.maxCacheFileBytes
 
   override func application(
@@ -69,19 +65,11 @@ import UserNotifications
         let fileName = args?["fileName"] as? String ?? "backup.fdbak.json"
         let content = args?["content"] as? String ?? ""
         self.startSaveTextFile(fileName: fileName, content: content, result: result)
-      case "openTextFile":
-        let args = call.arguments as? [String: Any]
-        let maxBytes = args?["maxBytes"] as? Int ?? AppDelegate.defaultMaxBytes
-        self.startOpenFile(maxBytes: maxBytes, mode: .openText, result: result)
-      case "openBinaryFile":
-        let args = call.arguments as? [String: Any]
-        let maxBytes = args?["maxBytes"] as? Int ?? AppDelegate.defaultMaxBytes
-        self.startOpenFile(maxBytes: maxBytes, mode: .openBinary, result: result)
       case "openBinaryFileToCache":
         let args = call.arguments as? [String: Any]
         let requested = (args?["maxBytes"] as? NSNumber)?.int64Value ?? AppDelegate.maxCacheFileBytes
         self.pendingCacheMaxBytes = min(max(1, requested), AppDelegate.maxCacheFileBytes)
-        self.startOpenFile(maxBytes: Int.max - 1, mode: .openToCache, result: result)
+        self.startOpenFile(result: result)
       case "freeSpaceBytes":
         result(AppDelegate.freeSpaceBytes().map { NSNumber(value: $0) })
       default:
@@ -143,7 +131,7 @@ import UserNotifications
     presenter.present(picker, animated: true)
   }
 
-  private func startOpenFile(maxBytes: Int, mode: PickerMode, result: @escaping FlutterResult) {
+  private func startOpenFile(result: @escaping FlutterResult) {
     guard pendingFileResult == nil else {
       result(FlutterError(code: "BUSY", message: "Another file picker is already open.", details: nil))
       return
@@ -153,16 +141,12 @@ import UserNotifications
       return
     }
     pendingFileResult = result
-    pendingPickerMode = mode
-    pendingMaxBytes = max(1, maxBytes)
-    let types: [UTType] = mode == .openText
-      ? [UTType.json, UTType.plainText, UTType.data]
-      : [UTType.zip, UTType.data]
+    pendingPickerMode = .openToCache
     // Large archives: let the picker copy the file into the app's own
     // storage, then move it into the cache folder without reading it.
     let picker = UIDocumentPickerViewController(
-      forOpeningContentTypes: types,
-      asCopy: mode == .openToCache
+      forOpeningContentTypes: [UTType.zip, UTType.data],
+      asCopy: true
     )
     picker.delegate = self
     picker.allowsMultipleSelection = false
@@ -191,7 +175,6 @@ import UserNotifications
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
     let result = pendingFileResult
     let mode = pendingPickerMode
-    let maxBytes = pendingMaxBytes
     pendingFileResult = nil
     cleanupExportTemp()
     if mode == .save {
@@ -202,66 +185,19 @@ import UserNotifications
       result?(nil)
       return
     }
-    if mode == .openToCache {
-      let limit = pendingCacheMaxBytes
-      DispatchQueue.global(qos: .userInitiated).async {
-        let outcome = AppDelegate.moveIntoCache(url, maxBytes: limit)
-        DispatchQueue.main.async {
-          switch outcome {
-          case .success(let (path, size)):
-            result?(["path": path, "size": NSNumber(value: size)])
-          case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 413:
-            result?(FlutterError(code: "TOO_LARGE", message: "File is too large.", details: nil))
-          case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 507:
-            result?(FlutterError(code: "NO_SPACE", message: "Not enough free space.", details: nil))
-          case .failure(let error):
-            result?(FlutterError(code: "IO_ERROR", message: "Could not read the file.", details: error.localizedDescription))
-          }
-        }
-      }
-      return
-    }
+    let limit = pendingCacheMaxBytes
     DispatchQueue.global(qos: .userInitiated).async {
-      let accessed = url.startAccessingSecurityScopedResource()
-      defer {
-        if accessed { url.stopAccessingSecurityScopedResource() }
-      }
-      var coordError: NSError?
-      var readResult: Result<Data, Error> = .success(Data())
-      let coordinator = NSFileCoordinator()
-      coordinator.coordinate(readingItemAt: url, options: [], error: &coordError) { coordinatedUrl in
-        do {
-          let handle = try FileHandle(forReadingFrom: coordinatedUrl)
-          defer { try? handle.close() }
-          let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
-          if data.count > maxBytes {
-            readResult = .failure(
-              NSError(domain: "FirstDayBible", code: 413, userInfo: [NSLocalizedDescriptionKey: "TOO_LARGE"])
-            )
-            return
-          }
-          readResult = .success(data)
-        } catch {
-          readResult = .failure(error)
-        }
-      }
-      if let coordError {
-        readResult = .failure(coordError)
-      }
+      let outcome = AppDelegate.moveIntoCache(url, maxBytes: limit)
       DispatchQueue.main.async {
-        switch readResult {
-        case .success(let data):
-          if mode == .openBinary {
-            result?(FlutterStandardTypedData(bytes: data))
-          } else if let text = String(data: data, encoding: .utf8) {
-            result?(text)
-          } else {
-            result?(FlutterError(code: "IO_ERROR", message: "Selected file is not UTF-8 text.", details: nil))
-          }
+        switch outcome {
+        case .success(let (path, size)):
+          result?(["path": path, "size": NSNumber(value: size)])
         case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 413:
-          result?(FlutterError(code: "TOO_LARGE", message: "Backup file is too large.", details: nil))
+          result?(FlutterError(code: "TOO_LARGE", message: "File is too large.", details: nil))
+        case .failure(let error as NSError) where error.domain == "FirstDayBible" && error.code == 507:
+          result?(FlutterError(code: "NO_SPACE", message: "Not enough free space.", details: nil))
         case .failure(let error):
-          result?(FlutterError(code: "IO_ERROR", message: "Could not read backup file.", details: error.localizedDescription))
+          result?(FlutterError(code: "IO_ERROR", message: "Could not read the file.", details: error.localizedDescription))
         }
       }
     }

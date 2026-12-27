@@ -6,6 +6,7 @@ import '../bible/bible_text.dart';
 import '../bible/reference.dart';
 import '../search/search_page.dart' show verseTextAt;
 import 'cross_references.dart';
+import 'study_message.dart';
 
 /// How many cross references are listed before "Show all".
 const int crossReferencesShownFirst = 25;
@@ -60,7 +61,7 @@ class _CrossReferencesPageState extends State<CrossReferencesPage> {
         future: _refs,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const _Message(
+            return const StudyMessage(
               key: ValueKey('xref-error'),
               text: 'The cross references could not be read.',
             );
@@ -70,7 +71,7 @@ class _CrossReferencesPageState extends State<CrossReferencesPage> {
           }
           final refs = snapshot.data;
           if (refs == null) {
-            return const _Message(
+            return const StudyMessage(
               key: ValueKey('xref-missing'),
               text:
                   'Cross references are not included in this build of '
@@ -101,7 +102,7 @@ class _CrossReferencesPageState extends State<CrossReferencesPage> {
     if (passages.isEmpty) {
       return ListView(
         children: [
-          const _Message(
+          const StudyMessage(
             key: ValueKey('xref-none'),
             text: 'No cross references for this verse.',
           ),
@@ -152,16 +153,4 @@ class _CrossReferencesPageState extends State<CrossReferencesPage> {
     final end = passage.end;
     return end == null || end == start ? text : '$text …';
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Center(child: Text(text, textAlign: TextAlign.center)),
-  );
 }

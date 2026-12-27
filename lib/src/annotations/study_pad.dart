@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 
+import '../bible/cut_text.dart';
 import '../bible/reference.dart';
 import 'label.dart' show isLabelId;
 import 'verse_mark.dart' show maxNoteLength, parseVerseCode;
@@ -23,9 +24,7 @@ bool isPadId(Object? id) => isLabelId(id);
 /// [maxPadTitleLength].
 String cleanPadTitle(String title) {
   final clean = title.trim().replaceAll(RegExp(r'\s+'), ' ');
-  return clean.length > maxPadTitleLength
-      ? clean.substring(0, maxPadTitleLength).trimRight()
-      : clean;
+  return cutText(clean, maxPadTitleLength).trimRight();
 }
 
 /// One entry of a study pad: either verses or the reader's own text.
@@ -93,10 +92,7 @@ final class PadVerses extends PadEntry {
 
 /// Text the reader wrote in a study pad.
 final class PadText extends PadEntry {
-  PadText(super.id, String text)
-    : text = text.length > maxNoteLength
-          ? text.substring(0, maxNoteLength)
-          : text;
+  PadText(super.id, String text) : text = cutText(text, maxNoteLength);
 
   final String text;
 

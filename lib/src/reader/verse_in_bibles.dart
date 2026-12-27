@@ -79,8 +79,9 @@ class VerseInBibles extends StatefulWidget {
 }
 
 class _VerseInBiblesState extends State<VerseInBibles> {
-  /// The verse's text by Bible; empty when that Bible doesn't have it.
-  final Map<String, String> _texts = {};
+  /// The verse's text by place in the list; empty when that Bible doesn't
+  /// have it. An installed Bible can have the short name of a bundled one.
+  final Map<int, String> _texts = {};
   int _run = 0;
 
   @override
@@ -101,7 +102,7 @@ class _VerseInBiblesState extends State<VerseInBibles> {
   Future<void> _load() async {
     final run = ++_run;
     final VerseRef(:book, :chapter, :verse) = widget.verse;
-    for (final source in widget.sources) {
+    for (final (i, source) in widget.sources.indexed) {
       String text;
       try {
         text = verseTextAt(
@@ -115,7 +116,7 @@ class _VerseInBiblesState extends State<VerseInBibles> {
         text = '';
       }
       if (!mounted || run != _run) return;
-      setState(() => _texts[source.label] = text);
+      setState(() => _texts[i] = text);
     }
   }
 
@@ -127,9 +128,13 @@ class _VerseInBiblesState extends State<VerseInBibles> {
       key: const ValueKey('verse-in-bibles'),
       children: [
         for (final (i, source) in widget.sources.indexed)
-          if (_texts[source.label] case final text? when text.isNotEmpty)
+          if (_texts[i] case final text? when text.isNotEmpty)
             ListTile(
-              key: ValueKey('verse-in-${source.label}'),
+              key: ValueKey(
+                source.choice.bundled != null
+                    ? 'verse-in-${source.label}'
+                    : 'verse-in-sword-${source.label}',
+              ),
               selected: i == 0,
               title: Text(
                 source.label,

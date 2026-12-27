@@ -8,6 +8,7 @@ import '../documents/study_data.dart';
 import '../documents/study_data_prompt.dart';
 import '../settings/app_settings.dart';
 import 'lexicon.dart';
+import 'study_message.dart';
 import 'study_page.dart';
 import 'verse_words_page.dart' show lookupTaggedStrong;
 
@@ -127,7 +128,7 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
                   );
                 }
                 if (snapshot.hasError) {
-                  return _Message(
+                  return StudyMessage(
                     key: const ValueKey('definition-error'),
                     text: '${dictionary.label} could not be read.',
                   );
@@ -138,7 +139,7 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
                 final lexicons = snapshot.requireData;
                 final entries = lookupTaggedStrong(lexicons, widget.strong);
                 if (entries.isEmpty) {
-                  return _Message(
+                  return StudyMessage(
                     key: const ValueKey('definition-missing'),
                     text: '${widget.strong} is not in ${dictionary.label}.',
                   );
@@ -167,16 +168,4 @@ class _StrongDefinitionPageState extends State<StrongDefinitionPage> {
       ),
     );
   }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Center(child: Text(text, textAlign: TextAlign.center)),
-  );
 }

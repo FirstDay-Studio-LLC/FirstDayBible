@@ -6,7 +6,7 @@
 # Needs (GitHub Actions secrets as environment variables, never on the command line or in the log):
 #   IOS_DIST_P12, P12_PASSWORD               the Apple Distribution certificate and key (.p12 in base64) and its password
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8    an App Store Connect team API key (App Manager or Admin)
-# BUILD_NAME  the version App Store Connect shows (CFBundleShortVersionString); default 1.0, the store version.
+# BUILD_NAME  the version App Store Connect shows (CFBundleShortVersionString); default: the version in pubspec.yaml.
 # UPLOAD=0 archives and signs without uploading.
 # UNSIGNED=1 needs no secrets: it only proves the Release archive builds (code signing off) and uploads nothing.
 # CHECK_ONLY=1 only checks the shape of the App Store Connect key secrets (never prints them) and stops.
@@ -17,7 +17,7 @@ OUTDIR="${1:?output folder}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TEAM=9NP8R76CN3
 BUNDLE=app.firstdaystudio.bible; NAME="FirstDay Bible"
-BUILD_NAME="${BUILD_NAME:-1.0}"
+BUILD_NAME="${BUILD_NAME:-$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' "$ROOT/pubspec.yaml")}"
 [[ "$BUILD_NAME" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "BUILD_NAME must look like 1.0 or 1.0.1" >&2; exit 1; }
 mkdir -p "$OUTDIR"; OUTDIR="$(cd "$OUTDIR" && pwd)"
 BUILD=$(date -u +%y%m%d%H%M)

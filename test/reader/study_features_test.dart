@@ -90,7 +90,7 @@ void main() {
     expect(find.text('KJV alpha one.'), findsOneWidget);
     expect(find.text('ASV alpha one.'), findsOneWidget);
     expect(find.text('Mine alpha one.'), findsOneWidget);
-    await tap(tester, 'verse-in-Mine');
+    await tap(tester, 'verse-in-sword-Mine');
     expect(subtitle(tester), contains('Mine'));
     expect(store.values[SettingKeys.installedBible], 'Mine');
 
@@ -102,6 +102,21 @@ void main() {
     await tap(tester, 'bibles-verse');
     await tap(tester, 'verse-in-KJV');
     expect(store.values.containsKey(SettingKeys.installedBible), isFalse);
+  });
+
+  testWidgets('an installed Bible with the short name of a bundled one', (
+    tester,
+  ) async {
+    await modules.installFromFiles(
+      fakeConf('ASV'),
+      fakeModuleFiles({'GEN.1.1': 'Another alpha one.'}),
+    );
+    await start(tester);
+    await tap(tester, 'translation-menu');
+    await tap(tester, 'bibles-verse');
+    expect(find.text('ASV alpha one.'), findsOneWidget);
+    expect(find.text('Another alpha one.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets("an installed Bible shows its own Strong's numbers and notes", (
@@ -139,7 +154,7 @@ void main() {
     await tap(tester, 'compare-next');
     expect(find.text('Compare: Genesis 1:2'), findsOneWidget);
     expect(find.text('Mine beta.'), findsOneWidget);
-    await tap(tester, 'verse-in-Mine');
+    await tap(tester, 'verse-in-sword-Mine');
     expect(find.byType(ReaderPage), findsOneWidget);
     expect(subtitle(tester), contains('Mine'));
   });
@@ -190,7 +205,7 @@ void main() {
 
     await tap(tester, 'translation-menu');
     await tap(tester, 'bibles-verse');
-    await tap(tester, 'verse-in-Mine');
+    await tap(tester, 'verse-in-sword-Mine');
     await tester.fling(
       find.byKey(const ValueKey('chapter-scroll')),
       const Offset(-300, 0),

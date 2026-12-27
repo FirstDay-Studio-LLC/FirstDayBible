@@ -148,7 +148,7 @@ class SwordModuleList {
     'firstdaystudio.app',
   };
 
-  static final RegExp validId = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
+  static final RegExp validId = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$');
   static final RegExp _sha256 = RegExp(r'^[0-9a-f]{64}$');
 
   /// The conf keys the list may carry, so a list can't set others (such as
@@ -342,12 +342,6 @@ class SwordRepositoryClient {
     });
     return list;
   }
-
-  /// Downloads and unpacks one [entry] into relative module files, refusing
-  /// anything disallowed by [SwordLicencePolicy].
-  Future<Map<String, Uint8List>> downloadModuleFiles(
-    SwordCatalogEntry entry,
-  ) async => (await downloadModule(entry)).files;
 
   /// Downloads and unpacks one [entry], returning the descriptor to install
   /// with and the module's relative files. A module-list entry must match its
@@ -749,7 +743,7 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     notifyListeners();
   }
 
-  static final RegExp _safeId = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
+  static final RegExp _safeId = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$');
 
   /// Opens `<appSupport>/sword_modules`. Falls back to memory if unavailable.
   static Future<SwordModuleStore> openDefault() async {

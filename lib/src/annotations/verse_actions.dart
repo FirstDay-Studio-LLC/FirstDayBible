@@ -503,49 +503,6 @@ class _NoteDialogState extends State<NoteDialog> {
   }
 }
 
-/// Opens [VerseActionsSheet] without waiting for it to close.
-void showVerseActions(
-  BuildContext context, {
-  required VerseRef ref,
-  required Annotations annotations,
-  VoidCallback? onCopy,
-  VoidCallback? onSelectMore,
-  VoidCallback? onReadAloud,
-  VoidCallback? onMemorize,
-  VoidCallback? onShare,
-  VoidCallback? onCrossReferences,
-  VoidCallback? onCommentaries,
-  VoidCallback? onCompare,
-  VoidCallback? onAskAi,
-  VoidCallback? onWords,
-  String? word,
-  VoidCallback? onWord,
-  Listenable? reader,
-  bool Function()? isJumpMarked,
-  VoidCallback? onClearJumpMark,
-}) => unawaited(
-  VerseActionsSheet.show(
-    context,
-    ref: ref,
-    annotations: annotations,
-    onCopy: onCopy,
-    onSelectMore: onSelectMore,
-    onReadAloud: onReadAloud,
-    onMemorize: onMemorize,
-    onShare: onShare,
-    onCrossReferences: onCrossReferences,
-    onCommentaries: onCommentaries,
-    onCompare: onCompare,
-    onAskAi: onAskAi,
-    onWords: onWords,
-    word: word,
-    onWord: onWord,
-    reader: reader,
-    isJumpMarked: isJumpMarked,
-    onClearJumpMark: onClearJumpMark,
-  ),
-);
-
 /// [word] without the punctuation around it, such as `God` for `God,`.
 String plainWord(String word) => word.trim().replaceAll(
   RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true),
