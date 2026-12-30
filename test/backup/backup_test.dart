@@ -74,7 +74,10 @@ void main() {
     expect(back.pads.single.entries, hasLength(2));
     expect(back.memory.single.practiceCount, 3);
     expect(back.plans.single.done[0], {0, 1});
-    expect(back.readingDates, [DateTime(2026, 12, 1), DateTime(2026, 12, 2)]);
+    expect(back.readingDates, [
+      DateTime.utc(2026, 12, 1),
+      DateTime.utc(2026, 12, 2),
+    ]);
     expect(back.settings, {
       SettingKeys.themeMode: 'dark',
       SettingKeys.textSize: 20,
@@ -130,7 +133,7 @@ void main() {
     final back = readBackup(jsonEncode(json));
     expect(back.memory, hasLength(1));
     expect(back.plans.single.planId, 'nt-90');
-    expect(back.readingDates, [DateTime(2026, 12, 3)]);
+    expect(back.readingDates, [DateTime.utc(2026, 12, 3)]);
     expect(back.settings, {'theme_mode': 'light'});
   });
 
@@ -219,7 +222,7 @@ void main() {
       );
       final merged = mergeBackup(sample(), incoming);
       final plan = merged.plans.single;
-      expect(plan.startDate, DateTime(2026, 12, 1));
+      expect(plan.startDate, DateTime.utc(2026, 12, 1));
       expect(plan.done, {
         0: {0, 1, 2},
         5: {0},

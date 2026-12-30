@@ -41,8 +41,10 @@ enum PlanMode {
   );
 }
 
-/// The local date of [time], with no time of day.
-DateTime dateOnly(DateTime time) => DateTime(time.year, time.month, time.day);
+/// The calendar date of [time] as [time] shows it, with no time of day. Kept
+/// in UTC so that it stays the same date when the phone changes time zone.
+DateTime dateOnly(DateTime time) =>
+    DateTime.utc(time.year, time.month, time.day);
 
 /// Whole days from [from] to [to], ignoring time of day and daylight saving.
 int daysBetween(DateTime from, DateTime to) => DateTime.utc(
@@ -64,7 +66,11 @@ DateTime? parseDateCode(Object? text) {
   if (text is! String) return null;
   final m = _date.firstMatch(text);
   if (m == null) return null;
-  final date = DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  final date = DateTime.utc(
+    int.parse(m[1]!),
+    int.parse(m[2]!),
+    int.parse(m[3]!),
+  );
   return dateCode(date) == text ? date : null;
 }
 
@@ -178,7 +184,7 @@ class PlanProgress {
 
   /// The date planned for [day] in calendar mode.
   DateTime dateOfDay(int day) =>
-      DateTime(startDate.year, startDate.month, startDate.day + day);
+      DateTime.utc(startDate.year, startDate.month, startDate.day + day);
 
   Map<String, Object> toJson() => {
     'id': planId,
@@ -283,12 +289,12 @@ class PlanProgressStore extends ChangeNotifier {
   int get streak {
     var day = today;
     if (!_dates.contains(day)) {
-      day = DateTime(day.year, day.month, day.day - 1);
+      day = DateTime.utc(day.year, day.month, day.day - 1);
     }
     var count = 0;
     while (_dates.contains(day)) {
       count++;
-      day = DateTime(day.year, day.month, day.day - 1);
+      day = DateTime.utc(day.year, day.month, day.day - 1);
     }
     return count;
   }
@@ -347,7 +353,7 @@ class PlanProgressStore extends ChangeNotifier {
       plan.id,
       (p) => switch (p.mode) {
         PlanMode.calendar => p.copyWith(
-          startDate: DateTime(now.year, now.month, now.day - day),
+          startDate: DateTime.utc(now.year, now.month, now.day - day),
         ),
         PlanMode.catchUp => p.copyWith(position: day),
       },
