@@ -451,7 +451,14 @@ class _HomePageState extends State<HomePage> with RouteAware {
     final bible = saved(SettingKeys.installedBible);
     final compare = saved(SettingKeys.installedCompare);
     if (bible != null) reader.setSwordTranslation(bible);
-    if (compare != null) reader.setSwordCompareWith(compare);
+    if (compare != null) {
+      reader.setSwordCompareWith(compare);
+    } else if (bible != null && reader.compareWithId == null) {
+      // Split view beside the bundled Bible that was read before this one: it
+      // was left out, as if it were beside itself.
+      final beside = widget.store.values[SettingKeys.compareWith];
+      if (beside is String) reader.setCompareWith(_bibleFor(beside)?.bundled);
+    }
   }
 
   void _tiltChanged() {

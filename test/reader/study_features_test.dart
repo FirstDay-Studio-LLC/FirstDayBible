@@ -146,6 +146,19 @@ void main() {
     expect(find.textContaining('Mine alpha'), findsOneWidget);
   });
 
+  testWidgets('split view beside an installed Bible comes back with the '
+      'bundled Bible read before it', (tester) async {
+    store.values
+      ..[SettingKeys.book] = 'GEN'
+      ..[SettingKeys.chapter] = 1
+      ..[SettingKeys.translation] = 'KJV'
+      ..[SettingKeys.compareWith] = 'KJV'
+      ..[SettingKeys.installedBible] = 'Mine';
+    await start(tester);
+    expect(subtitle(tester), 'Mine · KJV');
+    expect(store.values[SettingKeys.compareWith], 'KJV');
+  });
+
   testWidgets('compares translations verse by verse', (tester) async {
     await start(tester);
     await menu(tester, 'study-verse-menu');

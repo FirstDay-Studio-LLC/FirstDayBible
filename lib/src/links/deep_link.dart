@@ -82,6 +82,16 @@ sealed class DeepLink {
   /// Parses a [Uri], or returns null if it is not a recognized FirstDay Bible
   /// deep link.
   static DeepLink? tryParseUri(Uri uri) {
+    try {
+      return _parseUri(uri);
+    } on FormatException {
+      // Percent-encoding that isn't text, such as `%FF`, is only noticed when
+      // the path or query is read.
+      return null;
+    }
+  }
+
+  static DeepLink? _parseUri(Uri uri) {
     if (uri.toString().length > maxDeepLinkLength) return null;
     if (uri.userInfo.isNotEmpty) return null;
 

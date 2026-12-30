@@ -55,6 +55,7 @@ void main() {
       expect(greek.search('love').map((e) => e.key), ['G0026', 'G5368']);
       expect(greek.search('to love').single.key, 'G5368');
       expect(greek.search('THEOS').single.key, 'G2316');
+      expect(greek.search('agape').single.key, 'G0026');
       // Accents are ignored.
       expect(greek.search('αγαπη').single.key, 'G0026');
       expect(hebrew.search('god').single.key, 'H0430G');

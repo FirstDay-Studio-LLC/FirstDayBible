@@ -274,6 +274,9 @@ bool _isWordRune(int rune) =>
 /// Greek letters with accents or breathings, mapped to the plain small
 /// letter (generated from Unicode's decompositions).
 const Map<int, int> _greekBase = {
+  // The long e and o of transliterations, such as "agapē".
+  0x113: 0x65,
+  0x14D: 0x6F,
   0x386: 0x3B1,
   0x388: 0x3B5,
   0x389: 0x3B7,

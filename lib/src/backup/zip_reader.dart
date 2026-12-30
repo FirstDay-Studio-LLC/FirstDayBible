@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
 
+import '../sword/tar_reader.dart' show DecodedTooLarge, decodeBounded;
+
 /// Maximum number of entries allowed in a single ZIP archive.
 const int maxZipEntries = 4096;
 
@@ -95,11 +97,9 @@ class ZipReader {
         result = Uint8List.fromList(raw);
       case 8:
         try {
-          final inflated = ZLibDecoder(raw: true).convert(raw);
-          if (inflated.length > maxEntryBytes) {
-            throw const FormatException('Backup archive entry is too large');
-          }
-          result = Uint8List.fromList(inflated);
+          result = decodeBounded(ZLibDecoder(raw: true), raw, maxEntryBytes);
+        } on DecodedTooLarge {
+          throw const FormatException('Backup archive entry is too large');
         } on FormatException {
           rethrow;
         } on Object {

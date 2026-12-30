@@ -106,6 +106,9 @@ void main() {
         'https://firstdaysites.com/bible/pad/a/b',
         'https://firstdaysites.com/bible/note/GEN.999.1',
         'https://firstdaysites.com/bible/JHN.3.16/${'a' * 520}',
+        // Percent-encoding that isn't text.
+        'https://firstdaysites.com/bible/%FF',
+        'firstdaybible://bible/JHN.3.16?t=%FF',
       ]) {
         expect(DeepLink.tryParse(bad), isNull, reason: '$bad');
       }

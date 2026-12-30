@@ -230,6 +230,26 @@ void main() {
     expect(bible.verses(john, 3).single.text, 'Three sixteen.');
   });
 
+  test('installing over a damaged module clears its entry', () async {
+    final folder = Directory.systemTemp.createTempSync('modules');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    Directory('${folder.path}/Mine').createSync();
+    File('${folder.path}/Mine/module.conf').writeAsStringSync('nonsense');
+    final store = DeviceSwordModuleStore(folder);
+    await store.load();
+    expect(store.unreadableModules, ['Mine']);
+
+    await store.installFromFiles(
+      fakeConf('Mine'),
+      fakeModuleFiles({'JHN.3.16': 'Three sixteen.'}),
+    );
+    expect(store.unreadableModules, isEmpty);
+    // Uninstalling the damaged copy must not delete the new one.
+    await store.removeUnreadable('Mine');
+    final bible = await store.loadBible('Mine');
+    expect(bible.verses(john, 3).single.text, 'Three sixteen.');
+  });
+
   test(
     'one chapter is read off the main isolate, without the others',
     () async {

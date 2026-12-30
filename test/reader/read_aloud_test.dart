@@ -11,6 +11,7 @@ import 'package:firstday_bible/src/reader/reader_controller.dart';
 import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,6 +59,31 @@ class FakeSpeaker implements Speaker {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the device says nothing that was stopped while its engine got '
+      'ready', () async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final ready = Completer<void>();
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'awaitSpeakCompletion') await ready.future;
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final speaker = DeviceSpeaker();
+    final speaking = speaker.speak('Beta two.', rate: 0.5, language: 'en');
+    await speaker.stop();
+    ready.complete();
+    await speaking;
+    expect(calls, isNot(contains('speak')));
+
+    await speaker.speak('Gamma two.', rate: 0.5, language: 'en');
+    expect(calls.last, 'speak');
+  });
 
   final gen = bookByCode('GEN')!;
   final jhn = bookByCode('JHN')!;
