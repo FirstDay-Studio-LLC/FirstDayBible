@@ -207,7 +207,9 @@ class Lexicon {
       for (final e in _entries)
         (
           foldForSearch(e.gloss),
-          '${foldForSearch(e.gloss)} ${foldForSearch(e.transliteration)} '
+          // Dots only divide syllables: "sha.lom" is found by "shalom".
+          '${foldForSearch(e.gloss)} '
+              '${foldForSearch(e.transliteration.replaceAll('.', ''))} '
               '${foldForSearch(e.lemma)}',
         ),
     ];

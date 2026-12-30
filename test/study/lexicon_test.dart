@@ -59,6 +59,8 @@ void main() {
       // Accents are ignored.
       expect(greek.search('αγαπη').single.key, 'G0026');
       expect(hebrew.search('god').single.key, 'H0430G');
+      expect(hebrew.search('elohim').single.key, 'H0430G');
+      expect(hebrew.search('e.lo.him').single.key, 'H0430G');
       expect(greek.search('   '), isEmpty);
       expect(greek.search('love', limit: 1), hasLength(1));
     });

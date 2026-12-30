@@ -85,6 +85,34 @@ void main() {
     expect(calls.last, 'speak');
   });
 
+  test('a verse the device fails to say ends with an error', () async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    // As on Android: speak answers when the text was said or stopped, and
+    // an engine error comes as a call of its own.
+    Completer<int>? saying;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'speak') return (saying = Completer<int>()).future;
+      if (call.method == 'stop') saying?.complete(0);
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final speaker = DeviceSpeaker();
+    final speaking = speaker.speak('Beta two.', rate: 0.5, language: 'en');
+    final failed = expectLater(speaking, throwsStateError);
+    await pumpEventQueue();
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('speak.onError', 'Error from TextToSpeech'),
+      ),
+      (_) {},
+    );
+    await failed.timeout(const Duration(seconds: 5));
+  });
+
   final gen = bookByCode('GEN')!;
   final jhn = bookByCode('JHN')!;
   final jud = bookByCode('JUD')!;

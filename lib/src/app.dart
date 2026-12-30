@@ -185,8 +185,9 @@ class _FirstDayBibleAppState extends State<FirstDayBibleApp>
     RouteInformation routeInformation,
   ) async {
     final link = DeepLink.tryParseUri(routeInformation.uri);
-    if (link == null) return false;
-    _deepLinks.dispatch(link);
+    if (link != null) _deepLinks.dispatch(link);
+    // Also when the link isn't one of ours: the navigator would otherwise
+    // open a second reader over this one.
     return true;
   }
 

@@ -58,6 +58,12 @@ class DeviceSpeaker implements Speaker {
 
   Future<void> _setUp() async {
     await _tts.awaitSpeakCompletion(true);
+    // On Android a verse the engine fails to say is only reported here: the
+    // call to speak it would wait for ever, until it is stopped.
+    _tts.setErrorHandler((_) {
+      _failed = true;
+      unawaited(_tts.stop());
+    });
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       // Keep speaking when the ring/silent switch is set to silent.
       await _tts.setSharedInstance(true);
@@ -82,6 +88,9 @@ class DeviceSpeaker implements Speaker {
   /// How often [stop] was called, so that text still waiting for the engine
   /// to get ready isn't said afterwards.
   int _stops = 0;
+
+  /// Whether the engine failed to say the text it was given last.
+  bool _failed = false;
 
   Future<void> _setLanguage(String language) async {
     if (language == _language) return;
@@ -109,7 +118,9 @@ class DeviceSpeaker implements Speaker {
     await _setLanguage(language);
     await _tts.setSpeechRate(rate);
     if (stops != _stops) return;
+    _failed = false;
     await _tts.speak(text);
+    if (_failed) throw StateError('The text to speech engine failed');
   }
 
   @override

@@ -206,6 +206,39 @@ void main() {
     );
   });
 
+  testWidgets('a commentary goes back up with the reader to the top of a '
+      'chapter', (tester) async {
+    await modules.installFromFiles(
+      fakeConf('Long', commentary: true),
+      fakeModuleFiles({
+        'GEN.1.1': 'About the first verse.',
+        'GEN.1.2': 'About the second verse. ' * 200,
+        'GEN.1.3': 'About the third verse. ' * 200,
+      }),
+    );
+    await start(tester);
+    await newWindow(tester);
+    windows(tester).setCommentary(seen(tester).last, 'Long');
+    await tester.pumpAndSettle();
+    double scrolled() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const ValueKey('commentary-scroll')),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .pixels;
+    final all = windows(tester)..activate(seen(tester).first);
+    final gen = bookByCode('GEN')!;
+    all.active.controller.openPassage(Passage.verses(VerseRef(gen, 1, 3)));
+    await tester.pumpAndSettle();
+    expect(scrolled(), greaterThan(0));
+    all.active.controller.goTo(gen, 1);
+    await tester.pumpAndSettle();
+    expect(scrolled(), 0);
+  });
+
   testWidgets('the windows are there again after a restart', (tester) async {
     await start(tester);
     await newWindow(tester);
