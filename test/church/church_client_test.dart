@@ -1,6 +1,8 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:firstday_bible/src/church/church_client.dart';
@@ -178,4 +180,105 @@ void main() {
       },
     );
   });
+
+  test('a redirect off HTTPS is refused, one to HTTPS is followed', () async {
+    Future<(List<Uri>, Object?)> home(String location) async {
+      final http = _RedirectingHttp(location);
+      Object? error;
+      await HttpOverrides.runZoned(() async {
+        try {
+          await ChurchClient().fetchHome('https://grace.example.org');
+        } on FormatException catch (e) {
+          error = e;
+        }
+      }, createHttpClient: (_) => http);
+      return (http.asked, error);
+    }
+
+    final (off, refused) = await home('http://evil.example.org/');
+    expect(off, hasLength(1));
+    expect('$refused', contains('Only HTTPS'));
+
+    final (on, error) = await home('https://www.example.org/home');
+    expect(on.map((u) => u.host), ['grace.example.org', 'www.example.org']);
+    expect(error, isNull);
+  });
+}
+
+/// Sends the first request on to [location], and answers the next one.
+class _RedirectingHttp extends Fake implements HttpClient {
+  _RedirectingHttp(this.location);
+
+  final String location;
+  final List<Uri> asked = [];
+
+  @override
+  Duration? connectionTimeout;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    asked.add(url);
+    return asked.length == 1
+        ? _Request(_Response(302, {'location': location}, ''))
+        : _Request(_Response(200, {}, '{"church":{"name":"Grace"}}'));
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _Request extends Fake implements HttpClientRequest {
+  _Request(this.response);
+
+  final HttpClientResponse response;
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  final HttpHeaders headers = _Headers({});
+
+  @override
+  Future<HttpClientResponse> close() async => response;
+}
+
+class _Response extends Stream<List<int>>
+    with Fake
+    implements HttpClientResponse {
+  _Response(this.statusCode, Map<String, String> headers, this.body)
+    : headers = _Headers(headers);
+
+  @override
+  final int statusCode;
+
+  @override
+  final HttpHeaders headers;
+
+  final String body;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream.value(utf8.encode(body)).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+}
+
+class _Headers extends Fake implements HttpHeaders {
+  _Headers(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  String? value(String name) => values[name];
+
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) =>
+      values[name] = '$value';
 }

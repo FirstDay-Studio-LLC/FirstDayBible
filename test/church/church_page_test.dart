@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'package:firstday_bible/src/app.dart';
 import 'package:firstday_bible/src/church/church_client.dart';
+import 'package:firstday_bible/src/church/church_connection.dart';
+import 'package:firstday_bible/src/church/church_page.dart';
+import 'package:firstday_bible/src/church/sermon_notes.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,5 +148,66 @@ void main() {
         expect(find.text('Connect to church "grace"?'), findsOneWidget);
       },
     );
+
+    testWidgets('a link to another church offers it beside the old one', (
+      tester,
+    ) async {
+      final asked = <String>[];
+      final client = ChurchClient(
+        httpGet: (uri) async {
+          asked.add(uri.host);
+          return utf8.encode(
+            jsonEncode({
+              'church': {'name': uri.host.split('.').first},
+            }),
+          );
+        },
+      );
+      final church = ChurchStore(MemorySettingsStore());
+      final notes = SermonNotesStore(MemorySettingsStore());
+      addTearDown(church.dispose);
+      addTearDown(notes.dispose);
+      await church.saveConnection(
+        ChurchConnection(
+          input: 'oakhill',
+          baseUrl: 'https://oakhill.firstdaysites.com',
+          name: 'oakhill',
+          themeColorHex: '',
+          membersOnly: false,
+          sermonsEnabled: true,
+          readingPlanUrl: '',
+          sermons: const [],
+          lastSyncedUtc: DateTime.utc(2026),
+        ),
+      );
+      Future<void> open(String slug) => tester.pumpWidget(
+        MaterialApp(
+          home: ChurchPage(
+            key: ValueKey(slug),
+            churchStore: church,
+            sermonNotes: notes,
+            client: client,
+            initialInput: slug,
+          ),
+        ),
+      );
+
+      await open('oakhill');
+      expect(find.byKey(const ValueKey('church-input')), findsNothing);
+
+      await open('grace');
+      expect(find.text('oakhill'), findsOneWidget);
+      // Refresh stays with the church it belongs to.
+      await tester.tap(find.byKey(const ValueKey('church-refresh-button')));
+      await tester.pumpAndSettle();
+      expect(asked, ['oakhill.firstdaysites.com']);
+      expect(church.connection!.name, 'oakhill');
+
+      await tester.tap(find.byKey(const ValueKey('church-connect-button')));
+      await tester.pumpAndSettle();
+      expect(church.connection!.name, 'grace');
+      expect(find.byKey(const ValueKey('church-input')), findsNothing);
+      expect(find.text('oakhill'), findsNothing);
+    });
   });
 }

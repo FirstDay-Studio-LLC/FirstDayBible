@@ -38,6 +38,17 @@ class _ChurchPageState extends State<ChurchPage> {
   final TextEditingController _search = TextEditingController();
   late final ChurchClient _client = widget.client ?? ChurchClient();
 
+  /// Whether the page was opened from a link to a church other than the one
+  /// connected now, which is then offered beside it.
+  late bool _offersOther = switch ((
+    widget.initialInput,
+    widget.churchStore.connection,
+  )) {
+    (final input?, final conn?) =>
+      normalizeChurchBaseUrl(input) != conn.baseUrl,
+    _ => false,
+  };
+
   bool _busy = false;
   String? _error;
   List<ChurchSermon>? _filteredSermons;
@@ -49,8 +60,8 @@ class _ChurchPageState extends State<ChurchPage> {
     super.dispose();
   }
 
-  Future<void> _connect() async {
-    final raw = _input.text;
+  Future<void> _connect([String? input]) async {
+    final raw = input ?? _input.text;
     final baseUrl = normalizeChurchBaseUrl(raw);
     if (baseUrl == null) {
       setState(
@@ -81,6 +92,7 @@ class _ChurchPageState extends State<ChurchPage> {
           lastSyncedUtc: DateTime.now().toUtc(),
         ),
       );
+      if (mounted && input == null) setState(() => _offersOther = false);
     } on FormatException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
@@ -186,7 +198,7 @@ class _ChurchPageState extends State<ChurchPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (conn == null) ...[
+              if (conn == null || _offersOther) ...[
                 Card.outlined(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -226,7 +238,9 @@ class _ChurchPageState extends State<ChurchPage> {
                     ),
                   ),
                 ),
-              ] else ...[
+              ],
+              if (conn != null) ...[
+                if (_offersOther) const SizedBox(height: 16),
                 Card.outlined(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -246,7 +260,9 @@ class _ChurchPageState extends State<ChurchPage> {
                               key: const ValueKey('church-refresh-button'),
                               tooltip: 'Refresh',
                               icon: const Icon(Icons.refresh),
-                              onPressed: _busy ? null : _connect,
+                              onPressed: _busy
+                                  ? null
+                                  : () => _connect(conn.input),
                             ),
                           ],
                         ),

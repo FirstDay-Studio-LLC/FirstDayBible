@@ -140,9 +140,10 @@ class BibleDictionary {
     List<DictionaryEntry>.unmodifiable(entries),
   );
 
-  BibleDictionary._(this.id, this.meta, this.entries) {
+  BibleDictionary._(this.id, this.meta, this.entries)
+    : _keys = [for (final e in entries) e.key] {
     for (var i = 0; i < entries.length; i++) {
-      _byKey.putIfAbsent(entries[i].key, () => <int>[]).add(i);
+      _byKey.putIfAbsent(_keys[i], () => <int>[]).add(i);
     }
   }
 
@@ -182,6 +183,8 @@ class BibleDictionary {
   /// Every entry, in the dictionary's order.
   final List<DictionaryEntry> entries;
 
+  /// The key of each entry, made once: a search runs at every key typed.
+  final List<String> _keys;
   final Map<String, List<int>> _byKey = {};
 
   /// Title shown in the app.
@@ -204,8 +207,8 @@ class BibleDictionary {
     final exact = <DictionaryEntry>[];
     final starts = <DictionaryEntry>[];
     final contains = <DictionaryEntry>[];
-    for (final e in entries) {
-      final k = e.key;
+    for (final (i, e) in entries.indexed) {
+      final k = _keys[i];
       if (k == q) {
         exact.add(e);
       } else if (k.startsWith(q)) {

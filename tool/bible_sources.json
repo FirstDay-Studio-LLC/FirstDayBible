@@ -6,6 +6,7 @@
       "name": "Berean Standard Bible",
       "url": "https://ebible.org/Scriptures/engbsb_usfm.zip",
       "sha256": "6afa872ce853160e8ef3b7c8f7a18fcaf37ee1de97ec1dd1fab272275e860564",
+      "same_text_sha256": ["8395a360cc148d4fb79ec5cb1dfa58d0b5972c0c848d8b443067ccac91baec1c"],
       "licence": "Public domain (CC0) since April 30, 2023. https://berean.bible/terms.htm",
       "strongs": {
         "url": "https://github.com/BSB-publishing/bsb2usfm/releases/download/v5.19/BSB_strongs_usfm.zip",
@@ -27,6 +28,7 @@
       "name": "American Standard Version (1901)",
       "url": "https://ebible.org/Scriptures/eng-asv_usfm.zip",
       "sha256": "61922caa2ecb1c052314dfcc2ec57e49fe95dc9e5564e92c17d4ac2ac2a10f63",
+      "same_text_sha256": ["63ca0576725ac651e2d5cb0d3d048e9cabb82864d539e79540fbbbcb85d293de"],
       "licence": "Public domain. https://ebible.org/eng-asv/"
     }
   ]

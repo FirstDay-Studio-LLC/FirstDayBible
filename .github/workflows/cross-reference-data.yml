@@ -1,19 +1,17 @@
 name: Cross reference data
 
-# Builds the cross references (OpenBible.info, CC BY 4.0) from their pinned,
-# checksummed source and runs the tests that need the real file. The built
-# file is not committed: release builds run the same tool first. A weekly
-# run warns when OpenBible.info changes the file and the checksum needs a
-# reviewed update. GitHub-hosted runner only.
+# Builds the cross references (OpenBible.info, CC BY 4.0) from the
+# checksummed copy in tool/data and runs the tests that need the real file.
+# The built file is not committed: release builds run the same tool first.
+# GitHub-hosted runner only.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 9 * * 1'
   pull_request:
     branches: [main]
     paths:
       - 'tool/build_cross_references.dart'
       - 'tool/cross_reference_sources.json'
+      - 'tool/data/openbible-cross-references.zip'
       - 'lib/src/study/cross_reference_format.dart'
       - 'lib/src/bible/books.dart'
       - 'lib/src/bible/reference.dart'

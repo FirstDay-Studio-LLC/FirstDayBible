@@ -846,6 +846,8 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     }
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     staging.renameSync(dir.path);
+    // A damaged copy listed under this name is gone now.
+    _unreadable.remove(conf.id);
   }
 
   @override
@@ -878,6 +880,8 @@ class DeviceSwordModuleStore extends SwordModuleStore {
     );
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     staging.renameSync(dir.path);
+    // A damaged copy listed under this name is gone now.
+    _unreadable.remove(conf.id);
   }
 
   // A separate function so the isolate's closure captures only these four

@@ -75,6 +75,8 @@ class _CommentaryViewState extends State<CommentaryView> {
       unawaited(_load(place));
     } else if (c.focusStart != _verse) {
       setState(() => _verse = c.focusStart);
+      // No verse is the top of the chapter.
+      if (_verse == null && _scroll.hasClients) _scroll.jumpTo(0);
       _scrollToNote();
     }
   }

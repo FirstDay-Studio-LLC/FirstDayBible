@@ -106,6 +106,9 @@ void main() {
         'https://firstdaysites.com/bible/pad/a/b',
         'https://firstdaysites.com/bible/note/GEN.999.1',
         'https://firstdaysites.com/bible/JHN.3.16/${'a' * 520}',
+        // Percent-encoding that isn't text.
+        'https://firstdaysites.com/bible/%FF',
+        'firstdaybible://bible/JHN.3.16?t=%FF',
       ]) {
         expect(DeepLink.tryParse(bad), isNull, reason: '$bad');
       }
@@ -130,6 +133,20 @@ void main() {
       final reader = tester.widget<ReaderPage>(find.byType(ReaderPage));
       expect(reader.controller.focusStart, 16);
       expect(reader.controller.translation, BundledBible.bsb);
+    });
+
+    testWidgets('a link it does not know leaves the reader as it is', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        FirstDayBibleApp(
+          store: MemorySettingsStore(),
+          bibleLoader: FakeBibleLoader().call,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _pushLink(tester, 'https://firstdaysites.com/bible/NOTABOOK.1');
+      expect(find.byType(ReaderPage, skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('warm-start deep link returns to reader and opens passage', (

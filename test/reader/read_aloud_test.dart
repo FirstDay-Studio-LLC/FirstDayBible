@@ -8,9 +8,11 @@ import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/bundled_bibles.dart';
 import 'package:firstday_bible/src/reader/read_aloud.dart';
 import 'package:firstday_bible/src/reader/reader_controller.dart';
+import 'package:firstday_bible/src/reader/windows_area.dart';
 import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,6 +60,59 @@ class FakeSpeaker implements Speaker {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the device says nothing that was stopped while its engine got '
+      'ready', () async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final ready = Completer<void>();
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'awaitSpeakCompletion') await ready.future;
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final speaker = DeviceSpeaker();
+    final speaking = speaker.speak('Beta two.', rate: 0.5, language: 'en');
+    await speaker.stop();
+    ready.complete();
+    await speaking;
+    expect(calls, isNot(contains('speak')));
+
+    await speaker.speak('Gamma two.', rate: 0.5, language: 'en');
+    expect(calls.last, 'speak');
+  });
+
+  test('a verse the device fails to say ends with an error', () async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    // As on Android: speak answers when the text was said or stopped, and
+    // an engine error comes as a call of its own.
+    Completer<int>? saying;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'speak') return (saying = Completer<int>()).future;
+      if (call.method == 'stop') saying?.complete(0);
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final speaker = DeviceSpeaker();
+    final speaking = speaker.speak('Beta two.', rate: 0.5, language: 'en');
+    final failed = expectLater(speaking, throwsStateError);
+    await pumpEventQueue();
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('speak.onError', 'Error from TextToSpeech'),
+      ),
+      (_) {},
+    );
+    await failed.timeout(const Duration(seconds: 5));
+  });
 
   final gen = bookByCode('GEN')!;
   final jhn = bookByCode('JHN')!;
@@ -377,6 +432,36 @@ void main() {
       expect(find.text('Reading Genesis 1:2'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('read-aloud-stop')));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('closing the window being read stops reading', (tester) async {
+      final speaker = await pumpApp(tester);
+      Future<void> menu(String key) async {
+        await tester.tap(find.byKey(const ValueKey('reader-more')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await menu('new-window-menu');
+      await menu('read-aloud-button');
+      expect(speaker.said, hasLength(1));
+      final windows = tester
+          .widget<WindowsArea>(find.byType(WindowsArea))
+          .windows;
+
+      // The other window may close; the one being read may not go on.
+      final read = windows.active;
+      windows.add(ReaderController(loader: FakeBibleLoader().call));
+      await tester.pumpAndSettle();
+      windows.close(windows.active);
+      await tester.pumpAndSettle();
+      expect(find.text('Reading Genesis 1:1'), findsOneWidget);
+      windows.close(read);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('read-aloud-status')), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }

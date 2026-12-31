@@ -36,6 +36,50 @@ void main() {
       );
     });
 
+    test('stops unpacking an entry that is bigger than it says', () {
+      final name = 'a'.codeUnits;
+      final packed = ZLibEncoder(raw: true).convert(Uint8List(1 << 20));
+      List<int> u16(int v) => [v & 0xFF, v >> 8];
+      List<int> u32(int v) => [...u16(v & 0xFFFF), ...u16(v >> 16)];
+      // Method 8, no time or CRC, and 10 bytes declared for the 1 MB inside.
+      final sizes = [...u16(8), ...u32(0), ...u32(0), ...u32(packed.length)];
+      final common = [...u16(20), ...u16(0), ...sizes, ...u32(10), ...u16(1)];
+      final local = [...u32(0x04034b50), ...common, ...u16(0), ...name];
+      final central = [
+        ...u32(0x02014b50),
+        ...u16(20),
+        ...common,
+        ...List.filled(16, 0),
+        ...name,
+      ];
+      final offset = local.length + packed.length;
+      final zip = ZipReader(
+        Uint8List.fromList([
+          ...local,
+          ...packed,
+          ...central,
+          ...u32(0x06054b50),
+          ...u32(0),
+          ...u16(1),
+          ...u16(1),
+          ...u32(central.length),
+          ...u32(offset),
+          ...u16(0),
+        ]),
+        maxEntryBytes: 1000,
+      );
+      expect(
+        () => zip.readEntry('a'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'Backup archive entry is too large',
+          ),
+        ),
+      );
+    });
+
     test('refuses non-ZIP bytes', () {
       expect(
         () => ZipReader(Uint8List.fromList('not a zip'.codeUnits)),

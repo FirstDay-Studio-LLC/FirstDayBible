@@ -27,7 +27,7 @@ void main() {
     final saved = again[ref]!;
     expect(saved.level, MemoryLevel.blank);
     expect(saved.practiceCount, 2);
-    expect(saved.lastPracticed, DateTime(2026, 12, 8));
+    expect(saved.lastPracticed, DateTime.utc(2026, 12, 8));
     expect(again[other]!.practiceCount, 0);
 
     again.remove(ref);

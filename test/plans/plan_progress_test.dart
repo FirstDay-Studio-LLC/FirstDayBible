@@ -28,12 +28,23 @@ void main() {
     expect(p.todayIndex(plan, DateTime(2026, 12, 11)), 1);
     expect(p.todayIndex(plan, DateTime(2027, 3, 1)), 2);
     expect(p.behindDays(plan, DateTime(2026, 12, 12)), [0, 1]);
-    expect(p.dateOfDay(2), DateTime(2026, 12, 12));
+    expect(p.dateOfDay(2), DateTime.utc(2026, 12, 12));
   });
 
   test('days between dates ignore daylight saving', () {
     expect(daysBetween(DateTime(2027, 3, 13, 23), DateTime(2027, 3, 15)), 2);
     expect(daysBetween(DateTime(2026, 12, 31), DateTime(2027, 1, 1)), 1);
+  });
+
+  test('dates are not tied to the time zone they were made in', () {
+    // A local midnight reads as another date once the phone is further west.
+    expect(parseDateCode('2026-12-08'), DateTime.utc(2026, 12, 8));
+    expect(dateOnly(DateTime(2026, 12, 8, 23, 59)), DateTime.utc(2026, 12, 8));
+    progress.start(plan);
+    expect(progress[plan.id]!.startDate.isUtc, isTrue);
+    progress.jumpTo(plan, 1);
+    expect(progress[plan.id]!.startDate, DateTime.utc(2026, 12, 7));
+    expect(progress[plan.id]!.dateOfDay(1), DateTime.utc(2026, 12, 8));
   });
 
   test('catch-up mode picks the first unread day from the position', () {
@@ -52,7 +63,7 @@ void main() {
     progress.start(plan);
     progress.jumpTo(plan, 2);
     final p = progress['test-plan']!;
-    expect(p.startDate, DateTime(2026, 12, 6));
+    expect(p.startDate, DateTime.utc(2026, 12, 6));
     expect(p.todayIndex(plan, now), 2);
   });
 
@@ -100,9 +111,9 @@ void main() {
     final p = again['test-plan']!;
     expect(p.mode, PlanMode.catchUp);
     expect(p.position, 1);
-    expect(p.startDate, DateTime(2026, 12, 8));
+    expect(p.startDate, DateTime.utc(2026, 12, 8));
     expect(p.isPassageDone(1, 1), isTrue);
-    expect(again.readingDates, {DateTime(2026, 12, 8)});
+    expect(again.readingDates, {DateTime.utc(2026, 12, 8)});
   });
 
   test('reset clears progress, stop and restore', () {
@@ -111,7 +122,7 @@ void main() {
     progress.reset('test-plan');
     final p = progress['test-plan']!;
     expect(p.done, isEmpty);
-    expect(p.startDate, DateTime(2026, 12, 8));
+    expect(p.startDate, DateTime.utc(2026, 12, 8));
     progress.stop('test-plan');
     expect(progress.active, isEmpty);
     progress.restore(p);

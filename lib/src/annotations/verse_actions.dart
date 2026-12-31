@@ -437,6 +437,60 @@ class _ColorButton extends StatelessWidget {
   }
 }
 
+/// Asks before a tap beside the dialog [child], or the back button, throws
+/// away what was typed in [text]. Its own buttons close it straight away.
+class KeepTyped extends StatelessWidget {
+  const KeepTyped({
+    super.key,
+    required this.text,
+    required this.initial,
+    required this.child,
+  });
+
+  final TextEditingController text;
+
+  /// What [text] held when the dialog opened.
+  final String initial;
+  final Widget child;
+
+  Future<void> _ask(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Leave without saving?'),
+        content: const Text('What you typed will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text("Don't save"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep editing'),
+          ),
+        ],
+      ),
+    );
+    if ((leave ?? false) && (route?.isCurrent ?? false)) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: text,
+    builder: (context, child) => PopScope<Object?>(
+      canPop: text.text == initial,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_ask(context));
+      },
+      child: child!,
+    ),
+    child: child,
+  );
+}
+
 /// A dialog to write or change a note. Returns the new text, or null when
 /// cancelled.
 class NoteDialog extends StatefulWidget {
@@ -462,43 +516,47 @@ class _NoteDialogState extends State<NoteDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text(widget.title),
-      content: TextField(
-        key: const ValueKey('note-field'),
-        controller: _text,
-        autofocus: true,
-        minLines: 3,
-        maxLines: 10,
-        maxLength: maxNoteLength,
-        maxLengthEnforcement: MaxLengthEnforcement.enforced,
-        buildCounter: (
-          _, {
-          required currentLength,
-          required isFocused,
-          maxLength,
-        }) => null,
-        decoration: const InputDecoration(
-          hintText: 'Write a note',
-          border: OutlineInputBorder(),
-        ),
-      ),
-      actions: [
-        if (widget.initial.isNotEmpty)
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(''),
-            child: const Text('Delete'),
+    return KeepTyped(
+      text: _text,
+      initial: widget.initial,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(widget.title),
+        content: TextField(
+          key: const ValueKey('note-field'),
+          controller: _text,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 10,
+          maxLength: maxNoteLength,
+          maxLengthEnforcement: MaxLengthEnforcement.enforced,
+          buildCounter: (
+            _, {
+            required currentLength,
+            required isFocused,
+            maxLength,
+          }) => null,
+          decoration: const InputDecoration(
+            hintText: 'Write a note',
+            border: OutlineInputBorder(),
           ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_text.text),
-          child: const Text('Save'),
-        ),
-      ],
+        actions: [
+          if (widget.initial.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(''),
+              child: const Text('Delete'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_text.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
     );
   }
 }

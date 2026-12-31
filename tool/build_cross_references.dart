@@ -1,14 +1,18 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 //
-// Downloads OpenBible.info's cross references (CC BY 4.0) listed in
-// tool/cross_reference_sources.json, checks the download's SHA-256, and
-// writes assets/crossrefs/openbible.fdx.gz in the app's `#FDXREF1` format
+// Reads the copy of OpenBible.info's cross references (CC BY 4.0) kept in
+// tool/data/openbible-cross-references.zip, checks it against the SHA-256 in
+// tool/cross_reference_sources.json, and writes
+// assets/crossrefs/openbible.fdx.gz in the app's `#FDXREF1` format
 // (see lib/src/study/cross_reference_format.dart).
 //
+// OpenBible.info rebuilds its download every week and keeps no old ones, so
+// building from the web would stop working each time.
+//
 //   dart run tool/build_cross_references.dart          # checksum must match
-//   dart run tool/build_cross_references.dart --report # print checksum only
-//   dart run tool/build_cross_references.dart --from FILE
-//                                   # use a downloaded zip; still checked
+//   dart run tool/build_cross_references.dart --update
+//                 # get OpenBible.info's newest file; review the counts it
+//                 # prints, then commit the zip and the new checksum
 //
 // The output file is not committed: CI builds it before building the app.
 //
@@ -27,34 +31,33 @@ import 'package:firstday_bible/src/study/cross_reference_format.dart';
 const int _maxDownloadBytes = 20 * 1024 * 1024;
 const int _maxTextBytes = 64 * 1024 * 1024;
 const String _allowedPrefix = 'https://a.openbible.info/data/';
+const String _sources = 'tool/cross_reference_sources.json';
+const String _copy = 'tool/data/openbible-cross-references.zip';
 const String _output = 'assets/crossrefs/openbible.fdx.gz';
 
 /// More dropped references than this means the source changed shape.
 const int _maxDropped = 2000;
 
 Future<void> main(List<String> args) async {
-  final report = args.contains('--report');
-  final fromIndex = args.indexOf('--from');
-  final from = fromIndex >= 0 && fromIndex + 1 < args.length
-      ? args[fromIndex + 1]
-      : null;
-  final config = jsonDecode(
-    File('tool/cross_reference_sources.json').readAsStringSync(),
-  ) as Map<String, Object?>;
+  final update = args.contains('--update');
+  final source = File(_sources);
+  final config = jsonDecode(source.readAsStringSync()) as Map<String, Object?>;
   final url = config['url']! as String;
   if (!url.startsWith(_allowedPrefix)) {
     throw StateError('Only OpenBible.info sources are allowed');
   }
   final minVotes = config['minVotes']! as int;
 
-  final bytes = from == null
+  final bytes = update
       ? await _download(Uri.parse(url))
-      : File(from).readAsBytesSync();
+      : File(_copy).readAsBytesSync();
   final sum = sha256.convert(bytes).toString();
   stdout.writeln('cross references sha256 $sum (${bytes.length} bytes)');
-  if (report) return;
-  if (sum != config['sha256']) {
-    stderr.writeln('Checksum mismatch, expected "${config['sha256']}"');
+  if (!update && sum != config['sha256']) {
+    stderr.writeln(
+      'Checksum mismatch: $_copy is not the file $_sources names '
+      '(expected "${config['sha256']}")',
+    );
     exit(1);
   }
 
@@ -146,6 +149,15 @@ Future<void> main(List<String> args) async {
     '${verses.length} verses, $kept references kept, $lowVotes under '
     '$minVotes votes, $dropped dropped, ${gz.length} bytes compressed',
   );
+
+  if (update) {
+    // Last, so that a file the checks above refuse is not kept.
+    File(_copy).writeAsBytesSync(bytes);
+    source.writeAsStringSync(
+      source.readAsStringSync().replaceFirst(config['sha256']! as String, sum),
+    );
+    stdout.writeln('Updated $_copy and $_sources');
+  }
 }
 
 Future<List<int>> _download(Uri url) async {

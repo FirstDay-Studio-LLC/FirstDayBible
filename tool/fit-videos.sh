@@ -41,7 +41,7 @@ while IFS= read -r f; do
   [ -n "$done_" ] && continue
   # still too big at 960: parts of equal length, each under the limit
   low=$(size "$T/try.mp4" 2>/dev/null || echo "$orig")
-  dur=$(seconds "$f"); [ -n "$dur" ] || { echo "fit-videos: could not read the length of $f"; bad=1; continue; }
+  dur=$(seconds "$f") || dur=; [ -n "$dur" ] || { echo "fit-videos: could not read the length of $f"; bad=1; continue; }
   n=$(( (low + MAX * 85 / 100 - 1) / (MAX * 85 / 100) )); [ "$n" -ge 2 ] || n=2
   while :; do
     len=$(awk -v d="$dur" -v n="$n" 'BEGIN { printf "%.3f", d / n + 0.05 }')

@@ -70,7 +70,9 @@ class _MarksPageState extends State<MarksPage> {
     final bible = widget.bible;
     if (bible == null) return null;
     for (final v in bible.verses(m.ref.book, m.ref.chapter)) {
-      if (v.first == m.ref.verse) return plainVerseText(v.text);
+      if (v.first <= m.ref.verse && m.ref.verse <= v.last) {
+        return plainVerseText(v.text);
+      }
     }
     return null;
   }

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../bible/reference.dart';
-import '../plans/plan_progress.dart' show dateCode, parseDateCode;
+import '../plans/plan_progress.dart' show dateCode, dateOnly, parseDateCode;
 import '../settings/settings_store.dart';
 import 'memory_text.dart';
 
@@ -35,7 +35,7 @@ class MemoryVerse {
   /// How many times it has been practiced.
   final int practiceCount;
 
-  /// The day it was last practiced (local date, no time), or null.
+  /// The day it was last practiced (a [dateOnly] date), or null.
   final DateTime? lastPracticed;
 
   Map<String, Object> toJson() => {
@@ -127,12 +127,11 @@ class MemoryVerses extends ChangeNotifier {
   void recordPractice(VerseRef ref, MemoryLevel level) {
     final old = _verses[ref];
     if (old == null && _verses.length >= maxMemoryVerses) return;
-    final now = _clock();
     final entry = MemoryVerse(
       ref,
       level: level,
       practiceCount: (old?.practiceCount ?? 0) + 1,
-      lastPracticed: DateTime(now.year, now.month, now.day),
+      lastPracticed: dateOnly(_clock()),
     );
     // Keeps the verse in its place in the list.
     _verses[ref] = entry;

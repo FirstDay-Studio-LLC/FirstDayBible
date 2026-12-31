@@ -1,5 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
+import 'dart:math' show max;
+
 import '../study/tagged_text_format.dart' show TaggedWord;
 import 'books.dart';
 import 'reference.dart';
@@ -44,6 +46,14 @@ class Verse extends ChapterItem {
 
   /// First verse number as an integer.
   int get first => verseStart(number);
+
+  /// Last verse number: 2 for verses joined as `1-2`, else [first].
+  int get last {
+    final dash = number.lastIndexOf('-');
+    return dash < 0
+        ? first
+        : max(first, verseStart(number.substring(dash + 1)));
+  }
 
   /// The verse's words with their Strong's numbers, when the text itself
   /// carries them (downloaded and imported Bibles), in order.

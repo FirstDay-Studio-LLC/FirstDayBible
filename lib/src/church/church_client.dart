@@ -1,7 +1,7 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'dart:convert';
-import 'dart:io' show HttpClient;
+import 'dart:io' show HttpClient, HttpHeaders;
 import 'dart:typed_data';
 
 import '../plans/reading_plan.dart';
@@ -172,32 +172,48 @@ class ChurchClient {
   }
 }
 
+/// Gets [uri] over HTTPS, following redirects only when they stay on HTTPS.
 Future<Uint8List> _defaultGet(Uri uri) async {
-  if (uri.scheme.toLowerCase() != 'https') {
-    throw FormatException('Only HTTPS requests are allowed: $uri');
-  }
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
-    final req = await client.getUrl(uri);
-    req.headers.set('Accept', 'application/json, text/plain');
-    final res = await req.close().timeout(downloadPatience);
-    if (res.statusCode == 401) {
-      throw const FormatException(
-        'This church is members-only; sign in through the church website.',
-      );
-    }
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw FormatException('Church server returned HTTP ${res.statusCode}');
-    }
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in res.timeout(downloadPatience)) {
-      if (builder.length + chunk.length > maxChurchResponseBytes) {
-        throw const FormatException('Church server response was too large');
+    var current = uri;
+    for (var hop = 0; ; hop++) {
+      if (current.scheme.toLowerCase() != 'https' || current.host.isEmpty) {
+        throw FormatException('Only HTTPS requests are allowed: $current');
       }
-      builder.add(chunk);
+      final req = await client.getUrl(current);
+      req.followRedirects = false;
+      req.headers.set('Accept', 'application/json, text/plain');
+      final res = await req.close().timeout(downloadPatience);
+      final location = res.headers.value(HttpHeaders.locationHeader);
+      if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+        if (hop >= _maxRedirects) {
+          throw FormatException('Too many redirects fetching $uri');
+        }
+        await res.timeout(downloadPatience).drain<void>();
+        current = current.resolve(location);
+        continue;
+      }
+      if (res.statusCode == 401) {
+        throw const FormatException(
+          'This church is members-only; sign in through the church website.',
+        );
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw FormatException('Church server returned HTTP ${res.statusCode}');
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in res.timeout(downloadPatience)) {
+        if (builder.length + chunk.length > maxChurchResponseBytes) {
+          throw const FormatException('Church server response was too large');
+        }
+        builder.add(chunk);
+      }
+      return builder.takeBytes();
     }
-    return builder.takeBytes();
   } finally {
     client.close(force: true);
   }
 }
+
+const int _maxRedirects = 5;
