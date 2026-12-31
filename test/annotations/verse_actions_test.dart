@@ -1,8 +1,10 @@
 // Copyright (C) 2026 FirstDay Studio LLC. Licensed under GPL-3.0-or-later.
 
 import 'package:firstday_bible/src/annotations/annotations.dart';
+import 'package:firstday_bible/src/annotations/marks_page.dart';
 import 'package:firstday_bible/src/annotations/verse_mark.dart';
 import 'package:firstday_bible/src/app.dart';
+import 'package:firstday_bible/src/bible/bible_text.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
@@ -79,6 +81,39 @@ void main() {
     expect(find.byIcon(Icons.sticky_note_2_outlined), findsOneWidget);
   });
 
+  testWidgets('a tap beside a typed note asks before it is lost', (
+    tester,
+  ) async {
+    await start(tester);
+    await tapVerse(tester, 'Gamma two.');
+    final field = find.byKey(const ValueKey('note-field'));
+
+    // Nothing typed: it closes.
+    await tester.tap(find.byKey(const ValueKey('note-edit')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('note-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'A long note');
+    await tester.pump();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('A long note'), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Don't save"));
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(find.text('Genesis 1:2'), findsOneWidget);
+  });
+
   testWidgets('the list opens the chapter and can remove a mark', (
     tester,
   ) async {
@@ -122,6 +157,26 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Genesis 2:1'), findsOneWidget);
+  });
+
+  testWidgets('the list shows the text of a verse joined with another', (
+    tester,
+  ) async {
+    final annotations = Annotations(MemoryAnnotationStore())
+      ..setBookmarked(gen12, bookmarked: true);
+    addTearDown(annotations.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MarksPage(
+          annotations: annotations,
+          onOpen: (_) {},
+          bible: BibleText.parse(
+            '$bibleFileMagic\tT\tTest\nB\tGEN\nC\t1\nV\t1-2\tOne and two.\n',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('One and two.'), findsOneWidget);
   });
 
   testWidgets('labels are made on a verse, filtered, renamed and deleted', (

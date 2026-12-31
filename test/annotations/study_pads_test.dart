@@ -8,6 +8,8 @@ import 'package:firstday_bible/src/annotations/study_pads_page.dart';
 import 'package:firstday_bible/src/bible/bible_text.dart';
 import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/reference.dart';
+import 'package:firstday_bible/src/memorize/memorize_page.dart'
+    show memoryVerseText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../reader/fake_bible.dart';
@@ -193,5 +195,19 @@ void main() {
     expect(padVersesText(null, PadVerses('a', gen11)), isNull);
     final missing = VerseRef(bookByCode('REV')!, 1, 1);
     expect(padVersesText(bible, PadVerses('a', missing)), isNull);
+  });
+
+  test('a verse joined with the one before shows their text', () {
+    final bible = BibleText.parse(
+      '$bibleFileMagic\tT\tTest\nB\tGEN\nC\t1\nV\t1-2\tOne and two.\n'
+      'V\t3\tThree.\n',
+    );
+    expect(padVersesText(bible, PadVerses('a', gen12)), 'One and two.');
+    expect(
+      padVersesText(bible, PadVerses('a', gen12, VerseRef(gen12.book, 1, 3))),
+      '1-2 One and two. 3 Three.',
+    );
+    expect(memoryVerseText(bible, gen12), 'One and two.');
+    expect(memoryVerseText(bible, VerseRef(gen12.book, 1, 4)), isNull);
   });
 }

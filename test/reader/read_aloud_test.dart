@@ -8,6 +8,7 @@ import 'package:firstday_bible/src/bible/books.dart';
 import 'package:firstday_bible/src/bible/bundled_bibles.dart';
 import 'package:firstday_bible/src/reader/read_aloud.dart';
 import 'package:firstday_bible/src/reader/reader_controller.dart';
+import 'package:firstday_bible/src/reader/windows_area.dart';
 import 'package:firstday_bible/src/settings/app_settings.dart';
 import 'package:firstday_bible/src/settings/settings_store.dart';
 import 'package:flutter/rendering.dart';
@@ -431,6 +432,36 @@ void main() {
       expect(find.text('Reading Genesis 1:2'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('read-aloud-stop')));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('closing the window being read stops reading', (tester) async {
+      final speaker = await pumpApp(tester);
+      Future<void> menu(String key) async {
+        await tester.tap(find.byKey(const ValueKey('reader-more')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await menu('new-window-menu');
+      await menu('read-aloud-button');
+      expect(speaker.said, hasLength(1));
+      final windows = tester
+          .widget<WindowsArea>(find.byType(WindowsArea))
+          .windows;
+
+      // The other window may close; the one being read may not go on.
+      final read = windows.active;
+      windows.add(ReaderController(loader: FakeBibleLoader().call));
+      await tester.pumpAndSettle();
+      windows.close(windows.active);
+      await tester.pumpAndSettle();
+      expect(find.text('Reading Genesis 1:1'), findsOneWidget);
+      windows.close(read);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('read-aloud-status')), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }

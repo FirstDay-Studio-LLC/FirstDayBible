@@ -61,6 +61,9 @@ final List<List<int>> _kjvVersesPerChapter = [
     [for (final n in book.split(',')) int.parse(n)],
 ];
 
+/// The ordinal of the last verse of the Bible, Revelation 22:21.
+const int lastKjvOrdinal = 32359;
+
 /// Converts a KJV versification ordinal (0 = Bible intro, 1 = OT intro,
 /// +1 per book intro, +1 per chapter intro, +1 NT intro before Matthew) to
 /// a [VerseRef], or null if outside the 66-book KJV canon.

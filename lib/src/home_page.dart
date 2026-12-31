@@ -349,6 +349,10 @@ class _HomePageState extends State<HomePage> with RouteAware {
 
   void _windowsChanged() {
     _savePlace();
+    // A window that was closed is no longer read.
+    if (!_windows.all.any((w) => w.controller == _readAloud.reader)) {
+      _readAloud.use(_reader);
+    }
     final states = _windowStates().join('\n');
     if (states == (widget.store.values[SettingKeys.windows] ?? '')) return;
     unawaited(widget.store.setString(SettingKeys.windows, states));

@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import '../annotations/label.dart';
@@ -460,7 +461,7 @@ void _importBookmarksDb(
 
     final note = notesByBookmark[bKey] ?? '';
     final refs = <VerseRef>[];
-    for (var ord = ordStart; ord <= ordEnd; ord++) {
+    for (var ord = ordStart; ord <= min(ordEnd, lastKjvOrdinal); ord++) {
       final ref = kjvOrdinalToVerseRef(ord);
       if (ref == null) continue;
       if (refs.isNotEmpty && refs.last == ref) continue;
@@ -640,7 +641,7 @@ void _importProgressDb(
       final start = rawStart <= rawEnd ? rawStart : rawEnd;
       final end = rawStart <= rawEnd ? rawEnd : rawStart;
       var added = 0;
-      for (var ord = start; ord <= end; ord++) {
+      for (var ord = max(start, 0); ord <= min(end, lastKjvOrdinal); ord++) {
         if (added >= _maxVersesPerMemoryTarget) break;
         final ref = kjvOrdinalToVerseRef(ord);
         if (ref == null) continue;

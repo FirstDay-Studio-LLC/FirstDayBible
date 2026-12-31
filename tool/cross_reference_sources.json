@@ -1,7 +1,7 @@
 {
-  "comment": "Cross references from OpenBible.info (CC BY 4.0). The download is checked against its SHA-256 before use. OpenBible.info rebuilds this file from time to time; when the checksum stops matching, review the change and update the checksum on purpose.",
+  "comment": "Cross references from OpenBible.info (CC BY 4.0). OpenBible.info rebuilds this file every week and keeps no old ones, so the copy that builds use is kept in tool/data/openbible-cross-references.zip and checked against this SHA-256. To take a newer one: dart run tool/build_cross_references.dart --update, review the counts, and commit both files.",
   "url": "https://a.openbible.info/data/cross-references.zip",
-  "sha256": "eb555c29fd4e27c1c6bde5c8271a20147e834ba9dcdba93101ae8b36aca49192",
+  "sha256": "3885875828b7211fe31c3f7a08fe310a4b866e21a1a534c492b37c4882e72358",
   "minVotes": 0,
   "licence": "CC BY 4.0. https://creativecommons.org/licenses/by/4.0/",
   "credit": "OpenBible.info cross references (https://www.openbible.info/labs/cross-references/)",

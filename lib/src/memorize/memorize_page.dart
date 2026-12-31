@@ -13,7 +13,9 @@ import 'memory_verses.dart';
 String? memoryVerseText(BibleText? bible, VerseRef ref) {
   if (bible == null) return null;
   for (final v in bible.verses(ref.book, ref.chapter)) {
-    if (v.first == ref.verse) return plainVerseText(v.text);
+    if (v.first <= ref.verse && ref.verse <= v.last) {
+      return plainVerseText(v.text);
+    }
   }
   return null;
 }

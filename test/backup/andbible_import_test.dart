@@ -143,6 +143,16 @@ void main() {
       expect(roundTrip.pads.single.entries, hasLength(3));
     });
 
+    test('a verse range that ends far outside the Bible stops at its end', () {
+      final backup = readAndBibleBackup(_fixture('huge_verse_range.abdb.zip'))
+          .backup;
+      expect(backup.marks.keys.toList(), [
+        VerseRef(_rev2221.book, 22, 20),
+        _rev2221,
+      ]);
+      expect({for (final v in backup.memory) v.ref}, {_gen11, _rev2221});
+    });
+
     test('importing again keeps a study pad edited since', () {
       Backup import(DateTime now) => readAndBibleBackup(
         _fixture('synthetic_andbible.abdb.zip'),

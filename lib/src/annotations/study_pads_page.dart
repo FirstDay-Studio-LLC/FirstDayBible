@@ -9,7 +9,7 @@ import '../bible/reference.dart';
 import '../reader/compare_layout.dart' show plainVerseText;
 import 'annotations.dart';
 import 'study_pad.dart';
-import 'verse_actions.dart' show NoteDialog;
+import 'verse_actions.dart' show KeepTyped, NoteDialog;
 
 /// Most verses whose text is shown for one study pad entry. Longer ranges
 /// show the first verses and then "...".
@@ -35,9 +35,8 @@ String? padVersesText(BibleText? bible, PadVerses entry) {
     final lastChapter = b == end.book.index ? end.chapter : book.chapterCount;
     for (var c = firstChapter; c <= lastChapter; c++) {
       for (final v in bible.verses(book, c)) {
-        final ref = VerseRef(book, c, v.first);
-        if (ref.compareTo(start) < 0) continue;
-        if (ref.compareTo(end) > 0) break;
+        if (VerseRef(book, c, v.last).compareTo(start) < 0) continue;
+        if (VerseRef(book, c, v.first).compareTo(end) > 0) break;
         if (parts.length >= maxShownPadVerses) {
           more = true;
           break;
@@ -155,26 +154,30 @@ class _PadTitleDialogState extends State<_PadTitleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: Text(widget.title),
-      content: TextField(
-        key: const ValueKey('pad-title-field'),
-        controller: _text,
-        autofocus: true,
-        maxLength: maxPadTitleLength,
-        maxLengthEnforcement: MaxLengthEnforcement.enforced,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Title'),
-        onSubmitted: (_) => _save(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+    return KeepTyped(
+      text: _text,
+      initial: widget.initial,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(widget.title),
+        content: TextField(
+          key: const ValueKey('pad-title-field'),
+          controller: _text,
+          autofocus: true,
+          maxLength: maxPadTitleLength,
+          maxLengthEnforcement: MaxLengthEnforcement.enforced,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Title'),
+          onSubmitted: (_) => _save(),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(onPressed: _save, child: const Text('Save')),
+        ],
+      ),
     );
   }
 }
