@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.21] - 2027-01-02
+- Reading plans and memory verses keep the right day when the phone changes time zone.
+- Typing a note or name and then tapping beside the box asks before it is thrown away.
+- Read aloud no longer gets stuck when the phone's voice can't say a verse, and stops when you stop it.
+- Split view offers the built-in Bible you were reading before.
+- Greek and Hebrew dictionary search finds words written with dots or long vowels, such as "shalom" and "agape".
+- A damaged link no longer stops the app from opening, and a link opens in the reader that is already there.
+- Backups are checked for size before they are unpacked.
+
 ## [1.1.20] - 2026-12-27
 - A Bible module named ".." in a backup or a repository is refused. Installing one could have deleted the app's saved notes and modules.
 - Compare translations shows both Bibles when an installed one has the same short name as a built-in one. It kept loading before.
